@@ -1,0 +1,16 @@
+{
+    "compilerOptions": {
+        "paths": {
+            "@/*": ["./src/*"]
+        }
+    },
+    "include": [
+        "src/**/*.js",
+        "src/**/*.vue",
+        "src/types/**/*.d.ts"  // Include the types folder here
+    ],
+    "exclude": [
+        "node_modules",
+        "dist"
+    ]
+}
