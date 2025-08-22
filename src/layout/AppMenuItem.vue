@@ -44,6 +44,13 @@ watch(
     }
 );
 
+watch(
+    () => route.path,
+    () => {
+        isActiveMenu.value = isMenuActive(props.item);
+    }
+);
+
 function itemClick(event, item) {
     if (item.disabled) {
         event.preventDefault();
@@ -65,6 +72,19 @@ function itemClick(event, item) {
 
 function checkActiveRoute(item) {
     return route.path === item.to;
+}
+
+function hasActiveChild(item) {
+    if (!item.items) return false;
+    return item.items.some((child) => {
+        if (child.to && route.path === child.to) return true;
+        if (child.items) return hasActiveChild(child);
+        return false;
+    });
+}
+
+function isMenuActive(item) {
+    return (item.to && route.path === item.to) || hasActiveChild(item);
 }
 </script>
 

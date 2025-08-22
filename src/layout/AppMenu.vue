@@ -1,7 +1,7 @@
 <script setup>
-import { ref, onMounted } from 'vue';
 import apiClient from '@/axios';
 import { useToast } from 'primevue/usetoast';
+import { onMounted, ref } from 'vue';
 
 import AppMenuItem from './AppMenuItem.vue';
 

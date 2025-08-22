@@ -1,9 +1,9 @@
 <script setup>
+import apiClient from '@/axios';
 import FloatingConfigurator from '@/components/FloatingConfigurator.vue';
 import { ref } from 'vue';
-import apiClient from '@/axios';
-import { useStore } from 'vuex';
 import { useRouter } from 'vue-router';
+import { useStore } from 'vuex';
 import * as yup from 'yup';
 
 const store = useStore();
@@ -82,8 +82,8 @@ const login = async () => {
                 <div style="border-radius: 56px; padding: 0.3rem; background: linear-gradient(180deg, var(--primary-color) 10%, rgba(33, 150, 243, 0) 30%)">
                     <form @submit.prevent="login" class="w-full bg-surface-0 dark:bg-surface-900 py-20 px-8 sm:px-20" style="border-radius: 53px">
                         <div class="text-center mb-8">
-                            <img src="@/assets/images/logo-central.png" alt="Logo" class="mb-8 w-16 shrink-0 mx-auto" />
-                            <div class="text-surface-900 dark:text-surface-0 text-3xl font-medium mb-4">Central Accounting</div>
+                            <img src="@/assets/images/logo-diantara-crop.png" alt="Logo" class="-mt-10 w-20 shrink-0 mx-auto" />
+                            <div class="text-surface-900 dark:text-surface-0 text-3xl font-medium mb-4">DiAntara Accounting</div>
                             <span class="text-muted-color font-medium">Sign in to continue</span>
                         </div>
                         <div v-if="errorMessage" class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 my-5 rounded relative" role="alert">

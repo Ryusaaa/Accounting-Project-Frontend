@@ -8,7 +8,6 @@ const apiClient = axios.create({
     }
 });
 
-// Tambahkan interceptor untuk request
 apiClient.interceptors.request.use(
     (config) => {
         const token = store.state.token;
