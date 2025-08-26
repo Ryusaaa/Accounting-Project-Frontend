@@ -30,12 +30,13 @@ const typeOptions = [
 const getData = async () => {
     loading.value = true;
     try {
-        const response = await apiClient.get('/accounts', {
+    const response = await apiClient.get('/accounts', {
             params: {
                 search: filters.value,
                 type: typeFilter.value,
                 active: true, // hanya tampilkan akun aktif
-                page: pagination.value.page
+                page: pagination.value.page,
+                rows: pagination.value.rows
             }
         });
         coaData.value = response?.data?.data || [];
@@ -104,14 +105,13 @@ onMounted(() => {
             >
                 <template #header>
                     <div class="flex flex-wrap gap-2 items-center justify-between">
-                        <h4 class="m-0">Daftar Chart of Accounts</h4>
+                        <h4 class="m-0">Daftar COA</h4>
                         <div class="flex gap-2 items-center">
-                            <Dropdown v-model="typeFilter" :options="typeOptions" optionLabel="label" optionValue="value" placeholder="Filter Tipe Akun" class="w-44" />
                             <IconField>
                                 <InputIcon>
                                     <i class="pi pi-search" />
                                 </InputIcon>
-                                <InputText v-model="filters" placeholder="Cari kode/nama..." />
+                                <InputText v-model="filters" placeholder="Search..." />
                             </IconField>
                         </div>
                     </div>
@@ -122,18 +122,19 @@ onMounted(() => {
                 <template #loading>
                     <div class="text-center">Memuat Data COA. Mohon tunggu...</div>
                 </template>
-                <Column field="code" header="Kode" sortable style="min-width: 8rem" />
-                <Column field="name" header="Nama Akun" sortable style="min-width: 16rem" />
-                <Column field="type" header="Tipe Akun" sortable style="min-width: 12rem" />
-                <Column field="normal_balance" header="Saldo Normal" sortable style="min-width: 10rem" />
-                <Column field="is_active" header="Status" sortable style="min-width: 8rem">
+                <Column header="No." style="min-width: 4rem">
                     <template #body="slotProps">
-                        <span :class="slotProps.data.is_active ? 'bg-green-500 text-white px-3 py-1 rounded-full text-sm font-medium' : 'bg-red-500 text-white px-3 py-1 rounded-full text-sm font-medium'">
-                            {{ slotProps.data.is_active ? 'Aktif' : 'Nonaktif' }}
-                        </span>
+                        {{ slotProps.index + 1 + ((pagination.page - 1) * pagination.rows) }}
                     </template>
                 </Column>
-                <Column field="description" header="Deskripsi" style="min-width: 12rem" />
+                <Column field="parent_name" header="Parent" style="min-width: 10rem" />
+                <Column field="code" header="Kode" sortable style="min-width: 8rem" />
+                <Column field="name" header="Nama" sortable style="min-width: 16rem" />
+                <Column field="saldo" header="Saldo" sortable style="min-width: 8rem">
+                    <template #body="slotProps">
+                        {{ slotProps.data.saldo?.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) ?? '0,00' }}
+                    </template>
+                </Column>
                 <Column header="Action" style="min-width: 10rem">
                     <template #body="slotProps">
                         <Button v-if="hasPermission('coa.edit')" icon="pi pi-pencil" outlined rounded severity="success" class="mr-2" @click="router.push({ name: 'coa_edit', params: { id: slotProps.data.id } })" />

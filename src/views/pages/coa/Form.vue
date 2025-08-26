@@ -14,40 +14,93 @@
 
             <!-- Form -->
             <div class="flex flex-col gap-4 mb-5">
+                <!-- Parent COA -->
+                <div class="flex flex-col gap-2 w-8/12">
+                    <label for="parent">Parent</label>
+                    <div class="flex gap-2">
+                        <InputText id="parent" v-model="parentName" placeholder="Parent" readonly />
+                        <Button icon="pi pi-search" @click="openParentModal" />
+                    </div>
+                </div>
+
                 <!-- Kode COA -->
                 <div class="flex flex-col gap-2 w-8/12">
-                    <label for="code" class="required">Kode COA</label>
-                    <InputText id="code" v-model="form.code" placeholder="Kode COA" />
+                    <label for="code" class="required">Kode <span class="text-red-500">*</span></label>
+                    <InputText id="code" v-model="form.code" placeholder="Kode" />
                     <p v-if="formErrors.code" class="text-red-500 text-sm mb-4">{{ formErrors.code }}</p>
                 </div>
 
                 <!-- Nama COA -->
                 <div class="flex flex-col gap-2 w-8/12">
-                    <label for="name" class="required">Nama COA</label>
-                    <InputText id="name" v-model="form.name" placeholder="Nama COA" />
+                    <label for="name" class="required">Nama <span class="text-red-500">*</span></label>
+                    <InputText id="name" v-model="form.name" placeholder="Nama" />
                     <p v-if="formErrors.name" class="text-red-500 text-sm mb-4">{{ formErrors.name }}</p>
                 </div>
 
-                <!-- Tipe COA -->
+                <!-- Saldo -->
                 <div class="flex flex-col gap-2 w-8/12">
-                    <label for="type" class="required">Tipe COA</label>
-                    <Dropdown id="type" v-model="form.type" :options="typeOptions" optionLabel="label" optionValue="value" placeholder="Pilih Tipe COA" />
-                    <p v-if="formErrors.type" class="text-red-500 text-sm mb-4">{{ formErrors.type }}</p>
-                </div>
-
-                <!-- Saldo Normal -->
-                <div class="flex flex-col gap-2 w-8/12">
-                    <label for="normal_balance" class="required">Saldo Normal</label>
-                    <Dropdown id="normal_balance" v-model="form.normal_balance" :options="normalBalanceOptions" optionLabel="label" optionValue="value" placeholder="Pilih Saldo Normal" />
-                    <p class="text-xs text-gray-500">Otomatis terisi berdasarkan Tipe COA (bisa diubah manual)</p>
-                </div>
-
-                <!-- Deskripsi -->
-                <div class="flex flex-col gap-2 w-8/12">
-                    <label for="description">Deskripsi</label>
-                    <Textarea id="description" v-model="form.description" rows="4" placeholder="Deskripsi" autoResize />
+                    <label for="saldo">Saldo</label>
+                    <InputNumber 
+                        id="saldo" 
+                        v-model="form.saldo" 
+                        :minFractionDigits="2" 
+                        :maxFractionDigits="2" 
+                        placeholder="0.00" 
+                        mode="decimal"
+                        locale="id-ID"
+                    />
                 </div>
             </div>
+
+            <!-- Modal Parent COA -->
+            <Dialog v-model:visible="showParentModal" :style="{ width: '800px' }" header="Daftar COA" :modal="true">
+                <div>
+                    <div class="flex justify-between mb-4">
+                        <span class="font-semibold">Daftar COA</span>
+                        <InputText v-model="parentSearch" placeholder="Search..." class="w-60" />
+                    </div>
+                    
+                    <DataTable 
+                        :value="parentList" 
+                        :paginator="true" 
+                        :rows="5" 
+                        :totalRecords="parentTotal" 
+                        :loading="parentLoading" 
+                        @page="onParentPage" 
+                        :lazy="true"
+                        selectionMode="single"
+                        v-model:selection="selectedParent"
+                        :rowClass="getRowClass"
+                        @rowSelect="onRowSelect"
+                        :sortField="sortField"
+                        :sortOrder="sortOrder"
+                        @sort="onSort"
+                    >
+                        <Column field="no" header="No." style="width: 80px">
+                            <template #body="slotProps">
+                                {{ slotProps.index + 1 + (parentPage * 5) }}
+                            </template>
+                        </Column>
+                        
+                        <Column field="code" header="Kode" :sortable="true">
+                            <template #body="slotProps">
+                                {{ slotProps.data.code }}
+                            </template>
+                        </Column>
+                        
+                        <Column field="name" header="Nama" :sortable="true">
+                            <template #body="slotProps">
+                                {{ slotProps.data.name }}
+                            </template>
+                        </Column>
+                    </DataTable>
+                    
+                    <div class="flex justify-end gap-2 mt-4">
+                        <Button label="Tutup" @click="closeParentModal" severity="secondary" />
+                        <Button label="Pilih Data" @click="confirmParent" :disabled="!selectedParent" />
+                    </div>
+                </div>
+            </Dialog>
 
             <!-- Footer -->
             <footer class="flex flex-row gap-3 justify-end">
@@ -64,14 +117,27 @@ import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import * as yup from 'yup';
+import InputNumber from 'primevue/inputnumber';
 
 const form = ref({
     code: '',
     name: '',
-    type: '',
-    normal_balance: '',
-    description: ''
+    saldo: '',
+    parent_id: null
 });
+
+const parentName = ref('');
+const showParentModal = ref(false);
+const parentSearch = ref('');
+const parentList = ref([]);
+const parentTotal = ref(0);
+const parentLoading = ref(false);
+const parentPage = ref(0);
+const selectedParent = ref(null);
+
+// Sorting variables
+const sortField = ref('code');
+const sortOrder = ref(1); // 1 for ascending, -1 for descending
 
 const formErrors = ref({});
 const router = useRouter();
@@ -116,13 +182,13 @@ watch(
 /* =======================
    VALIDATION
 =========================*/
+
 const getSchema = () =>
     yup.object({
-        code: yup.string().required('Kode COA harus di isi'),
-        name: yup.string().required('Nama COA harus di isi'),
-        type: yup.string().required('Tipe COA harus di isi'),
-        normal_balance: yup.string().required('Saldo normal harus di isi'),
-        description: yup.string().nullable()
+        code: yup.string().required('Kode harus di isi'),
+        name: yup.string().required('Nama harus di isi'),
+        saldo: yup.string(),
+        parent_id: yup.mixed().nullable()
     });
 
 const validateForm = async () => {
@@ -141,8 +207,94 @@ const validateForm = async () => {
 };
 
 /* =======================
-   SUBMIT FORM
+   PARENT MODAL LOGIC
 =========================*/
+
+const fetchParentList = async (page = 0, search = '') => {
+    parentLoading.value = true;
+    try {
+        const response = await apiClient.get('/accounts', {
+            params: {
+                search: search,
+                page: page + 1,
+                rows: 5
+            }
+        });
+        parentList.value = response.data.data || [];
+        parentTotal.value = response.data.total || 0;
+        
+        // Client-side sorting jika backend belum support sorting
+        if (sortField.value && parentList.value.length > 0) {
+            parentList.value.sort((a, b) => {
+                let aVal = a[sortField.value];
+                let bVal = b[sortField.value];
+                
+                // Handle string comparison
+                if (typeof aVal === 'string') {
+                    aVal = aVal.toLowerCase();
+                    bVal = bVal.toLowerCase();
+                }
+                
+                if (sortOrder.value === 1) { // ascending
+                    return aVal < bVal ? -1 : aVal > bVal ? 1 : 0;
+                } else { // descending
+                    return aVal > bVal ? -1 : aVal < bVal ? 1 : 0;
+                }
+            });
+        }
+    } catch (e) {
+        parentList.value = [];
+        parentTotal.value = 0;
+    } finally {
+        parentLoading.value = false;
+    }
+};
+
+const onParentPage = (event) => {
+    parentPage.value = event.page;
+    fetchParentList(parentPage.value, parentSearch.value);
+};
+
+const onSort = (event) => {
+    sortField.value = event.sortField;
+    sortOrder.value = event.sortOrder;
+    fetchParentList(parentPage.value, parentSearch.value);
+};
+
+const onRowSelect = (event) => {
+    selectedParent.value = event.data;
+};
+
+const getRowClass = (data) => {
+    return selectedParent.value && selectedParent.value.id === data.id ? 'p-highlight' : '';
+};
+
+const openParentModal = () => {
+    selectedParent.value = null;
+    showParentModal.value = true;
+    fetchParentList();
+};
+
+const closeParentModal = () => {
+    showParentModal.value = false;
+    selectedParent.value = null;
+};
+
+const confirmParent = () => {
+    if (selectedParent.value) {
+        form.value.parent_id = selectedParent.value.id;
+        parentName.value = selectedParent.value.name;
+        showParentModal.value = false;
+        selectedParent.value = null;
+    }
+};
+
+// Watch untuk search
+watch(parentSearch, (val) => {
+    parentPage.value = 0; // Reset ke halaman pertama saat search
+    fetchParentList(parentPage.value, val);
+});
+
 const handleSubmit = async () => {
     processing.value = true;
     const isValid = await validateForm();
@@ -175,11 +327,17 @@ const handleSubmit = async () => {
 /* =======================
    LOAD DATA EDIT
 =========================*/
+
 const loadCoa = async () => {
     try {
         const response = await apiClient.get(`/accounts/${id}`);
         if (response.status === 200) {
-            form.value = response.data;
+            const data = response.data;
+            form.value.code = data.code;
+            form.value.name = data.name;
+            form.value.saldo = data.saldo || '0.00';
+            form.value.parent_id = data.parent_id;
+            parentName.value = data.parent_name || '';
         }
     } catch (error) {
         toast.add({
