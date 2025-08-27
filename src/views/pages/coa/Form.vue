@@ -105,7 +105,7 @@
             <!-- Footer -->
             <footer class="flex flex-row gap-3 justify-end">
                 <Button type="button" icon="pi pi-times" label="Batal" severity="secondary" @click="router.push({ name: 'coa_list' })" />
-                <Button type="button" icon="pi pi-check" :label="processing ? 'Mohon Tunggu...' : 'Simpan'" :disabled="processing" @click="handleSubmit" />
+                <Button type="button" icon="pi pi-check" :label="processing ? 'Mohon Tunggu...' : 'Simpan'" @click="handleSubmit" />
             </footer>
         </div>
     </div>
@@ -122,7 +122,7 @@ import InputNumber from 'primevue/inputnumber';
 const form = ref({
     code: '',
     name: '',
-    saldo: '',
+    saldo: null,
     parent_id: null
 });
 
@@ -187,7 +187,7 @@ const getSchema = () =>
     yup.object({
         code: yup.string().required('Kode harus di isi'),
         name: yup.string().required('Nama harus di isi'),
-        saldo: yup.string(),
+        saldo: yup.mixed(), // saldo tidak wajib diisi dan bisa number/null
         parent_id: yup.mixed().nullable()
     });
 
@@ -304,10 +304,16 @@ const handleSubmit = async () => {
     }
 
     try {
+        // Pastikan saldo selalu number dan selalu dikirim
+        const payload = {
+            ...form.value,
+            saldo: Number(form.value.saldo) ?? 0.00,
+            is_active: true
+        };
         if (id) {
-            await apiClient.put(`/accounts/${id}`, form.value);
+            await apiClient.put(`/accounts/${id}`, payload);
         } else {
-            await apiClient.post('/accounts', { ...form.value, is_active: true });
+            await apiClient.post('/accounts', payload);
         }
 
         toast.add({
@@ -318,8 +324,10 @@ const handleSubmit = async () => {
         });
         router.push({ name: 'coa_list' });
     } catch (error) {
+        console.error('Error saat submit:', error);
         errorMessage.value = error.response?.data?.message || 'Terjadi kesalahan! Silahkan hubungi admin.';
     } finally {
+        console.log('handleSubmit selesai, processing:', processing.value);
         processing.value = false;
     }
 };
@@ -335,7 +343,7 @@ const loadCoa = async () => {
             const data = response.data;
             form.value.code = data.code;
             form.value.name = data.name;
-            form.value.saldo = data.saldo || '0.00';
+            form.value.saldo = data.saldo !== undefined && data.saldo !== null ? Number(data.saldo) : null;
             form.value.parent_id = data.parent_id;
             parentName.value = data.parent_name || '';
         }
