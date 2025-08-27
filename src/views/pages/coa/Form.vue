@@ -217,11 +217,14 @@ const fetchParentList = async (page = 0, search = '') => {
             params: {
                 search: search,
                 page: page + 1,
-                rows: 5
+                rows: 5,
+                is_active: 1  // Tambahkan parameter untuk filter hanya akun aktif
             }
         });
-        parentList.value = response.data.data || [];
-        parentTotal.value = response.data.total || 0;
+        // Filter hanya akun yang aktif (is_active === 1 atau is_active === true)
+        const allData = response.data.data || [];
+        parentList.value = allData.filter(item => item.is_active === 1 || item.is_active === true);
+        parentTotal.value = parentList.value.length;
         
         // Client-side sorting jika backend belum support sorting
         if (sortField.value && parentList.value.length > 0) {

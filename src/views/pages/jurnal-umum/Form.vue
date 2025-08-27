@@ -84,10 +84,11 @@ const coaOptions = ref([]);
 const loadCoaOptions = async () => {
     try {
         const response = await apiClient.get('/accounts');
-        // Filter hanya akun yang is_active == 1
-        coaOptions.value = (response.data.data || []).filter(acc => acc.is_active === 1);
+        // Pastikan data akun memiliki id dan name, dan is_active === 1
+        coaOptions.value = (response.data.data || [])
+            .filter(acc => acc.is_active === true && acc.id && acc.name)
+            .map(acc => ({ id: acc.id, name: acc.name }));
     } catch (error) {
-        // fallback kosong
         coaOptions.value = [];
     }
 };
@@ -170,6 +171,20 @@ const validateForm = async () => {
     }
 };
 
+// Helper untuk format tanggal ke 'YYYY-MM-DD'
+const formatDate = (date) => {
+    if (!date) return '';
+    // Jika date sudah string, return langsung
+    if (typeof date === 'string') return date;
+    // Jika date adalah Date object
+    const d = new Date(date);
+    // Ambil tanggal lokal, bukan UTC
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+};
+
 const handleSubmit = async () => {
     processing.value = true;
 
@@ -183,7 +198,7 @@ const handleSubmit = async () => {
         // Kirim data sesuai backend
         const payload = {
             entry_no: form.value.entry_no,
-            entry_date: form.value.entry_date,
+            entry_date: formatDate(form.value.entry_date),
             reference: form.value.reference,
             description: form.value.description,
             lines: form.value.lines.map(e => ({
@@ -218,6 +233,7 @@ const loadJurnalUmum = async () => {
         if (response.status === 200) {
             const data = response.data;
             form.value.entry_no = data.entry_no || '';
+            // Pastikan entry_date tetap Date object untuk Calendar
             form.value.entry_date = data.entry_date ? new Date(data.entry_date) : '';
             form.value.reference = data.reference || '';
             form.value.description = data.description || '';

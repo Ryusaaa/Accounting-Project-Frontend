@@ -138,6 +138,10 @@ const postJurnal = async (id) => {
         const response = await apiClient.post(`/journal-entries/${id}/post`);
         if (response.status === 200) {
             toast.add({ severity: 'success', summary: 'Sukses', detail: 'Jurnal berhasil diposting!', life: 3000 });
+            // Tutup modal detail setelah berhasil post
+            detailDialog.value = false;
+            selectedJurnal.value = null;
+            // Refresh data untuk update status
             getData();
         }
     } catch (error) {
@@ -250,8 +254,9 @@ onMounted(() => {
                 <Column header="Action" style="min-width: 14rem">
                     <template #body="slotProps">
                         <Button icon="pi pi-eye" rounded severity="info" class="mr-2" @click="showDetail(slotProps.data)" />
+                        <!-- Tombol edit hanya tampil jika status bukan 'posted' -->
                         <Button
-                            v-if="hasPermission('jurnal-umum.edit')"
+                            v-if="hasPermission('jurnal-umum.edit') && slotProps.data.status !== 'posted'"
                             icon="pi pi-pencil"
                             outlined
                             rounded
@@ -259,7 +264,16 @@ onMounted(() => {
                             class="mr-2"
                             @click="router.push({ name: 'jurnal-umum-edit', params: { id: slotProps.data.id } })"
                         />
-                        <Button v-if="hasPermission('jurnal-umum.delete')" icon="pi pi-trash" outlined rounded severity="danger" class="mr-2" @click="confirmDelete(slotProps.data)" />
+                        <!-- Tombol delete hanya tampil jika status bukan 'posted' -->
+                        <Button 
+                            v-if="hasPermission('jurnal-umum.delete') && slotProps.data.status !== 'posted'" 
+                            icon="pi pi-trash" 
+                            outlined 
+                            rounded 
+                            severity="danger" 
+                            class="mr-2" 
+                            @click="confirmDelete(slotProps.data)" 
+                        />
                     </template>
                 </Column>
                 <Dialog v-model:visible="detailDialog" :style="{ width: '600px' }" header="Detail Transaksi Jurnal" :modal="true">
