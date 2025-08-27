@@ -35,76 +35,24 @@ const periodeOptions = [
     { label: 'Desember 2025', value: '2025-12' }
 ];
 
-const exportExcel = async () => {
-    try {
-    const response = await apiClient.get('/journal-entries/export', {
-            params: {
-                format: 'excel',
-                search: filters.value,
-                periode: periodeFilter.value
-            },
-            responseType: 'blob'
-        });
-        const url = window.URL.createObjectURL(new Blob([response.data]));
-        const link = document.createElement('a');
-        link.href = url;
-        link.setAttribute('download', 'jurnal_umum.xlsx');
-        document.body.appendChild(link);
-        link.click();
-    } catch (error) {
-        toast.add({ severity: 'danger', summary: 'Error', detail: 'Export Excel gagal', life: 3000 });
-    }
-};
-
-const exportPDF = async () => {
-    try {
-    const response = await apiClient.get('/journal-entries/export', {
-            params: {
-                format: 'pdf',
-                search: filters.value,
-                periode: periodeFilter.value
-            },
-            responseType: 'blob'
-        });
-        const url = window.URL.createObjectURL(new Blob([response.data]));
-        const link = document.createElement('a');
-        link.href = url;
-        link.setAttribute('download', 'jurnal_umum.pdf');
-        document.body.appendChild(link);
-        link.click();
-    } catch (error) {
-        toast.add({ severity: 'danger', summary: 'Error', detail: 'Export PDF gagal', life: 3000 });
-    }
-};
-
-const pagination = ref({
-    page: 0,
-    rows: 10
-});
+const pagination = ref({ page: 0, rows: 10 });
 const filters = ref('');
 const periodeFilter = ref(null);
-const sortField = ref('id');
-const sortOrder = ref(1);
 const jurnalData = ref(null);
 const jurnalTotal = ref(0);
 const loading = ref(false);
-const deleting = ref(false);
 const toast = useToast();
 const router = useRouter();
-const jurnal = ref({});
-const deleteJurnalDialog = ref(false);
 
 const getData = async () => {
     loading.value = true;
     try {
-    const response = await apiClient.get('/journal-entries', {
+        const response = await apiClient.get('/journal-entries', {
             params: {
                 search: filters.value,
                 periode: periodeFilter.value,
                 page: pagination.value.page + 1,
                 perPage: pagination.value.rows,
-                sortBy: sortField.value,
-                sortDesc: sortOrder.value === -1
             }
         });
         jurnalData.value = response?.data.data;
@@ -116,65 +64,10 @@ const getData = async () => {
     }
 };
 
-const deleteJurnal = async (id) => {
-    deleting.value = true;
-    try {
-        const response = await apiClient.delete(`/journal-entries/${id}`);
-        if (response.status === 200 || response.status === 204) {
-            toast.add({ severity: 'success', summary: 'Sukses', detail: 'Jurnal Berhasil Dihapus!', life: 3000 });
-            deleteJurnalDialog.value = false;
-            jurnal.value = {};
-            getData();
-        }
-    } catch (error) {
-        toast.add({ severity: 'danger', summary: 'Error', detail: error?.response?.data?.message || error, life: 3000 });
-    } finally {
-        deleting.value = false;
-    }
-};
-
-const postJurnal = async (id) => {
-    try {
-        const response = await apiClient.post(`/journal-entries/${id}/post`);
-        if (response.status === 200) {
-            toast.add({ severity: 'success', summary: 'Sukses', detail: 'Jurnal berhasil diposting!', life: 3000 });
-            // Tutup modal detail setelah berhasil post
-            detailDialog.value = false;
-            selectedJurnal.value = null;
-            // Refresh data untuk update status
-            getData();
-        }
-    } catch (error) {
-        toast.add({ severity: 'danger', summary: 'Error', detail: error?.response?.data?.message || error, life: 3000 });
-    }
-};
-
-const onPageChange = (event) => {
-    pagination.value.page = event.page;
-    pagination.value.rows = event.rows;
-};
-
-const onSort = (event) => {
-    sortField.value = event.sortField;
-    sortOrder.value = event.sortOrder;
+watch([pagination, filters, periodeFilter], () => {
     getData();
-};
+}, { deep: true });
 
-const confirmDelete = (selected) => {
-    jurnal.value = selected;
-    deleteJurnalDialog.value = true;
-};
-
-// Watch for changes in filters and pagination
-watch(
-    [pagination, filters, periodeFilter],
-    () => {
-        getData();
-    },
-    { deep: true }
-);
-
-// Initialize data on component mount
 onMounted(() => {
     getData();
 });
@@ -185,12 +78,13 @@ onMounted(() => {
         <div class="card">
             <Toolbar class="mb-6">
                 <template #end>
-                    <Button label="Tambah Baru" icon="pi pi-plus" class="mr-2" @click="router.push({ name: 'jurnal-umum-add' })" v-if="hasPermission('jurnal-umum.add')" />
-                    <!-- <Button label="Hapus" icon="pi pi-trash" severity="danger" /> -->
+                    <Button label="Tambah Baru" icon="pi pi-plus" class="mr-2"
+                        @click="router.push({ name: 'jurnal-umum-add' })"
+                        v-if="hasPermission('jurnal-umum.add')" />
                 </template>
             </Toolbar>
+
             <DataTable
-                ref="dt"
                 :value="jurnalData"
                 :totalRecords="jurnalTotal"
                 :lazy="true"
@@ -200,125 +94,76 @@ onMounted(() => {
                 :rows="10"
                 paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
                 :rowsPerPageOptions="[5, 10, 25]"
-                currentPageReportTemplate="Showing {first} to {last} of {totalRecords} accounts"
-                @page="onPageChange"
-                @sort="onSort"
-                @update:rows="pagination.rows = event"
-            >
+                currentPageReportTemplate="Menampilkan {first} - {last} dari {totalRecords} jurnal">
+
                 <template #header>
-                    <div class="flex flex-wrap gap-2 items-center justify-between">
-                        <h4 class="m-0">Jurnal Umum</h4>
-                        <div class="flex gap-2 items-center">
-                            <Dropdown v-model="periodeFilter" :options="periodeOptions" optionLabel="label" optionValue="value" placeholder="Filter Periode" class="w-44" />
+                    <div class="flex justify-between items-center">
+                        <h4>Daftar Jurnal Umum</h4>
+                        <div class="flex gap-2">
+                            <Dropdown v-model="periodeFilter" :options="periodeOptions"
+                                optionLabel="label" optionValue="value" placeholder="Filter Periode"
+                                class="w-44" />
                             <IconField>
-                                <InputIcon>
-                                    <i class="pi pi-search" />
-                                </InputIcon>
+                                <InputIcon><i class="pi pi-search" /></InputIcon>
                                 <InputText v-model="filters" placeholder="Search..." />
                             </IconField>
-                            <Button label="Export Excel" icon="pi pi-file-excel" severity="success" @click="exportExcel" />
-                            <Button label="Export PDF" icon="pi pi-file-pdf" severity="danger" @click="exportPDF" />
                         </div>
                     </div>
                 </template>
+
                 <template #empty>
-                    <div class="text-center">Data Jurnal tidak ditemukan.</div>
+                    <div class="text-center">Tidak ada data.</div>
                 </template>
-                <template #loading>
-                    <div class="text-center">Memuat Data Jurnal. Mohon tunggu...</div>
-                </template>
-                <Column field="id" sortable header="No." style="width: 3rem">
-                    <template #body="slotProps">
-                        <span>{{ slotProps.index + 1 }}</span>
-                    </template>
-                </Column>
-                <Column field="entry_no" header="Kode" sortable style="min-width: 8rem"></Column>
-                <Column field="reference" header="Nama Jurnal" sortable style="min-width: 14rem"></Column>
-                <Column field="entry_date" header="Tanggal" sortable style="min-width: 10rem">
+
+                <Column field="entry_date" header="Tanggal">
                     <template #body="slotProps">
                         {{ slotProps.data.entry_date ? new Date(slotProps.data.entry_date).toLocaleDateString('id-ID') : '-' }}
                     </template>
                 </Column>
-                <Column field="description" header="Deskripsi" style="min-width: 16rem">
+                <Column field="entry_no" header="Nomor Referal"></Column>
+                <Column field="reference" header="Keterangan"></Column>
+                <Column header="Code COA">
                     <template #body="slotProps">
-                        {{ slotProps.data.description || '-' }}
+                        {{ slotProps.data.lines?.[0]?.account?.code || '-' }}
                     </template>
                 </Column>
-                <Column field="status" header="Status" sortable style="min-width: 8rem">
+                <Column header="Nama COA">
                     <template #body="slotProps">
-                        <span :class="slotProps.data.status === 'posted' ? 'text-green-600' : slotProps.data.status === 'void' ? 'text-red-600' : 'text-yellow-600'">
-                            {{ slotProps.data.status === 'posted' ? 'Aktif' : slotProps.data.status === 'void' ? 'Batal' : 'Draft' }}
-                        </span>
+                        {{ slotProps.data.lines?.[0]?.account?.name || '-' }}
                     </template>
                 </Column>
-                <Column header="Action" style="min-width: 14rem">
+                <Column header="Debit">
                     <template #body="slotProps">
-                        <Button icon="pi pi-eye" rounded severity="info" class="mr-2" @click="showDetail(slotProps.data)" />
-                        <!-- Tombol edit hanya tampil jika status bukan 'posted' -->
-                        <Button
-                            v-if="hasPermission('jurnal-umum.edit') && slotProps.data.status !== 'posted'"
-                            icon="pi pi-pencil"
-                            outlined
-                            rounded
-                            severity="success"
-                            class="mr-2"
-                            @click="router.push({ name: 'jurnal-umum-edit', params: { id: slotProps.data.id } })"
-                        />
-                        <!-- Tombol delete hanya tampil jika status bukan 'posted' -->
-                        <Button 
-                            v-if="hasPermission('jurnal-umum.delete') && slotProps.data.status !== 'posted'" 
-                            icon="pi pi-trash" 
-                            outlined 
-                            rounded 
-                            severity="danger" 
-                            class="mr-2" 
-                            @click="confirmDelete(slotProps.data)" 
-                        />
+                        {{ slotProps.data.lines?.[0]?.debit }}
                     </template>
                 </Column>
-                <Dialog v-model:visible="detailDialog" :style="{ width: '600px' }" header="Detail Transaksi Jurnal" :modal="true">
-                    <div v-if="selectedJurnal">
-                        <div class="mb-2"><b>Kode:</b> {{ selectedJurnal.entry_no }}</div>
-                        <div class="mb-2"><b>Tanggal:</b> {{ selectedJurnal.entry_date ? new Date(selectedJurnal.entry_date).toLocaleDateString('id-ID') : '-' }}</div>
-                        <div class="mb-2">
-                            <b>Status:</b> <span :class="selectedJurnal.status === 'posted' ? 'text-green-600' : selectedJurnal.status === 'void' ? 'text-red-600' : 'text-yellow-600'">{{ selectedJurnal.status === 'posted' ? 'Aktif' : selectedJurnal.status === 'void' ? 'Batal' : 'Draft' }}</span>
-                        </div>
-                        <div class="mb-2"><b>Deskripsi:</b> {{ selectedJurnal.description || '-' }}</div>
-                        <DataTable :value="selectedJurnal.lines || []" class="mt-4">
-                            <Column field="account" header="Akun">
-                                <template #body="slotProps">
-                                    {{ slotProps.data.account?.name || '-' }}
-                                </template>
-                            </Column>
-                            <Column field="debit" header="Debit">
-                                <template #body="slotProps">
-                                    {{ slotProps.data.debit }}
-                                </template>
-                            </Column>
-                            <Column field="credit" header="Kredit">
-                                <template #body="slotProps">
-                                    {{ slotProps.data.credit }}
-                                </template>
-                            </Column>
-                        </DataTable>
-                        <div class="mt-4 flex justify-end">
-                            <Button v-if="selectedJurnal.status === 'draft' && hasPermission('jurnal-umum.post')" label="Post" icon="pi pi-check" severity="info" @click="postJurnal(selectedJurnal.id)" />
-                        </div>
-                    </div>
-                </Dialog>
+                <Column header="Credit">
+                    <template #body="slotProps">
+                        {{ slotProps.data.lines?.[0]?.credit }}
+                    </template>
+                </Column>
+
+                <Column header="Action">
+                    <template #body="slotProps">
+                        <Button icon="pi pi-eye" rounded severity="info" class="mr-2"
+                            @click="showDetail(slotProps.data)" />
+                    </template>
+                </Column>
             </DataTable>
-            <Dialog :visible="deleteJurnalDialog" :style="{ width: '450px' }" header="Confirm" :modal="true">
-                <div class="flex items-center gap-4">
-                    <i class="pi pi-exclamation-triangle !text-3xl" />
-                    <span v-if="jurnal">
-                        Apakah anda yakin ingin menghapus Jurnal <b>{{ jurnal.nama }}</b
-                        >?
-                    </span>
+
+            <Dialog v-model:visible="detailDialog" :style="{ width: '600px' }"
+                header="Detail Jurnal" :modal="true">
+                <div v-if="selectedJurnal">
+                    <div><b>Tanggal:</b> {{ new Date(selectedJurnal.entry_date).toLocaleDateString('id-ID') }}</div>
+                    <div><b>Nomor Referal:</b> {{ selectedJurnal.entry_no }}</div>
+                    <div><b>Keterangan:</b> {{ selectedJurnal.reference }}</div>
+                    <DataTable :value="selectedJurnal.lines || []" class="mt-4">
+                        <Column field="account.code" header="Code COA"></Column>
+                        <Column field="account.name" header="Nama COA"></Column>
+                        <Column field="debit" header="Debit"></Column>
+                        <Column field="credit" header="Credit"></Column>
+                    </DataTable>
                 </div>
-                <template #footer>
-                    <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="deleteJurnalDialog = false" />
-                    <Button :label="deleting ? 'Mohon Tunggu...' : 'Ya, Saya yakin'" icon="pi pi-check" @click="deleteJurnal(jurnal.id)" :disabled="deleting" />
-                </template>
             </Dialog>
         </div>
     </div>

@@ -48,6 +48,7 @@
                         placeholder="0.00" 
                         mode="decimal"
                         locale="id-ID"
+                        :allowEmpty="true"
                     />
                 </div>
             </div>
@@ -105,7 +106,7 @@
             <!-- Footer -->
             <footer class="flex flex-row gap-3 justify-end">
                 <Button type="button" icon="pi pi-times" label="Batal" severity="secondary" @click="router.push({ name: 'coa_list' })" />
-                <Button type="button" icon="pi pi-check" :label="processing ? 'Mohon Tunggu...' : 'Simpan'" @click="handleSubmit" />
+                <Button type="button" icon="pi pi-check" :label="processing ? 'Mohon Tunggu...' : 'Simpan'" @click="handleSubmit" :disabled="processing" />
             </footer>
         </div>
     </div>
@@ -187,7 +188,13 @@ const getSchema = () =>
     yup.object({
         code: yup.string().required('Kode harus di isi'),
         name: yup.string().required('Nama harus di isi'),
-        saldo: yup.mixed(), // saldo tidak wajib diisi dan bisa number/null
+        saldo: yup.number().nullable().transform((value, originalValue) => {
+            // Jika value kosong atau null, return null
+            if (originalValue === '' || originalValue === null || originalValue === undefined) {
+                return null;
+            }
+            return value;
+        }),
         parent_id: yup.mixed().nullable()
     });
 
@@ -299,25 +306,42 @@ watch(parentSearch, (val) => {
 });
 
 const handleSubmit = async () => {
+    if (processing.value) return; // Prevent multiple submissions
+    
     processing.value = true;
-    const isValid = await validateForm();
-    if (!isValid) {
-        processing.value = false;
-        return;
-    }
-
+    errorMessage.value = ''; // Clear previous errors
+    
     try {
-        // Pastikan saldo selalu number dan selalu dikirim
+        const isValid = await validateForm();
+        if (!isValid) {
+            return;
+        }
+
+        // Prepare payload dengan handling saldo yang lebih baik
         const payload = {
-            ...form.value,
-            saldo: Number(form.value.saldo) ?? 0.00,
+            code: form.value.code,
+            name: form.value.name,
+            parent_id: form.value.parent_id,
             is_active: true
         };
-        if (id) {
-            await apiClient.put(`/accounts/${id}`, payload);
+
+        // Handle saldo - jika null atau undefined, set ke 0
+        if (form.value.saldo === null || form.value.saldo === undefined || form.value.saldo === '') {
+            payload.saldo = 0;
         } else {
-            await apiClient.post('/accounts', payload);
+            payload.saldo = Number(form.value.saldo);
         }
+
+        console.log('Payload being sent:', payload);
+
+        let response;
+        if (id) {
+            response = await apiClient.put(`/accounts/${id}`, payload);
+        } else {
+            response = await apiClient.post('/accounts', payload);
+        }
+
+        console.log('Response received:', response);
 
         toast.add({
             severity: 'success',
@@ -325,12 +349,37 @@ const handleSubmit = async () => {
             detail: `COA berhasil ${id ? 'diperbarui' : 'disimpan'}!`,
             life: 3000
         });
+        
         router.push({ name: 'coa_list' });
     } catch (error) {
         console.error('Error saat submit:', error);
-        errorMessage.value = error.response?.data?.message || 'Terjadi kesalahan! Silahkan hubungi admin.';
+        
+        // Handle different types of errors
+        if (error.response) {
+            // Server responded with error status
+            const serverMessage = error.response.data?.message || error.response.data?.error;
+            if (error.response.status === 422 && error.response.data?.errors) {
+                // Validation errors from server
+                formErrors.value = error.response.data.errors;
+                errorMessage.value = 'Terdapat kesalahan validasi. Silakan periksa form kembali.';
+            } else {
+                errorMessage.value = serverMessage || `Error ${error.response.status}: Terjadi kesalahan pada server.`;
+            }
+        } else if (error.request) {
+            // Network error
+            errorMessage.value = 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
+        } else {
+            // Other errors
+            errorMessage.value = error.message || 'Terjadi kesalahan! Silahkan hubungi admin.';
+        }
+
+        toast.add({
+            severity: 'error',
+            summary: 'Error!',
+            detail: errorMessage.value,
+            life: 5000
+        });
     } finally {
-        console.log('handleSubmit selesai, processing:', processing.value);
         processing.value = false;
     }
 };
@@ -346,11 +395,15 @@ const loadCoa = async () => {
             const data = response.data;
             form.value.code = data.code;
             form.value.name = data.name;
-            form.value.saldo = data.saldo !== undefined && data.saldo !== null ? Number(data.saldo) : null;
+            // Handle saldo dengan lebih baik
+            form.value.saldo = (data.saldo !== undefined && data.saldo !== null && data.saldo !== '') 
+                ? Number(data.saldo) 
+                : null;
             form.value.parent_id = data.parent_id;
             parentName.value = data.parent_name || '';
         }
     } catch (error) {
+        console.error('Error loading COA:', error);
         toast.add({
             severity: 'error',
             summary: 'Error!',
