@@ -18,6 +18,10 @@ const router = useRouter();
 const coa = ref({});
 const deleteCoaDialog = ref(false);
 
+// Sorting variables
+const sortField = ref(null);
+const sortOrder = ref(null);
+
 const typeOptions = [
     { label: 'Semua Tipe', value: null },
     { label: 'Asset', value: 'asset' },
@@ -30,15 +34,21 @@ const typeOptions = [
 const getData = async () => {
     loading.value = true;
     try {
-    const response = await apiClient.get('/accounts', {
-            params: {
-                search: filters.value,
-                type: typeFilter.value,
-                active: true, // hanya tampilkan akun aktif
-                page: pagination.value.page,
-                rows: pagination.value.rows
-            }
-        });
+        const params = {
+            search: filters.value,
+            type: typeFilter.value,
+            active: true, // hanya tampilkan akun aktif
+            page: pagination.value.page,
+            rows: pagination.value.rows
+        };
+
+        // Tambahkan parameter sorting jika ada
+        if (sortField.value) {
+            params.sortBy = sortField.value;
+            params.sortDesc = sortOrder.value === -1;
+        }
+
+        const response = await apiClient.get('/accounts', { params });
         coaData.value = response?.data?.data || [];
         coaTotal.value = response?.data?.total || 0;
     } catch (error) {
@@ -46,6 +56,21 @@ const getData = async () => {
     } finally {
         loading.value = false;
     }
+};
+
+// Handler untuk event sorting
+const onSort = (event) => {
+    sortField.value = event.sortField;
+    sortOrder.value = event.sortOrder;
+    pagination.value.page = 1; // Reset ke halaman pertama saat sorting
+    getData();
+};
+
+// Handler untuk event pagination
+const onPage = (event) => {
+    pagination.value.page = event.page + 1; // PrimeVue menggunakan 0-based index
+    pagination.value.rows = event.rows;
+    getData();
 };
 
 const confirmDelete = (selected) => {
@@ -70,12 +95,13 @@ const deleteCoa = async (id) => {
     }
 };
 
+// Watch untuk filter dan type (tanpa pagination karena sudah dihandle oleh onPage)
 watch(
-    [pagination, filters, typeFilter],
+    [filters, typeFilter],
     () => {
+        pagination.value.page = 1; // Reset ke halaman pertama saat filter berubah
         getData();
-    },
-    { deep: true }
+    }
 );
 
 onMounted(() => {
@@ -99,14 +125,27 @@ onMounted(() => {
                 dataKey="id"
                 :paginator="true"
                 :rows="pagination.rows"
+                :first="(pagination.page - 1) * pagination.rows"
                 paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
                 :rowsPerPageOptions="[10, 20, 50]"
                 currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} akun"
+                :sortField="sortField"
+                :sortOrder="sortOrder"
+                @sort="onSort"
+                @page="onPage"
             >
                 <template #header>
                     <div class="flex flex-wrap gap-2 items-center justify-between">
                         <h4 class="m-0">Daftar COA</h4>
                         <div class="flex gap-2 items-center">
+                            <Dropdown 
+                                v-model="typeFilter" 
+                                :options="typeOptions" 
+                                optionLabel="label" 
+                                optionValue="value" 
+                                placeholder="Filter Tipe" 
+                                class="w-48"
+                            />
                             <IconField>
                                 <InputIcon>
                                     <i class="pi pi-search" />
@@ -127,7 +166,7 @@ onMounted(() => {
                         {{ slotProps.index + 1 + ((pagination.page - 1) * pagination.rows) }}
                     </template>
                 </Column>
-                <Column field="parent_name" header="Parent" style="min-width: 10rem" />
+                <Column field="parent_name" header="Parent" sortable style="min-width: 10rem" />
                 <Column field="code" header="Kode" sortable style="min-width: 8rem" />
                 <Column field="name" header="Nama" sortable style="min-width: 16rem" />
                 <Column field="saldo" header="Saldo" sortable style="min-width: 8rem">
