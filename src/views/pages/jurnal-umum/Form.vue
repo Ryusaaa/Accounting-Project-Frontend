@@ -12,26 +12,19 @@
 
             <div class="flex flex-col gap-4 mb-5">
                 <div class="flex flex-col gap-2 w-8/12">
-                    <label for="date" class="required">Tanggal Jurnal</label>
-                    <Calendar id="date" v-model="form.date" dateFormat="dd/mm/yy" showIcon />
-                    <p v-if="formErrors.date" class="text-red-500 text-sm mb-4">{{ formErrors.date }}</p>
+                    <label for="entry_date" class="required">Tanggal Jurnal</label>
+                    <Calendar id="entry_date" v-model="form.entry_date" dateFormat="dd/mm/yy" showIcon />
+                    <p v-if="formErrors.entry_date" class="text-red-500 text-sm mb-4">{{ formErrors.entry_date }}</p>
                 </div>
                 <div class="flex flex-col gap-2 w-8/12">
-                    <label for="code" class="required">Kode Jurnal Umum</label>
-                    <InputText id="code" v-model="form.code" type="text" placeholder="Kode Jurnal Umum" />
-                    <p v-if="formErrors.code" class="text-red-500 text-sm mb-4">{{ formErrors.code }}</p>
+                    <label for="entry_no" class="required">Kode Jurnal Umum</label>
+                    <InputText id="entry_no" v-model="form.entry_no" type="text" placeholder="Kode Jurnal Umum" />
+                    <p v-if="formErrors.entry_no" class="text-red-500 text-sm mb-4">{{ formErrors.entry_no }}</p>
                 </div>
-
                 <div class="flex flex-col gap-2 w-8/12">
-                    <label for="name" class="required">Nama Jurnal Umum</label>
-                    <InputText id="name" v-model="form.name" type="text" placeholder="Nama Jurnal Umum" />
-                    <p v-if="formErrors.name" class="text-red-500 text-sm mb-4">{{ formErrors.name }}</p>
-                </div>
-
-                <div class="flex flex-col gap-2 w-8/12">
-                    <label for="type" class="required">Tipe Jurnal Umum</label>
-                    <Dropdown id="type" v-model="form.type" :options="typeOptions" optionLabel="label" optionValue="value" placeholder="Pilih Tipe Jurnal Umum" />
-                    <p v-if="formErrors.type" class="text-red-500 text-sm mb-4">{{ formErrors.type }}</p>
+                    <label for="reference" class="required">Nama Jurnal Umum</label>
+                    <InputText id="reference" v-model="form.reference" type="text" placeholder="Nama Jurnal Umum" />
+                    <p v-if="formErrors.reference" class="text-red-500 text-sm mb-4">{{ formErrors.reference }}</p>
                 </div>
 
                 <div class="flex flex-col gap-2 w-8/12">
@@ -42,10 +35,10 @@
 
             <div class="flex flex-col gap-2 w-8/12">
                 <label class="required">Detail Transaksi</label>
-                <DataTable :value="form.entries" class="mb-2">
-                    <Column field="coa" header="Akun">
+                <DataTable :value="form.lines" class="mb-2">
+                    <Column field="account_id" header="Akun">
                         <template #body="slotProps">
-                            <Dropdown v-model="slotProps.data.coa" :options="coaOptions" optionLabel="name" optionValue="id" placeholder="Pilih Akun" class="w-44" />
+                            <Dropdown v-model="slotProps.data.account_id" :options="coaOptions" optionLabel="name" optionValue="id" placeholder="Pilih Akun" class="w-44" />
                         </template>
                     </Column>
                     <Column field="debit" header="Debit">
@@ -90,8 +83,9 @@ const coaOptions = ref([]);
 
 const loadCoaOptions = async () => {
     try {
-        const response = await apiClient.get('/coa', { params: { status: 'ACTIVE' } });
-        coaOptions.value = response.data.data || [];
+        const response = await apiClient.get('/accounts');
+        // Filter hanya akun yang is_active == 1
+        coaOptions.value = (response.data.data || []).filter(acc => acc.is_active === 1);
     } catch (error) {
         // fallback kosong
         coaOptions.value = [];
@@ -99,22 +93,21 @@ const loadCoaOptions = async () => {
 };
 
 const form = ref({
-    code: '',
-    name: '',
-    type: '',
+    entry_no: '',
+    entry_date: '',
+    reference: '',
     description: '',
-    date: '',
-    entries: [] // { coa, debit, credit }
+    lines: [] // { account_id, debit, credit, memo }
 });
 
 const debitCreditError = ref('');
 
 const addEntry = () => {
-    form.value.entries.push({ coa: '', debit: 0, credit: 0 });
+    form.value.lines.push({ account_id: '', debit: 0, credit: 0, memo: '' });
 };
 
 const removeEntry = (idx) => {
-    form.value.entries.splice(idx, 1);
+    form.value.lines.splice(idx, 1);
 };
 
 const formErrors = ref({});
@@ -135,19 +128,32 @@ const typeOptions = [
 
 const getSchema = () =>
     yup.object({
-        code: yup.string().required('Kode Jurnal Umum harus di isi'),
-        name: yup.string().required('Nama Jurnal Umum harus di isi'),
-        type: yup.string().required('Tipe Jurnal Umum harus di isi'),
-        date: yup.string().required('Tanggal jurnal harus di isi')
+        entry_no: yup.string().nullable(),
+        entry_date: yup.string().required('Tanggal jurnal harus di isi'),
+        reference: yup.string().nullable(),
+        description: yup.string().nullable(),
+        lines: yup.array().of(
+            yup.object({
+                account_id: yup.string().required('Akun harus dipilih'),
+                debit: yup.number().min(0),
+                credit: yup.number().min(0)
+            })
+        ).min(2, 'Minimal 2 baris transaksi')
     });
 
 const validateForm = async () => {
     try {
         await getSchema().validate(form.value, { abortEarly: false });
         formErrors.value = {}; // Clear previous errors
+        // Validasi setiap baris harus memilih akun
+        const invalidAccount = form.value.lines.some(e => !e.account_id);
+        if (invalidAccount) {
+            debitCreditError.value = 'Setiap baris transaksi harus memilih akun!';
+            return false;
+        }
         // Validasi debit = kredit
-        const totalDebit = form.value.entries.reduce((sum, e) => sum + Number(e.debit), 0);
-        const totalCredit = form.value.entries.reduce((sum, e) => sum + Number(e.credit), 0);
+        const totalDebit = form.value.lines.reduce((sum, e) => sum + Number(e.debit), 0);
+        const totalCredit = form.value.lines.reduce((sum, e) => sum + Number(e.credit), 0);
         if (totalDebit !== totalCredit) {
             debitCreditError.value = 'Total debit dan kredit harus sama!';
             return false;
@@ -174,12 +180,24 @@ const handleSubmit = async () => {
     }
 
     try {
+        // Kirim data sesuai backend
+        const payload = {
+            entry_no: form.value.entry_no,
+            entry_date: form.value.entry_date,
+            reference: form.value.reference,
+            description: form.value.description,
+            lines: form.value.lines.map(e => ({
+                account_id: e.account_id,
+                debit: e.debit,
+                credit: e.credit,
+                memo: e.memo || null
+            }))
+        };
         if (id) {
-            await apiClient.put(`/api/jurnal/${id}`, form.value);
+            await apiClient.put(`/journal-entries/${id}`, payload);
         } else {
-            await apiClient.post('/api/jurnal', form.value);
+            await apiClient.post('/journal-entries', payload);
         }
-
         toast.add({
             severity: 'success',
             summary: 'Sukses!',
@@ -196,9 +214,19 @@ const handleSubmit = async () => {
 
 const loadJurnalUmum = async () => {
     try {
-        const response = await apiClient.get(`/api/jurnal/${id}`);
+        const response = await apiClient.get(`/journal-entries/${id}`);
         if (response.status === 200) {
-            form.value = response.data;
+            const data = response.data;
+            form.value.entry_no = data.entry_no || '';
+            form.value.entry_date = data.entry_date ? new Date(data.entry_date) : '';
+            form.value.reference = data.reference || '';
+            form.value.description = data.description || '';
+            form.value.lines = (data.lines || []).map(line => ({
+                account_id: line.account_id,
+                debit: line.debit,
+                credit: line.credit,
+                memo: line.memo || ''
+            }));
         }
     } catch (error) {
         toast.add({

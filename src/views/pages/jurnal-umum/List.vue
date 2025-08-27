@@ -13,21 +13,31 @@ const detailDialog = ref(false);
 const selectedJurnal = ref(null);
 
 const showDetail = (row) => {
-    selectedJurnal.value = row;
-    detailDialog.value = true;
+    apiClient.get(`/journal-entries/${row.id}`).then(response => {
+        selectedJurnal.value = response.data;
+        detailDialog.value = true;
+    });
 };
 
 const periodeOptions = [
     { label: 'Semua', value: null },
     { label: 'Januari 2025', value: '2025-01' },
     { label: 'Februari 2025', value: '2025-02' },
-    { label: 'Maret 2025', value: '2025-03' }
-    // ...tambahkan sesuai kebutuhan
+    { label: 'Maret 2025', value: '2025-03' },
+    { label: 'April 2025', value: '2025-04' },
+    { label: 'Mei 2025', value: '2025-05' },
+    { label: 'Juni 2025', value: '2025-06' },
+    { label: 'Juli 2025', value: '2025-07' },
+    { label: 'Agustus 2025', value: '2025-08' },
+    { label: 'September 2025', value: '2025-09' },
+    { label: 'Oktober 2025', value: '2025-10' },
+    { label: 'November 2025', value: '2025-11' },
+    { label: 'Desember 2025', value: '2025-12' }
 ];
 
 const exportExcel = async () => {
     try {
-        const response = await apiClient.get('/jurnal/export', {
+    const response = await apiClient.get('/journal-entries/export', {
             params: {
                 format: 'excel',
                 search: filters.value,
@@ -48,7 +58,7 @@ const exportExcel = async () => {
 
 const exportPDF = async () => {
     try {
-        const response = await apiClient.get('/jurnal/export', {
+    const response = await apiClient.get('/journal-entries/export', {
             params: {
                 format: 'pdf',
                 search: filters.value,
@@ -87,7 +97,7 @@ const deleteJurnalDialog = ref(false);
 const getData = async () => {
     loading.value = true;
     try {
-        const response = await apiClient.get('/jurnal', {
+    const response = await apiClient.get('/journal-entries', {
             params: {
                 search: filters.value,
                 periode: periodeFilter.value,
@@ -109,17 +119,29 @@ const getData = async () => {
 const deleteJurnal = async (id) => {
     deleting.value = true;
     try {
-        const response = await apiClient.delete(`/jurnal/${id}`);
-        if (response.status === 200) {
+        const response = await apiClient.delete(`/journal-entries/${id}`);
+        if (response.status === 200 || response.status === 204) {
             toast.add({ severity: 'success', summary: 'Sukses', detail: 'Jurnal Berhasil Dihapus!', life: 3000 });
             deleteJurnalDialog.value = false;
             jurnal.value = {};
             getData();
         }
     } catch (error) {
-        toast.add({ severity: 'danger', summary: 'Error', detail: error, life: 3000 });
+        toast.add({ severity: 'danger', summary: 'Error', detail: error?.response?.data?.message || error, life: 3000 });
     } finally {
         deleting.value = false;
+    }
+};
+
+const postJurnal = async (id) => {
+    try {
+        const response = await apiClient.post(`/journal-entries/${id}/post`);
+        if (response.status === 200) {
+            toast.add({ severity: 'success', summary: 'Sukses', detail: 'Jurnal berhasil diposting!', life: 3000 });
+            getData();
+        }
+    } catch (error) {
+        toast.add({ severity: 'danger', summary: 'Error', detail: error?.response?.data?.message || error, life: 3000 });
     }
 };
 
@@ -206,16 +228,11 @@ onMounted(() => {
                         <span>{{ slotProps.index + 1 }}</span>
                     </template>
                 </Column>
-                <Column field="kode" header="Kode" sortable style="min-width: 8rem"></Column>
-                <Column field="name" header="Nama Jurnal" sortable style="min-width: 14rem"></Column>
-                <Column field="type" header="Tipe Jurnal" sortable style="min-width: 10rem">
+                <Column field="entry_no" header="Kode" sortable style="min-width: 8rem"></Column>
+                <Column field="reference" header="Nama Jurnal" sortable style="min-width: 14rem"></Column>
+                <Column field="entry_date" header="Tanggal" sortable style="min-width: 10rem">
                     <template #body="slotProps">
-                        {{ slotProps.data.type || '-' }}
-                    </template>
-                </Column>
-                <Column field="tanggal" header="Tanggal" sortable style="min-width: 10rem">
-                    <template #body="slotProps">
-                        {{ slotProps.data.tanggal ? new Date(slotProps.data.tanggal).toLocaleDateString('id-ID') : '-' }}
+                        {{ slotProps.data.entry_date ? new Date(slotProps.data.entry_date).toLocaleDateString('id-ID') : '-' }}
                     </template>
                 </Column>
                 <Column field="description" header="Deskripsi" style="min-width: 16rem">
@@ -225,8 +242,8 @@ onMounted(() => {
                 </Column>
                 <Column field="status" header="Status" sortable style="min-width: 8rem">
                     <template #body="slotProps">
-                        <span :class="slotProps.data.status === 'ACTIVE' ? 'text-green-600' : 'text-red-600'">
-                            {{ slotProps.data.status === 'ACTIVE' ? 'Aktif' : 'Batal' }}
+                        <span :class="slotProps.data.status === 'posted' ? 'text-green-600' : slotProps.data.status === 'void' ? 'text-red-600' : 'text-yellow-600'">
+                            {{ slotProps.data.status === 'posted' ? 'Aktif' : slotProps.data.status === 'void' ? 'Batal' : 'Draft' }}
                         </span>
                     </template>
                 </Column>
@@ -234,29 +251,29 @@ onMounted(() => {
                     <template #body="slotProps">
                         <Button icon="pi pi-eye" rounded severity="info" class="mr-2" @click="showDetail(slotProps.data)" />
                         <Button
-                            v-if="hasPermission('jurnal.edit') && slotProps.data.status === 'ACTIVE'"
+                            v-if="hasPermission('jurnal-umum.edit')"
                             icon="pi pi-pencil"
                             outlined
                             rounded
                             severity="success"
                             class="mr-2"
-                            @click="router.push({ name: 'jurnal_edit', params: { id: slotProps.data.id } })"
+                            @click="router.push({ name: 'jurnal-umum-edit', params: { id: slotProps.data.id } })"
                         />
-                        <Button v-if="hasPermission('jurnal.delete') && slotProps.data.status === 'ACTIVE'" icon="pi pi-trash" outlined rounded severity="danger" @click="confirmDelete(slotProps.data)" />
+                        <Button v-if="hasPermission('jurnal-umum.delete')" icon="pi pi-trash" outlined rounded severity="danger" class="mr-2" @click="confirmDelete(slotProps.data)" />
                     </template>
                 </Column>
                 <Dialog v-model:visible="detailDialog" :style="{ width: '600px' }" header="Detail Transaksi Jurnal" :modal="true">
                     <div v-if="selectedJurnal">
-                        <div class="mb-2"><b>Kode:</b> {{ selectedJurnal.kode }}</div>
-                        <div class="mb-2"><b>Tanggal:</b> {{ selectedJurnal.tanggal ? new Date(selectedJurnal.tanggal).toLocaleDateString('id-ID') : '-' }}</div>
+                        <div class="mb-2"><b>Kode:</b> {{ selectedJurnal.entry_no }}</div>
+                        <div class="mb-2"><b>Tanggal:</b> {{ selectedJurnal.entry_date ? new Date(selectedJurnal.entry_date).toLocaleDateString('id-ID') : '-' }}</div>
                         <div class="mb-2">
-                            <b>Status:</b> <span :class="selectedJurnal.status === 'ACTIVE' ? 'text-green-600' : 'text-red-600'">{{ selectedJurnal.status === 'ACTIVE' ? 'Aktif' : 'Batal' }}</span>
+                            <b>Status:</b> <span :class="selectedJurnal.status === 'posted' ? 'text-green-600' : selectedJurnal.status === 'void' ? 'text-red-600' : 'text-yellow-600'">{{ selectedJurnal.status === 'posted' ? 'Aktif' : selectedJurnal.status === 'void' ? 'Batal' : 'Draft' }}</span>
                         </div>
-                        <div class="mb-2"><b>Deskripsi:</b> {{ selectedJurnal.deskripsi || '-' }}</div>
-                        <DataTable :value="selectedJurnal.entries || []" class="mt-4">
-                            <Column field="coa" header="Akun">
+                        <div class="mb-2"><b>Deskripsi:</b> {{ selectedJurnal.description || '-' }}</div>
+                        <DataTable :value="selectedJurnal.lines || []" class="mt-4">
+                            <Column field="account" header="Akun">
                                 <template #body="slotProps">
-                                    {{ slotProps.data.coa_name || slotProps.data.coa || '-' }}
+                                    {{ slotProps.data.account?.name || '-' }}
                                 </template>
                             </Column>
                             <Column field="debit" header="Debit">
@@ -270,6 +287,9 @@ onMounted(() => {
                                 </template>
                             </Column>
                         </DataTable>
+                        <div class="mt-4 flex justify-end">
+                            <Button v-if="selectedJurnal.status === 'draft' && hasPermission('jurnal-umum.post')" label="Post" icon="pi pi-check" severity="info" @click="postJurnal(selectedJurnal.id)" />
+                        </div>
                     </div>
                 </Dialog>
             </DataTable>

@@ -285,7 +285,13 @@ const routes = [
                         name: 'jurnal-umum-add',
                         component: () => import('@/views/pages/jurnal-umum/Form.vue'),
                         meta: { permission: 'jurnal-umum.add' }
-                    }
+                    },
+                    {
+                        path: ':id/edit',
+                        name: 'jurnal-umum-edit',
+                        component: () => import('@/views/pages/jurnal-umum/Form.vue'),
+                        meta: { permission: 'jurnal-umum.edit' }
+                    },
                 ]
             },
             {
