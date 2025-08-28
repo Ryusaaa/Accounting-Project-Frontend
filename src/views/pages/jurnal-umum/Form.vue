@@ -57,24 +57,26 @@
                         :showGridlines="true"
                         stripedRows
                     >
-                        <Column header="Code COA" :style="{ width: '180px' }">
+                        <Column header="Nama COA" :style="{ minWidth: '250px' }">
                             <template #body="slotProps">
                                 <Dropdown 
                                     v-model="slotProps.data.account_id"
                                     :options="coaOptions" 
-                                    optionLabel="code"
+                                    optionLabel="name"
                                     optionValue="id" 
-                                    placeholder="Pilih Code COA" 
+                                    placeholder="Pilih Nama COA" 
                                     class="w-full"
                                     :showClear="true"
+                                    filter
+                                    filterPlaceholder="Cari COA..."
                                 />
                             </template>
                         </Column>
                         
-                        <Column header="Nama COA" :style="{ minWidth: '200px' }">
+                        <Column header="Code COA" :style="{ width: '120px' }">
                             <template #body="slotProps">
-                                <span class="text-gray-700">
-                                    {{ getAccountName(slotProps.data.account_id) }}
+                                <span class="text-gray-700 font-mono text-sm">
+                                    {{ getAccountCode(slotProps.data.account_id) }}
                                 </span>
                             </template>
                         </Column>
@@ -249,6 +251,11 @@ const loadCoaOptions = async () => {
         console.error('Failed to load COA options:', error);
         coaOptions.value = [];
     }
+};
+
+const getAccountCode = (accountId) => {
+    const account = coaOptions.value.find(acc => acc.id === accountId);
+    return account ? account.code : '-';
 };
 
 const getAccountName = (accountId) => {

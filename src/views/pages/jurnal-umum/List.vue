@@ -150,17 +150,17 @@ onMounted(() => {
                         {{ slotProps.data.reference || '-' }}
                     </template>
                 </Column>
-                <Column header="Code COA" sortable style="min-width: 7rem; white-space:nowrap;">
-                    <template #body="slotProps">
-                        <div v-for="line in slotProps.data.lines" :key="line.id">
-                            {{ line.account?.code }}
-                        </div>
-                    </template>
-                </Column>
                 <Column header="Nama COA" sortable style="min-width: 12rem; white-space:nowrap;">
                     <template #body="slotProps">
                         <div v-for="line in slotProps.data.lines" :key="line.id">
                             {{ line.account?.name }}
+                        </div>
+                    </template>
+                </Column>
+                <Column header="Code COA" sortable style="min-width: 7rem; white-space:nowrap;">
+                    <template #body="slotProps">
+                        <div v-for="line in slotProps.data.lines" :key="line.id">
+                            {{ line.account?.code }}
                         </div>
                     </template>
                 </Column>
