@@ -5,8 +5,60 @@ import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
 import Dropdown from 'primevue/dropdown';
 import { useToast } from 'primevue/usetoast';
-import { onMounted, ref, watch } from 'vue';
+import { onMounted, ref, watch, computed } from 'vue';
 import { useRouter } from 'vue-router';
+
+// Untuk download file
+function downloadFile(blob, filename) {
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+}
+
+const exportExcel = async () => {
+    loading.value = true;
+    try {
+        const params = {
+            search: filters.value,
+            periode: periodeFilter.value
+        };
+        const response = await apiClient.get('/journal-entries/export', {
+            params: { ...params, format: 'excel' },
+            responseType: 'blob'
+        });
+        downloadFile(response.data, 'jurnal-umum.xlsx');
+        toast.add({ severity: 'success', summary: 'Export Excel', detail: 'File berhasil diunduh', life: 2000 });
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'Export Excel', detail: 'Gagal export Excel', life: 3000 });
+    } finally {
+        loading.value = false;
+    }
+};
+
+const exportPDF = async () => {
+    loading.value = true;
+    try {
+        const params = {
+            search: filters.value,
+            periode: periodeFilter.value
+        };
+        const response = await apiClient.get('/journal-entries/export', {
+            params: { ...params, format: 'pdf' },
+            responseType: 'blob'
+        });
+        downloadFile(response.data, 'jurnal-umum.pdf');
+        toast.add({ severity: 'success', summary: 'Export PDF', detail: 'File berhasil diunduh', life: 2000 });
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'Export PDF', detail: 'Gagal export PDF', life: 3000 });
+    } finally {
+        loading.value = false;
+    }
+};
 
 const periodeOptions = [
     { label: 'Semua', value: null },
@@ -24,7 +76,6 @@ const periodeOptions = [
     { label: 'Desember 2025', value: '2025-12' }
 ];
 
-
 const pagination = ref({ page: 1, rows: 10 });
 const filters = ref('');
 const periodeFilter = ref(null);
@@ -37,6 +88,36 @@ const router = useRouter();
 // Sorting variables
 const sortField = ref(null);
 const sortOrder = ref(null);
+
+// Computed properties for totals
+const getTotalDebit = (lines) => {
+    return lines?.reduce((sum, line) => sum + (Number(line.debit) || 0), 0) || 0;
+};
+
+const getTotalCredit = (lines) => {
+    return lines?.reduce((sum, line) => sum + (Number(line.credit) || 0), 0) || 0;
+};
+
+// Grand totals for all journal entries
+const grandTotalDebit = computed(() => {
+    return jurnalData.value.reduce((sum, journal) => {
+        return sum + getTotalDebit(journal.lines);
+    }, 0);
+});
+
+const grandTotalCredit = computed(() => {
+    return jurnalData.value.reduce((sum, journal) => {
+        return sum + getTotalCredit(journal.lines);
+    }, 0);
+});
+
+const formatCurrency = (amount) => {
+    return new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        minimumFractionDigits: 0
+    }).format(amount || 0);
+};
 
 const getData = async () => {
     loading.value = true;
@@ -82,6 +163,33 @@ watch([filters, periodeFilter], () => {
 onMounted(() => {
     getData();
 });
+
+// State untuk modal konfirmasi nonaktif
+const showConfirm = ref(false);
+const jurnalToDeactivate = ref(null);
+
+// Modal konfirmasi sebelum nonaktif
+const confirmDeactivate = (journal) => {
+    jurnalToDeactivate.value = journal;
+    showConfirm.value = true;
+};
+
+const onDeactivate = async () => {
+    if (!jurnalToDeactivate.value?.is_active) return;
+    try {
+        await apiClient.patch(`/journal-entries/${jurnalToDeactivate.value.id}/deactivate`);
+        toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Jurnal dinonaktifkan', life: 2000 });
+        getData();
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal menonaktifkan jurnal', life: 3000 });
+    } finally {
+        showConfirm.value = false;
+        jurnalToDeactivate.value = null;
+    }
+};
+
+// Filter data agar hanya tampil yang is_active = 1
+const jurnalAktif = computed(() => jurnalData.value.filter(j => j.is_active));
 </script>
 
 <template>
@@ -96,7 +204,7 @@ onMounted(() => {
             </Toolbar>
 
             <DataTable
-                :value="jurnalData"
+                :value="jurnalAktif"
                 :totalRecords="jurnalTotal"
                 :lazy="true"
                 :loading="loading"
@@ -121,6 +229,8 @@ onMounted(() => {
                                 <InputIcon><i class="pi pi-search" /></InputIcon>
                                 <InputText v-model="filters" placeholder="Search..." />
                             </IconField>
+                            <Button label="Export PDF" icon="pi pi-file-pdf" class="p-button-danger" @click="exportPDF" :disabled="loading" />
+                                <Button label="Export Excel" icon="pi pi-file-excel" class="p-button-success" @click="exportExcel" :disabled="loading" />
                         </div>
                     </div>
                 </template>
@@ -178,7 +288,52 @@ onMounted(() => {
                         </div>
                     </template>
                 </Column>
+                <Column header="Aksi" style="min-width: 8rem; text-align:center; white-space:nowrap;">
+                    <template #body="slotProps">
+                        <Button icon="pi pi-pencil" outlined rounded severity="success"  class="p-button-text p-button-sm mr-2" title="Edit"
+                            @click="router.push({ name: 'jurnal-umum-edit', params: { id: slotProps.data.id } })"
+                            v-if="hasPermission('jurnal-umum.edit') && slotProps.data.is_active" />
+                        <Button icon="pi pi-trash" outlined rounded severity="danger" class="p-button-text p-button-sm" title="Nonaktifkan"
+                            @click="confirmDeactivate(slotProps.data)"
+                            v-if="hasPermission('jurnal-umum.delete') && slotProps.data.is_active" />
+                        <span v-if="!slotProps.data.is_active" class="text-xs text-red-500">Nonaktif</span>
+                    </template>
+                </Column>
             </DataTable>
+
+            <!-- Total Summary -->
+            <div class="mt-4 p-4 bg-gray-50 rounded-lg">
+                <div class="flex justify-between items-center text-sm">
+                    <div>
+                        <span class="font-medium">Total Debit: </span>
+                        <span class="font-bold text-green-600">{{ formatCurrency(grandTotalDebit) }}</span>
+                    </div>
+                    <div>
+                        <span class="font-medium">Total Credit: </span>
+                        <span class="font-bold text-blue-600">{{ formatCurrency(grandTotalCredit) }}</span>
+                    </div>
+                    <div>
+                        <span class="font-medium">Selisih: </span>
+                        <span class="font-bold" :class="grandTotalDebit === grandTotalCredit ? 'text-green-600' : 'text-red-600'">
+                            {{ formatCurrency(Math.abs(grandTotalDebit - grandTotalCredit)) }}
+                        </span>
+                    </div>
+                </div>
+            </div>
         </div>
+
+        <!-- Modal Konfirmasi Nonaktif -->
+        <Dialog :visible="showConfirm" :style="{ width: '450px' }" header="Konfirmasi Nonaktifkan" :modal="true" :closable="true" @hide="() => { showConfirm = false; }">
+            <div class="flex items-center gap-4">
+                <i class="pi pi-exclamation-triangle !text-3xl" />
+                <span v-if="jurnalToDeactivate">
+                    Apakah anda yakin ingin menonaktifkan jurnal <b>{{ jurnalToDeactivate.entry_no }}</b>?
+                </span>
+            </div>
+            <template #footer>
+                <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="showConfirm = false" />
+                <Button :label="'Ya, Nonaktifkan'" icon="pi pi-check" @click="onDeactivate" :disabled="loading" />
+            </template>
+        </Dialog>
     </div>
 </template>
