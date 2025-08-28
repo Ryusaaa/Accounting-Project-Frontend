@@ -3,21 +3,10 @@ import apiClient from '@/axios';
 import { hasPermission } from '@/store/permission';
 import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
-import Dialog from 'primevue/dialog';
 import Dropdown from 'primevue/dropdown';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-
-const detailDialog = ref(false);
-const selectedJurnal = ref(null);
-
-const showDetail = (row) => {
-    apiClient.get(`/journal-entries/${row.id}`).then(response => {
-        selectedJurnal.value = response.data;
-        detailDialog.value = true;
-    });
-};
 
 const periodeOptions = [
     { label: 'Semua', value: null },
@@ -35,38 +24,60 @@ const periodeOptions = [
     { label: 'Desember 2025', value: '2025-12' }
 ];
 
-const pagination = ref({ page: 0, rows: 10 });
+
+const pagination = ref({ page: 1, rows: 10 });
 const filters = ref('');
 const periodeFilter = ref(null);
-const jurnalData = ref(null);
+const jurnalData = ref([]);
 const jurnalTotal = ref(0);
 const loading = ref(false);
 const toast = useToast();
 const router = useRouter();
 
+// Sorting variables
+const sortField = ref(null);
+const sortOrder = ref(null);
+
 const getData = async () => {
     loading.value = true;
     try {
-        const response = await apiClient.get('/journal-entries', {
-            params: {
-                search: filters.value,
-                periode: periodeFilter.value,
-                page: pagination.value.page + 1,
-                perPage: pagination.value.rows,
-            }
-        });
-        jurnalData.value = response?.data.data;
-        jurnalTotal.value = response?.data.total;
+        const params = {
+            search: filters.value,
+            periode: periodeFilter.value,
+            page: pagination.value.page,
+            rows: pagination.value.rows
+        };
+        if (sortField.value) {
+            params.sortBy = sortField.value;
+            params.sortDesc = sortOrder.value === -1;
+        }
+        const response = await apiClient.get('/journal-entries', { params });
+        jurnalData.value = response?.data?.data || [];
+        jurnalTotal.value = response?.data?.total || 0;
     } catch (error) {
-        console.log(error);
+        toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal memuat data jurnal', life: 3000 });
     } finally {
         loading.value = false;
     }
 };
 
-watch([pagination, filters, periodeFilter], () => {
+const onSort = (event) => {
+    sortField.value = event.sortField;
+    sortOrder.value = event.sortOrder;
+    pagination.value.page = 1;
     getData();
-}, { deep: true });
+};
+
+const onPage = (event) => {
+    pagination.value.page = event.page + 1;
+    pagination.value.rows = event.rows;
+    getData();
+};
+
+watch([filters, periodeFilter], () => {
+    pagination.value.page = 1;
+    getData();
+});
 
 onMounted(() => {
     getData();
@@ -91,18 +102,21 @@ onMounted(() => {
                 :loading="loading"
                 dataKey="id"
                 :paginator="true"
-                :rows="10"
+                :rows="pagination.rows"
+                :first="(pagination.page - 1) * pagination.rows"
                 paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
-                :rowsPerPageOptions="[5, 10, 25]"
-                currentPageReportTemplate="Menampilkan {first} - {last} dari {totalRecords} jurnal">
-
+                :rowsPerPageOptions="[10, 20, 50]"
+                currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} jurnal"
+                :sortField="sortField"
+                :sortOrder="sortOrder"
+                @sort="onSort"
+                @page="onPage"
+            >
                 <template #header>
-                    <div class="flex justify-between items-center">
-                        <h4>Daftar Jurnal Umum</h4>
-                        <div class="flex gap-2">
-                            <Dropdown v-model="periodeFilter" :options="periodeOptions"
-                                optionLabel="label" optionValue="value" placeholder="Filter Periode"
-                                class="w-44" />
+                    <div class="flex flex-wrap gap-2 items-center justify-between">
+                        <h4 class="m-0">Daftar Jurnal Umum</h4>
+                        <div class="flex gap-2 items-center">
+                            <Dropdown v-model="periodeFilter" :options="periodeOptions" optionLabel="label" optionValue="value" placeholder="Filter Periode" class="w-44" />
                             <IconField>
                                 <InputIcon><i class="pi pi-search" /></InputIcon>
                                 <InputText v-model="filters" placeholder="Search..." />
@@ -110,61 +124,61 @@ onMounted(() => {
                         </div>
                     </div>
                 </template>
-
                 <template #empty>
-                    <div class="text-center">Tidak ada data.</div>
+                    <div class="text-center">Data jurnal tidak ditemukan.</div>
                 </template>
-
-                <Column field="entry_date" header="Tanggal">
+                <template #loading>
+                    <div class="text-center">Memuat Data Jurnal. Mohon tunggu...</div>
+                </template>
+                <Column header="No." style="min-width: 3rem; text-align:center; white-space:nowrap;">
+                    <template #body="slotProps">
+                        {{ slotProps.index + 1 + ((pagination.page - 1) * pagination.rows) }}
+                    </template>
+                </Column>
+                <Column field="entry_date" header="Tanggal" sortable style="min-width: 7rem; white-space:nowrap;">
                     <template #body="slotProps">
                         {{ slotProps.data.entry_date ? new Date(slotProps.data.entry_date).toLocaleDateString('id-ID') : '-' }}
                     </template>
                 </Column>
-                <Column field="entry_no" header="Nomor Referal"></Column>
-                <Column field="reference" header="Keterangan"></Column>
-                <Column header="Code COA">
+                <Column field="entry_no" header="Nomor Referal" sortable style="min-width: 8rem; white-space:nowrap;">
                     <template #body="slotProps">
-                        {{ slotProps.data.lines?.[0]?.account?.code || '-' }}
+                        {{ slotProps.data.entry_no || '-' }}
                     </template>
                 </Column>
-                <Column header="Nama COA">
+                <Column field="reference" header="Keterangan" sortable style="min-width: 14rem; white-space:nowrap;">
                     <template #body="slotProps">
-                        {{ slotProps.data.lines?.[0]?.account?.name || '-' }}
+                        {{ slotProps.data.reference || '-' }}
                     </template>
                 </Column>
-                <Column header="Debit">
+                <Column header="Code COA" sortable style="min-width: 7rem; white-space:nowrap;">
                     <template #body="slotProps">
-                        {{ slotProps.data.lines?.[0]?.debit }}
+                        <div v-for="line in slotProps.data.lines" :key="line.id">
+                            {{ line.account?.code }}
+                        </div>
                     </template>
                 </Column>
-                <Column header="Credit">
+                <Column header="Nama COA" sortable style="min-width: 12rem; white-space:nowrap;">
                     <template #body="slotProps">
-                        {{ slotProps.data.lines?.[0]?.credit }}
+                        <div v-for="line in slotProps.data.lines" :key="line.id">
+                            {{ line.account?.name }}
+                        </div>
                     </template>
                 </Column>
-
-                <Column header="Action">
+                <Column header="Debit" sortable style="min-width: 7rem; text-align:right; white-space:nowrap;">
                     <template #body="slotProps">
-                        <Button icon="pi pi-eye" rounded severity="info" class="mr-2"
-                            @click="showDetail(slotProps.data)" />
+                        <div v-for="line in slotProps.data.lines" :key="line.id">
+                            {{ (line.debit && Number(line.debit) !== 0) ? `Rp ${Number(line.debit).toLocaleString('id-ID', { maximumFractionDigits: 0 })}` : '-' }}
+                        </div>
+                    </template>
+                </Column>
+                <Column header="Credit" sortable style="min-width: 7rem; text-align:right; white-space:nowrap;">
+                    <template #body="slotProps">
+                        <div v-for="line in slotProps.data.lines" :key="line.id">
+                            {{ (line.credit && Number(line.credit) !== 0) ? `Rp ${Number(line.credit).toLocaleString('id-ID', { maximumFractionDigits: 0 })}` : '-' }}
+                        </div>
                     </template>
                 </Column>
             </DataTable>
-
-            <Dialog v-model:visible="detailDialog" :style="{ width: '600px' }"
-                header="Detail Jurnal" :modal="true">
-                <div v-if="selectedJurnal">
-                    <div><b>Tanggal:</b> {{ new Date(selectedJurnal.entry_date).toLocaleDateString('id-ID') }}</div>
-                    <div><b>Nomor Referal:</b> {{ selectedJurnal.entry_no }}</div>
-                    <div><b>Keterangan:</b> {{ selectedJurnal.reference }}</div>
-                    <DataTable :value="selectedJurnal.lines || []" class="mt-4">
-                        <Column field="account.code" header="Code COA"></Column>
-                        <Column field="account.name" header="Nama COA"></Column>
-                        <Column field="debit" header="Debit"></Column>
-                        <Column field="credit" header="Credit"></Column>
-                    </DataTable>
-                </div>
-            </Dialog>
         </div>
     </div>
 </template>
