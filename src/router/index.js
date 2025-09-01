@@ -134,144 +134,6 @@ const routes = [
                 ]
             },
             {
-                path: '/config-jurnal-per-modul',
-                children: [
-                    {
-                        path: '',
-                        name: 'config_jurnal_per_modul_list',
-                        component: () => import('@/views/pages/config-jurnal-per-modul/List.vue'),
-                        meta: { permission: 'config-jurnal-per-modul.view' }
-                    },
-                    {
-                        path: 'add',
-                        name: 'config_jurnal_per_modul_add',
-                        component: () => import('@/views/pages/config-jurnal-per-modul/Form.vue'),
-                        meta: { permission: 'config-jurnal-per-modul.add' }
-                    },
-                    {
-                        path: ':id/edit',
-                        name: 'config_jurnal_per_modul_edit',
-                        component: () => import('@/views/pages/config-jurnal-per-modul/Form.vue'),
-                        meta: { permission: 'config-jurnal-per-modul.edit' }
-                    }
-                ]
-            },
-            {
-                path: '/config-coa-barang',
-                children: [
-                    {
-                        path: '',
-                        name: 'config_coa_barang_list',
-                        component: () => import('@/views/pages/config-coa-barang/List.vue'),
-                        meta: { permission: 'config-coa-barang.view' }
-                    },
-                    {
-                        path: 'add',
-                        name: 'config_coa_barang_add',
-                        component: () => import('@/views/pages/config-coa-barang/Form.vue'),
-                        meta: { permission: 'config-coa-barang.add' }
-                    },
-                    {
-                        path: ':id/edit',
-                        name: 'config_coa_barang_edit',
-                        component: () => import('@/views/pages/config-coa-barang/Form.vue'),
-                        meta: { permission: 'config-coa-barang.edit' }
-                    }
-                ]
-            },
-            {
-                path: '/transaksi-kas-dan-bank',
-                children: [
-                    {
-                        path: '',
-                        name: 'transaksi_kas_dan_bank_list',
-                        component: () => import('@/views/pages/config-transaksi-kas-dan-bank/List.vue'),
-                        meta: { permission: 'transaksi-kas-dan-bank.view' }
-                    },
-                    {
-                        path: 'add',
-                        name: 'transaksi_kas_dan_bank_add',
-                        component: () => import('@/views/pages/config-transaksi-kas-dan-bank/Form.vue'),
-                        meta: { permission: 'transaksi-kas-dan-bank.add' }
-                    },
-                    {
-                        path: ':id/edit',
-                        name: 'transaksi_kas_dan_bank_edit',
-                        component: () => import('@/views/pages/config-transaksi-kas-dan-bank/Form.vue'),
-                        meta: { permission: 'transaksi-kas-dan-bank.edit' }
-                    }
-                ]
-            },
-            {
-                path: '/kasbon',
-                children: [
-                    {
-                        path: '',
-                        name: 'kasbon_list',
-                        component: () => import('@/views/pages/kasbon/List.vue'),
-                        meta: { permission: 'kasbon.view' }
-                    },
-                    {
-                        path: 'add',
-                        name: 'kasbon_add',
-                        component: () => import('@/views/pages/kasbon/Form.vue'),
-                        meta: { permission: 'kasbon.add' }
-                    },
-                    {
-                        path: ':id/edit',
-                        name: 'kasbon_edit',
-                        component: () => import('@/views/pages/kasbon/Form.vue'),
-                        meta: { permission: 'kasbon.edit' }
-                    }
-                ]
-            },
-            {
-                path: '/kontra-bon',
-                children: [
-                    {
-                        path: '',
-                        name: 'kontra-bon-list',
-                        component: () => import('@/views/pages/kontra-bon/List.vue'),
-                        meta: { permission: 'kontra-bon.view' }
-                    },
-                    {
-                        path: 'add',
-                        name: 'kontra-bon-add',
-                        component: () => import('@/views/pages/kontra-bon/Form.vue'),
-                        meta: { permission: 'kontra-bon.add' }
-                    },
-                    {
-                        path: ':id/edit',
-                        name: 'kontra-bon-edit',
-                        component: () => import('@/views/pages/kontra-bon/Form.vue'),
-                        meta: { permission: 'kontra-bon.edit' }
-                    }
-                ]
-            },
-            {
-                path: '/config-accounts',
-                children: [
-                    {
-                        path: '',
-                        name: 'config_accounts_list',
-                        component: () => import('@/views/pages/account-config/List.vue'),
-                        meta: { permission: 'config-accounts.view' }
-                    },
-                    {
-                        path: 'add',
-                        name: 'config_accounts_add',
-                        component: () => import('@/views/pages/account-config/Form.vue'),
-                        meta: { permission: 'config-accounts.add' }
-                    },
-                    {
-                        path: ':id/edit',
-                        name: 'config_accounts_edit',
-                        component: () => import('@/views/pages/account-config/Form.vue'),
-                        meta: { permission: 'config-accounts.edit' }
-                    }
-                ]
-            },
-            {
                 path: '/jurnal-umum',
                 children: [
                     {
@@ -291,289 +153,87 @@ const routes = [
                         name: 'jurnal-umum-edit',
                         component: () => import('@/views/pages/jurnal-umum/Form.vue'),
                         meta: { permission: 'jurnal-umum.edit' }
-                    },
-                ]
-            },
-            {
-                path: '/kas-keluar',
-                children: [
-                    {
-                        path: '',
-                        name: 'kas_keluar_list',
-                        component: () => import('@/views/pages/kas-keluar/List.vue'),
-                        meta: { permission: 'kas-keluar.view' }
-                    },
-                    {
-                        path: 'add',
-                        name: 'kas_keluar_add',
-                        component: () => import('@/views/pages/kas-keluar/Form.vue'),
-                        meta: { permission: 'kas-keluar.add' }
-                    },
-                    {
-                        path: ':id/edit',
-                        name: 'kas_keluar_edit',
-                        component: () => import('@/views/pages/kas-keluar/Form.vue'),
-                        meta: { permission: 'kas-keluar.edit' }
                     }
                 ]
             },
             {
-                path: '/pertanggung-jawaban-kasbon',
+                path: '/invoice',
                 children: [
                     {
                         path: '',
-                        name: 'pertanggung-jawaban-kasbon-list',
-                        component: () => import('@/views/pages/pertanggung-jawaban-kasbon/List.vue'),
-                        meta: { permission: 'pertanggung-jawaban-kasbon.view' }
-                    },
-                    {
-                        path: 'add',
-                        name: 'pertanggung-jawaban-kasbon-add',
-                        component: () => import('@/views/pages/pertanggung-jawaban-kasbon/Form.vue'),
-                        meta: { permission: 'pertanggung-jawaban-kasbon.add' }
-                    },
-                    {
-                        path: ':id/edit',
-                        name: 'pertanggung-jawaban-kasbon-edit',
-                        component: () => import('@/views/pages/pertanggung-jawaban-kasbon/Form.vue'),
-                        meta: { permission: 'pertanggung-jawaban-kasbon.edit' }
-                    }
-                ]
-            },
-            {
-                path: '/bank-keluar',
-                children: [
-                    {
-                        path: '',
-                        name: 'bank_keluar_list',
-                        component: () => import('@/views/pages/bank-keluar/List.vue'),
-                        meta: { permission: 'bank-keluar.view' }
-                    },
-                    {
-                        path: 'add',
-                        name: 'bank_keluar_add',
-                        component: () => import('@/views/pages/bank-keluar/Form.vue'),
-                        meta: { permission: 'bank-keluar.add' }
-                    },
-                    {
-                        path: ':id/edit',
-                        name: 'bank_keluar_edit',
-                        component: () => import('@/views/pages/bank-keluar/Form.vue'),
-                        meta: { permission: 'bank-keluar.edit' }
-                    }
-                ]
-            },
-            {
-                path: '/bank-masuk',
-                children: [
-                    {
-                        path: '',
-                        name: 'bank_masuk_list',
-                        component: () => import('@/views/pages/bank-masuk/List.vue'),
-                        meta: { permission: 'bank-masuk.view' }
-                    },
-                    {
-                        path: 'add',
-                        name: 'bank_masuk_add',
-                        component: () => import('@/views/pages/bank-masuk/Form.vue'),
-                        meta: { permission: 'bank-masuk.add' }
-                    },
-                    {
-                        path: ':id/edit',
-                        name: 'bank_masuk_edit',
-                        component: () => import('@/views/pages/bank-masuk/Form.vue'),
-                        meta: { permission: 'bank-masuk.edit' }
-                    },
-                    {
-                        path: ':id/detail',
-                        name: 'bank_masuk_detail',
-                        component: () => import('@/views/pages/bank-masuk/Detail.vue'),
-                        meta: { permission: 'bank-masuk.detail' }
-                    },
-                    {
-                        path: ':id/verifikasi',
-                        name: 'bank_masuk_verifikasi',
-                        component: () => import('@/views/pages/bank-masuk/Verifikasi.vue'),
-                        meta: { permission: 'bank-masuk.verifikasi' }
-                    }
-                ]
-            },
-            {
-                path: '/kas-masuk',
-                children: [
-                    {
-                        path: '',
-                        name: 'kas_masuk_list',
-                        component: () => import('@/views/pages/kas-masuk/List.vue'),
-                        meta: { permission: 'kas-masuk.view' }
-                    },
-                    {
-                        path: 'add',
-                        name: 'kas_masuk_add',
-                        component: () => import('@/views/pages/kas-masuk/Form.vue'),
-                        meta: { permission: 'kas-masuk.add' }
-                    },
-                    {
-                        path: ':id/edit',
-                        name: 'kas_masuk_edit',
-                        component: () => import('@/views/pages/kas-masuk/Form.vue'),
-                        meta: { permission: 'kas-masuk.edit' }
-                    },
-                    {
-                        path: ':id/detail',
-                        name: 'kas_masuk_detail',
-                        component: () => import('@/views/pages/kas-masuk/Detail.vue'),
-                        meta: { permission: 'kas-masuk.detail' }
-                    },
-                    {
-                        path: ':id/verifikasi',
-                        name: 'kas_masuk_verifikasi',
-                        component: () => import('@/views/pages/kas-masuk/Verifikasi.vue'),
-                        meta: { permission: 'kas-masuk.verifikasi' }
-                    }
-                ]
-            },
-            {
-                path: '/invoice-penjualan',
-                children: [
-                    {
-                        path: '',
-                        name: 'invoice_penjualan_list',
-                        component: () => import('@/views/pages/invoice-penjualan/List.vue'),
+                        name: 'invoice_list',
+                        component: () => import('@/views/pages/invoice/List.vue'),
                         meta: { permission: 'invoice-penjualan.view' }
                     },
                     {
                         path: 'add',
-                        name: 'invoice_penjualan_add',
-                        component: () => import('@/views/pages/invoice-penjualan/Form.vue'),
+                        name: 'invoice_add',
+                        component: () => import('@/views/pages/invoice/Form.vue'),
                         meta: { permission: 'invoice-penjualan.add' }
                     },
                     {
                         path: ':id/edit',
-                        name: 'invoice_penjualan_edit',
-                        component: () => import('@/views/pages/invoice-penjualan/Form.vue'),
+                        name: 'invoice_edit',
+                        component: () => import('@/views/pages/invoice/Form.vue'),
                         meta: { permission: 'invoice-penjualan.edit' }
                     },
                     {
                         path: ':id/detail',
-                        name: 'invoice_penjualan_detail',
-                        component: () => import('@/views/pages/invoice-penjualan/Detail.vue'),
+                        name: 'invoice_detail',
+                        component: () => import('@/views/pages/invoice/Detail.vue'),
                         meta: { permission: 'invoice-penjualan.detail' }
                     },
                     {
                         path: ':id/verifikasi',
-                        name: 'invoice_penjualan_verifikasi',
-                        component: () => import('@/views/pages/invoice-penjualan/Verifikasi.vue'),
+                        name: 'invoice_verifikasi',
+                        component: () => import('@/views/pages/invoice/Verifikasi.vue'),
                         meta: { permission: 'invoice-penjualan.verifikasi' }
                     }
                 ]
             },
             {
-                path: '/invoice-penjualan-bs',
+                path: '/penawaran',
                 children: [
                     {
                         path: '',
-                        name: 'invoice_penjualan_bs_list',
-                        component: () => import('@/views/pages/invoice-penjualan-bs/List.vue'),
-                        meta: { permission: 'invoice-penjualan-bs.view' }
+                        name: 'penawaran_list',
+                        component: () => import('@/views/pages/penawaran/List.vue'),
+                        meta: { permission: 'penawaran.view' }
                     },
                     {
                         path: 'add',
-                        name: 'invoice_penjualan_bs_add',
-                        component: () => import('@/views/pages/invoice-penjualan-bs/Form.vue'),
-                        meta: { permission: 'invoice-penjualan-bs.add' }
+                        name: 'penawaran_add',
+                        component: () => import('@/views/pages/penawaran/Form.vue'),
+                        meta: { permission: 'penawaran.add' }
                     },
                     {
                         path: ':id/edit',
-                        name: 'invoice_penjualan_bs_edit',
-                        component: () => import('@/views/pages/invoice-penjualan-bs/Form.vue'),
-                        meta: { permission: 'invoice-penjualan-bs.edit' }
-                    },
-                    {
-                        path: ':id/detail',
-                        name: 'invoice_penjualan_bs_detail',
-                        component: () => import('@/views/pages/invoice-penjualan-bs/Detail.vue'),
-                        meta: { permission: 'invoice-penjualan-bs.detail' }
-                    },
-                    {
-                        path: ':id/verifikasi',
-                        name: 'invoice_penjualan_bs_verifikasi',
-                        component: () => import('@/views/pages/invoice-penjualan-bs/Verifikasi.vue'),
-                        meta: { permission: 'invoice-penjualan-bs.verifikasi' }
+                        name: 'penawaran_edit',
+                        component: () => import('@/views/pages/penawaran/Form.vue'),
+                        meta: { permission: 'penawaran.edit' }
                     }
                 ]
             },
             {
-                path: '/transaksi-jurnal-umum',
+                path: '/client',
                 children: [
                     {
                         path: '',
-                        name: 'transaksi_jurnal_umum_list',
-                        component: () => import('@/views/pages/transaksi-jurnal-umum/List.vue'),
-                        meta: { permission: 'transaksi-jurnal-umum.view' }
+                        name: 'client_list',
+                        component: () => import('@/views/pages/client/List.vue'),
+                        meta: { permission: 'client.view' }
                     },
                     {
                         path: 'add',
-                        name: 'transaksi_jurnal_umum_add',
-                        component: () => import('@/views/pages/transaksi-jurnal-umum/Form.vue'),
-                        meta: { permission: 'transaksi-jurnal-umum.add' }
+                        name: 'client_add',
+                        component: () => import('@/views/pages/client/Form.vue'),
+                        meta: { permission: 'client.add' }
                     },
                     {
                         path: ':id/edit',
-                        name: 'transaksi_jurnal_umum_edit',
-                        component: () => import('@/views/pages/transaksi-jurnal-umum/Form.vue'),
-                        meta: { permission: 'transaksi-jurnal-umum.edit' }
-                    },
-                    {
-                        path: ':id/detail',
-                        name: 'transaksi_jurnal_umum_detail',
-                        component: () => import('@/views/pages/transaksi-jurnal-umum/Detail.vue'),
-                        meta: { permission: 'transaksi-jurnal-umum.detail' }
-                    }
-                ]
-            },
-            {
-                path: '/lp-rugi-laba-rajut',
-                children: [
-                    {
-                        path: '',
-                        name: 'jurnal_umum_list',
-                        component: () => import('@/views/pages/lp-rugi-laba-rajut/List.vue'),
-                        meta: { permission: 'lp-rugi-laba-rajut.view' }
-                    }
-                ]
-            },
-            {
-                path: '/cut-off',
-                children: [
-                    {
-                        path: '',
-                        name: 'cut-off_list',
-                        component: () => import('@/views/pages/cut-off/List.vue'),
-                        meta: { permission: 'cut-off.view' }
-                    },
-                    {
-                        path: 'add',
-                        name: 'cut-off_add',
-                        component: () => import('@/views/pages/cut-off/Form.vue'),
-                        meta: { permission: 'cut-off.add' }
-                    },
-                    {
-                        path: ':id/edit',
-                        name: 'cut-off_edit',
-                        component: () => import('@/views/pages/cut-off/Form.vue'),
-                        meta: { permission: 'cut-off.edit' }
-                    }
-                ]
-            },
-            {
-                path: '/laporan-aging-schedule',
-                children: [
-                    {
-                        path: '',
-                        name: 'laporan_aging_schedule_list',
-                        component: () => import('@/views/pages/laporan-aging-schedule/List.vue'),
-                        meta: { permission: 'laporan-aging-schedule.view' }
+                        name: 'client_edit',
+                        component: () => import('@/views/pages/client/Form.vue'),
+                        meta: { permission: 'client.edit' }
                     }
                 ]
             }

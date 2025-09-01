@@ -25,14 +25,14 @@
 
                 <!-- Kode COA -->
                 <div class="flex flex-col gap-2 w-8/12">
-                    <label for="code" class="required">Kode <span class="text-red-500">*</span></label>
+                    <label for="code" class="required">Kode</label>
                     <InputText id="code" v-model="form.code" placeholder="Kode" />
                     <p v-if="formErrors.code" class="text-red-500 text-sm mb-4">{{ formErrors.code }}</p>
                 </div>
 
                 <!-- Nama COA -->
                 <div class="flex flex-col gap-2 w-8/12">
-                    <label for="name" class="required">Nama <span class="text-red-500">*</span></label>
+                    <label for="name" class="required">Nama</label>
                     <InputText id="name" v-model="form.name" placeholder="Nama" />
                     <p v-if="formErrors.name" class="text-red-500 text-sm mb-4">{{ formErrors.name }}</p>
                 </div>
@@ -40,34 +40,24 @@
                 <!-- Saldo -->
                 <div class="flex flex-col gap-2 w-8/12">
                     <label for="saldo">Saldo</label>
-                    <InputNumber 
-                        id="saldo" 
-                        v-model="form.saldo" 
-                        :minFractionDigits="2" 
-                        :maxFractionDigits="2" 
-                        placeholder="0.00" 
-                        mode="decimal"
-                        locale="id-ID"
-                        :allowEmpty="true"
-                    />
+                    <InputNumber id="saldo" v-model="form.saldo" :minFractionDigits="2" :maxFractionDigits="2" placeholder="0.00" mode="decimal" locale="id-ID" :allowEmpty="true" />
                 </div>
             </div>
 
             <!-- Modal Parent COA -->
             <Dialog v-model:visible="showParentModal" :style="{ width: '800px' }" header="Daftar COA" :modal="true">
                 <div>
-                    <div class="flex justify-between mb-4">
-                        <span class="font-semibold">Daftar COA</span>
+                    <div class="flex justify-end mb-4">
                         <InputText v-model="parentSearch" placeholder="Search..." class="w-60" />
                     </div>
-                    
-                    <DataTable 
-                        :value="parentList" 
-                        :paginator="true" 
-                        :rows="5" 
-                        :totalRecords="parentTotal" 
-                        :loading="parentLoading" 
-                        @page="onParentPage" 
+
+                    <DataTable
+                        :value="parentList"
+                        :paginator="true"
+                        :rows="5"
+                        :totalRecords="parentTotal"
+                        :loading="parentLoading"
+                        @page="onParentPage"
                         :lazy="true"
                         selectionMode="single"
                         v-model:selection="selectedParent"
@@ -79,23 +69,23 @@
                     >
                         <Column field="no" header="No." style="width: 80px">
                             <template #body="slotProps">
-                                {{ slotProps.index + 1 + (parentPage * 5) }}
+                                {{ slotProps.index + 1 + parentPage * 5 }}
                             </template>
                         </Column>
-                        
+
                         <Column field="code" header="Kode" :sortable="true">
                             <template #body="slotProps">
                                 {{ slotProps.data.code }}
                             </template>
                         </Column>
-                        
+
                         <Column field="name" header="Nama" :sortable="true">
                             <template #body="slotProps">
                                 {{ slotProps.data.name }}
                             </template>
                         </Column>
                     </DataTable>
-                    
+
                     <div class="flex justify-end gap-2 mt-4">
                         <Button label="Tutup" @click="closeParentModal" severity="secondary" />
                         <Button label="Pilih Data" @click="confirmParent" :disabled="!selectedParent" />
@@ -114,11 +104,11 @@
 
 <script setup>
 import apiClient from '@/axios';
+import InputNumber from 'primevue/inputnumber';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import * as yup from 'yup';
-import InputNumber from 'primevue/inputnumber';
 
 const form = ref({
     code: '',
@@ -126,6 +116,9 @@ const form = ref({
     saldo: null,
     parent_id: null
 });
+
+// Daftar kode COA untuk validasi duplikat
+const existingCodes = ref([]);
 
 const parentName = ref('');
 const showParentModal = ref(false);
@@ -149,38 +142,6 @@ const toast = useToast();
 const errorMessage = ref('');
 
 /* =======================
-   OPTIONS
-=========================*/
-const typeOptions = [
-    { label: 'Asset', value: 'asset' },
-    { label: 'Liability', value: 'liability' },
-    { label: 'Equity', value: 'equity' },
-    { label: 'Revenue', value: 'revenue' },
-    { label: 'Expense', value: 'expense' }
-];
-
-const normalBalanceOptions = [
-    { label: 'Debit', value: 'debit' },
-    { label: 'Credit', value: 'credit' }
-];
-
-/* =======================
-   AUTO NORMAL BALANCE
-=========================*/
-watch(
-    () => form.value.type,
-    (newType) => {
-        if (['asset', 'expense'].includes(newType)) {
-            form.value.normal_balance = 'debit';
-        } else if (['liability', 'equity', 'revenue'].includes(newType)) {
-            form.value.normal_balance = 'credit';
-        } else {
-            form.value.normal_balance = '';
-        }
-    }
-);
-
-/* =======================
    VALIDATION
 =========================*/
 
@@ -188,13 +149,16 @@ const getSchema = () =>
     yup.object({
         code: yup.string().required('Kode harus di isi'),
         name: yup.string().required('Nama harus di isi'),
-        saldo: yup.number().nullable().transform((value, originalValue) => {
-            // Jika value kosong atau null, return null
-            if (originalValue === '' || originalValue === null || originalValue === undefined) {
-                return null;
-            }
-            return value;
-        }),
+        saldo: yup
+            .number()
+            .nullable()
+            .transform((value, originalValue) => {
+                // Jika value kosong atau null, return null
+                if (originalValue === '' || originalValue === null || originalValue === undefined) {
+                    return null;
+                }
+                return value;
+            }),
         parent_id: yup.mixed().nullable()
     });
 
@@ -202,6 +166,13 @@ const validateForm = async () => {
     try {
         await getSchema().validate(form.value, { abortEarly: false });
         formErrors.value = {};
+
+        // Validasi kode COA duplikat (frontend)
+        if (existingCodes.value.includes(form.value.code.trim()) && (!id || form.value.code.trim() !== originalCode.value)) {
+            formErrors.value.code = 'Kode COA sudah digunakan, silakan pilih kode lain.';
+            errorMessage.value = 'Kode COA sudah digunakan, silakan pilih kode lain.';
+            return false;
+        }
         return true;
     } catch (err) {
         const errors = {};
@@ -220,38 +191,20 @@ const validateForm = async () => {
 const fetchParentList = async (page = 0, search = '') => {
     parentLoading.value = true;
     try {
+        parentLoading.value = true;
         const response = await apiClient.get('/accounts', {
             params: {
                 search: search,
                 page: page + 1,
                 rows: 5,
-                is_active: 1  // Tambahkan parameter untuk filter hanya akun aktif
+                active: 1,
+                sortBy: sortField.value,
+                sortDesc: sortOrder.value === -1
             }
         });
-        // Filter hanya akun yang aktif (is_active === 1 atau is_active === true)
-        const allData = response.data.data || [];
-        parentList.value = allData.filter(item => item.is_active === 1 || item.is_active === true);
-        parentTotal.value = parentList.value.length;
-        
-        // Client-side sorting jika backend belum support sorting
-        if (sortField.value && parentList.value.length > 0) {
-            parentList.value.sort((a, b) => {
-                let aVal = a[sortField.value];
-                let bVal = b[sortField.value];
-                
-                // Handle string comparison
-                if (typeof aVal === 'string') {
-                    aVal = aVal.toLowerCase();
-                    bVal = bVal.toLowerCase();
-                }
-                
-                if (sortOrder.value === 1) { // ascending
-                    return aVal < bVal ? -1 : aVal > bVal ? 1 : 0;
-                } else { // descending
-                    return aVal > bVal ? -1 : aVal < bVal ? 1 : 0;
-                }
-            });
-        }
+        // Data sudah dipaginasi oleh backend, langsung gunakan
+        parentList.value = response.data.data || [];
+        parentTotal.value = response.data.total || parentList.value.length;
     } catch (e) {
         parentList.value = [];
         parentTotal.value = 0;
@@ -307,10 +260,10 @@ watch(parentSearch, (val) => {
 
 const handleSubmit = async () => {
     if (processing.value) return; // Prevent multiple submissions
-    
+
     processing.value = true;
     errorMessage.value = ''; // Clear previous errors
-    
+
     try {
         const isValid = await validateForm();
         if (!isValid) {
@@ -349,11 +302,11 @@ const handleSubmit = async () => {
             detail: `COA berhasil ${id ? 'diperbarui' : 'disimpan'}!`,
             life: 3000
         });
-        
+
         router.push({ name: 'coa_list' });
     } catch (error) {
         console.error('Error saat submit:', error);
-        
+
         // Handle different types of errors
         if (error.response) {
             // Server responded with error status
@@ -396,11 +349,21 @@ const loadCoa = async () => {
             form.value.code = data.code;
             form.value.name = data.name;
             // Handle saldo dengan lebih baik
-            form.value.saldo = (data.saldo !== undefined && data.saldo !== null && data.saldo !== '') 
-                ? Number(data.saldo) 
-                : null;
+            form.value.saldo = data.saldo !== undefined && data.saldo !== null && data.saldo !== '' ? Number(data.saldo) : null;
             form.value.parent_id = data.parent_id;
-            parentName.value = data.parent_name || '';
+            parentName.value = data.parent_name || (data.parent && (data.parent.name || data.parent.nama)) || '';
+            // Otomatis highlight parent yang sudah dipilih di modal
+            if (form.value.parent_id) {
+                selectedParent.value = {
+                    id: form.value.parent_id,
+                    name: parentName.value,
+                    code: data.parent_code || ''
+                    // tambahkan field lain jika perlu
+                };
+            }
+
+            // Simpan kode asli untuk pengecualian edit
+            originalCode.value = data.code;
         }
     } catch (error) {
         console.error('Error loading COA:', error);
@@ -414,7 +377,26 @@ const loadCoa = async () => {
     }
 };
 
+// Ambil semua kode COA untuk validasi duplikat
+const fetchAllCodes = async () => {
+    try {
+        const response = await apiClient.get('/accounts', {
+            params: {
+                rows: 1000, // ambil banyak data, sesuaikan jika perlu
+                active: 1
+            }
+        });
+        existingCodes.value = (response.data.data || []).map((item) => item.code);
+    } catch (e) {
+        existingCodes.value = [];
+    }
+};
+
+// Untuk edit, simpan kode asli agar tidak dianggap duplikat
+const originalCode = ref('');
+
 onMounted(() => {
     if (id) loadCoa();
+    fetchAllCodes();
 });
 </script>

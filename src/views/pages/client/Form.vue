@@ -1,0 +1,178 @@
+<template>
+    <div class="flex">
+        <div class="card flex flex-col gap-4 w-full">
+            <header>
+                <div class="font-semibold text-xl">{{ id ? 'Edit' : 'Tambah' }} Client</div>
+            </header>
+            <div v-if="errorMessage" class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 my-5 rounded relative" role="alert">
+                <strong class="font-bold">Error!</strong>
+                <span class="block">{{ errorMessage }}</span>
+            </div>
+            <div class="flex flex-col gap-4 mb-5 w-8/12">
+                <div class="flex flex-col gap-2">
+                    <label for="pic" class="required">PIC <span class="text-red-500">*</span></label>
+                    <InputText id="pic" v-model="form.pic" placeholder="PIC" />
+                    <p v-if="formErrors.pic" class="text-red-500 text-sm mb-4">{{ formErrors.pic }}</p>
+                </div>
+                <div class="flex flex-col gap-2">
+                    <label for="name" class="required">Nama <span class="text-red-500">*</span></label>
+                    <InputText id="name" v-model="form.name" placeholder="Nama" />
+                    <p v-if="formErrors.name" class="text-red-500 text-sm mb-4">{{ formErrors.name }}</p>
+                </div>
+                <div class="flex flex-col gap-2">
+                    <label for="phone" class="required">No HP <span class="text-red-500">*</span></label>
+                    <InputText id="phone" v-model="form.phone" placeholder="No HP" />
+                    <p v-if="formErrors.phone" class="text-red-500 text-sm mb-4">{{ formErrors.phone }}</p>
+                </div>
+                <div class="flex flex-col gap-2">
+                    <label for="company" class="required">Perusahaan <span class="text-red-500">*</span></label>
+                    <InputText id="company" v-model="form.company" placeholder="Perusahaan" />
+                    <p v-if="formErrors.company" class="text-red-500 text-sm mb-4">{{ formErrors.company }}</p>
+                </div>
+                <div class="flex flex-col gap-2">
+                    <label for="domisili">Domisili</label>
+                    <InputText id="domisili" v-model="form.domisili" placeholder="Domisili" />
+                </div>
+                <div class="flex flex-col gap-2">
+                    <label for="kategori">Kategori</label>
+                    <InputText id="kategori" v-model="form.kategori" placeholder="Kategori" />
+                </div>
+                <div class="flex flex-col gap-2">
+                    <label for="status">Status</label>
+                    <InputText id="status" v-model="form.status" placeholder="Status" />
+                </div>
+            </div>
+            <footer class="flex flex-row gap-3 justify-end">
+                <Button type="button" icon="pi pi-times" label="Batal" severity="secondary" @click="router.push({ name: 'client_list' })" />
+                <Button type="button" icon="pi pi-check" :label="processing ? 'Mohon Tunggu...' : 'Simpan'" @click="handleSubmit" :disabled="processing" />
+            </footer>
+        </div>
+    </div>
+</template>
+
+<script setup>
+import apiClient from '@/axios';
+import { useToast } from 'primevue/usetoast';
+import { onMounted, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import * as yup from 'yup';
+
+const form = ref({
+    pic: '',
+    name: '',
+    phone: '',
+    company: '',
+    domisili: '',
+    kategori: '',
+    status: ''
+});
+const formErrors = ref({});
+const router = useRouter();
+const route = useRoute();
+const id = route.params?.id;
+const processing = ref(false);
+const toast = useToast();
+const errorMessage = ref('');
+
+const getSchema = () =>
+    yup.object({
+        pic: yup.string().required('PIC harus di isi'),
+        name: yup.string().required('Nama harus di isi'),
+        phone: yup.string().required('No HP harus di isi'),
+        company: yup.string().required('Perusahaan harus di isi'),
+        domisili: yup.string().nullable(),
+        kategori: yup.string().nullable(),
+        status: yup.string().nullable()
+    });
+
+const validateForm = async () => {
+    try {
+        await getSchema().validate(form.value, { abortEarly: false });
+        formErrors.value = {};
+        return true;
+    } catch (err) {
+        const errors = {};
+        err.inner.forEach((error) => {
+            errors[error.path] = error.message;
+        });
+        formErrors.value = errors;
+        return false;
+    }
+};
+
+const handleSubmit = async () => {
+    if (processing.value) return;
+    processing.value = true;
+    errorMessage.value = '';
+    try {
+        const isValid = await validateForm();
+        if (!isValid) {
+            return;
+        }
+        const payload = { ...form.value, is_active: true };
+        let response;
+        if (id) {
+            response = await apiClient.put(`/clients/${id}`, payload);
+        } else {
+            response = await apiClient.post('/clients', payload);
+        }
+        toast.add({
+            severity: 'success',
+            summary: 'Sukses!',
+            detail: `Client berhasil ${id ? 'diperbarui' : 'disimpan'}!`,
+            life: 3000
+        });
+        router.push({ name: 'client_list' });
+    } catch (error) {
+        if (error.response) {
+            const serverMessage = error.response.data?.message || error.response.data?.error;
+            if (error.response.status === 422 && error.response.data?.errors) {
+                formErrors.value = error.response.data.errors;
+                errorMessage.value = 'Terdapat kesalahan validasi. Silakan periksa form kembali.';
+            } else {
+                errorMessage.value = serverMessage || `Error ${error.response.status}: Terjadi kesalahan pada server.`;
+            }
+        } else if (error.request) {
+            errorMessage.value = 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
+        } else {
+            errorMessage.value = error.message || 'Terjadi kesalahan! Silahkan hubungi admin.';
+        }
+        toast.add({
+            severity: 'error',
+            summary: 'Error!',
+            detail: errorMessage.value,
+            life: 5000
+        });
+    } finally {
+        processing.value = false;
+    }
+};
+
+const loadClient = async () => {
+    try {
+        const response = await apiClient.get(`/clients/${id}`);
+        if (response.status === 200) {
+            const data = response.data;
+            form.value.pic = data.pic || '';
+            form.value.name = data.name || '';
+            form.value.phone = data.phone || '';
+            form.value.company = data.company || '';
+            form.value.domisili = data.domisili || '';
+            form.value.kategori = data.kategori || '';
+            form.value.status = data.status || '';
+        }
+    } catch (error) {
+        toast.add({
+            severity: 'error',
+            summary: 'Error!',
+            detail: 'Gagal memuat data Client',
+            life: 3000
+        });
+        router.push({ name: 'client_list' });
+    }
+};
+
+onMounted(() => {
+    if (id) loadClient();
+});
+</script>

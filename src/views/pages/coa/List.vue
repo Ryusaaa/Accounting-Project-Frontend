@@ -1,12 +1,11 @@
 <script setup>
 import apiClient from '@/axios';
 import { hasPermission } from '@/store/permission';
-import Dropdown from 'primevue/dropdown';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
-const pagination = ref({ page: 1, rows: 20 });
+const pagination = ref({ page: 1, rows: 10 });
 const filters = ref('');
 const typeFilter = ref(null);
 const coaData = ref([]);
@@ -19,8 +18,8 @@ const coa = ref({});
 const deleteCoaDialog = ref(false);
 
 // Sorting variables
-const sortField = ref(null);
-const sortOrder = ref(null);
+const sortField = ref('code');
+const sortOrder = ref(1); // 1 for ascending, -1 for descending
 
 const typeOptions = [
     { label: 'Semua Tipe', value: null },
@@ -95,14 +94,10 @@ const deleteCoa = async (id) => {
     }
 };
 
-// Watch untuk filter dan type (tanpa pagination karena sudah dihandle oleh onPage)
-watch(
-    [filters, typeFilter],
-    () => {
-        pagination.value.page = 1; // Reset ke halaman pertama saat filter berubah
-        getData();
-    }
-);
+watch([filters, typeFilter], () => {
+    pagination.value.page = 1;
+    getData();
+});
 
 onMounted(() => {
     getData();
@@ -137,22 +132,6 @@ onMounted(() => {
                 <template #header>
                     <div class="flex flex-wrap gap-2 items-center justify-between">
                         <h4 class="m-0">Daftar COA</h4>
-                        <div class="flex gap-2 items-center">
-                            <Dropdown 
-                                v-model="typeFilter" 
-                                :options="typeOptions" 
-                                optionLabel="label" 
-                                optionValue="value" 
-                                placeholder="Filter Tipe" 
-                                class="w-48"
-                            />
-                            <IconField>
-                                <InputIcon>
-                                    <i class="pi pi-search" />
-                                </InputIcon>
-                                <InputText v-model="filters" placeholder="Search..." />
-                            </IconField>
-                        </div>
                     </div>
                 </template>
                 <template #empty>
@@ -163,7 +142,7 @@ onMounted(() => {
                 </template>
                 <Column header="No." style="min-width: 4rem">
                     <template #body="slotProps">
-                        {{ slotProps.index + 1 + ((pagination.page - 1) * pagination.rows) }}
+                        {{ slotProps.index + 1 + (pagination.page - 1) * pagination.rows }}
                     </template>
                 </Column>
                 <Column field="parent_name" header="Parent" sortable style="min-width: 10rem" />
@@ -171,7 +150,15 @@ onMounted(() => {
                 <Column field="name" header="Nama" sortable style="min-width: 16rem" />
                 <Column field="saldo" header="Saldo" sortable style="min-width: 8rem">
                     <template #body="slotProps">
-                        {{ slotProps.data.saldo?.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) ?? '0,00' }}
+                        {{
+                            slotProps.data.saldo !== undefined && slotProps.data.saldo !== null
+                                ? 'Rp. ' +
+                                  Number(slotProps.data.saldo).toLocaleString('id-ID', {
+                                      minimumFractionDigits: 2,
+                                      maximumFractionDigits: 2
+                                  })
+                                : 'Rp. 0,00'
+                        }}
                     </template>
                 </Column>
                 <Column header="Action" style="min-width: 10rem">

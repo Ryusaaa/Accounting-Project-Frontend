@@ -14,148 +14,166 @@
             <div class="grid gap-6 w-8/12">
                 <div class="flex flex-col">
                     <label for="entry_date" class="required mb-2 font-medium">Tanggal</label>
-                    <Calendar 
-                        id="entry_date" 
-                        v-model="form.entry_date" 
-                        dateFormat="dd/mm/yy" 
-                        showIcon 
-                        class="w-full"
-                    />
+                    <Calendar id="entry_date" v-model="form.entry_date" dateFormat="dd/mm/yy" showIcon class="w-full" />
                 </div>
 
                 <div class="flex flex-col">
                     <label for="entry_no" class="required mb-2 font-medium">Nomor Referal</label>
-                    <InputText 
-                        id="entry_no" 
-                        v-model="form.entry_no" 
-                        type="text" 
-                        placeholder="Masukkan nomor referal" 
-                        class="w-full"
-                    />
+                    <InputText id="entry_no" v-model="form.entry_no" type="text" placeholder="Masukkan nomor referal" class="w-full" />
                 </div>
 
                 <div class="flex flex-col">
                     <label for="reference" class="mb-2 font-medium">Keterangan</label>
-                    <InputText 
-                        id="reference" 
-                        v-model="form.reference" 
-                        type="text" 
-                        placeholder="Masukkan keterangan (opsional)" 
-                        class="w-full"
-                    />
+                    <InputText id="reference" v-model="form.reference" type="text" placeholder="Masukkan keterangan (opsional)" class="w-full" />
                 </div>
             </div>
 
             <!-- Transaction Details -->
             <div class="mt-8">
                 <label class="required font-medium text-lg mb-4 block">Detail Transaksi</label>
-                
+
+                <!-- Info text untuk user -->
+                <div class="bg-blue-50 text-blue-700 p-3 rounded mb-4 text-sm">
+                    <i class="pi pi-info-circle mr-2"></i>
+                    Catatan: Pada setiap baris, hanya boleh mengisi salah satu antara Debit atau Kredit, tidak boleh keduanya.
+                </div>
+
                 <div class="border rounded-lg overflow-hidden">
-                    <DataTable 
-                        :value="form.lines" 
-                        class="w-full"
-                        :showGridlines="true"
-                        stripedRows
-                    >
-                        <Column header="Code COA" :style="{ width: '180px' }">
+                    <DataTable :value="form.lines" class="w-full" :showGridlines="true" stripedRows>
+                        <Column header="Kode COA" :style="{ minWidth: '200px' }">
                             <template #body="slotProps">
-                                <Dropdown 
-                                    v-model="slotProps.data.account_id"
-                                    :options="coaOptions" 
-                                    optionLabel="code"
-                                    optionValue="id" 
-                                    placeholder="Pilih Code COA" 
-                                    class="w-full"
-                                    :showClear="true"
-                                />
+                                <div class="flex gap-2 items-center">
+                                    <InputText :value="getAccountCode(slotProps.data.account_id)" placeholder="Pilih Kode COA" readonly class="w-full" />
+                                    <Button icon="pi pi-search" size="small" @click="openCoaModal(slotProps.index)" />
+                                </div>
                             </template>
                         </Column>
-                        
-                        <Column header="Nama COA" :style="{ minWidth: '200px' }">
+                        <Column header="Nama COA" :style="{ width: '180px' }">
                             <template #body="slotProps">
                                 <span class="text-gray-700">
-                                    {{ getAccountName(slotProps.data.account_id) }}
+                                    {{ coaOptions.find((acc) => acc.id === slotProps.data.account_id)?.name || '-' }}
                                 </span>
                             </template>
                         </Column>
-                        
+
                         <Column field="debit" header="Debit" :style="{ width: '150px' }">
                             <template #body="slotProps">
-                                <InputNumber 
-                                    v-model="slotProps.data.debit" 
-                                    :min="0" 
-                                    mode="currency" 
-                                    currency="IDR" 
+                                <InputNumber
+                                    v-model="slotProps.data.debit"
+                                    :min="0"
+                                    mode="currency"
+                                    currency="IDR"
                                     locale="id-ID"
                                     class="w-full"
+                                    :class="{ 'opacity-50': hasCredit(slotProps.data) }"
                                     placeholder="0"
                                     :allowEmpty="true"
-                                    @input="clearCreditOnDebitInput(slotProps.data)"
+                                    :disabled="hasCredit(slotProps.data)"
+                                    @input="onDebitInput(slotProps.data)"
                                     @focus="handleFocusDebit(slotProps.data)"
                                 />
                             </template>
                         </Column>
-                        
+
                         <Column field="credit" header="Credit" :style="{ width: '150px' }">
                             <template #body="slotProps">
-                                <InputNumber 
-                                    v-model="slotProps.data.credit" 
-                                    :min="0" 
-                                    mode="currency" 
-                                    currency="IDR" 
+                                <InputNumber
+                                    v-model="slotProps.data.credit"
+                                    :min="0"
+                                    mode="currency"
+                                    currency="IDR"
                                     locale="id-ID"
                                     class="w-full"
+                                    :class="{ 'opacity-50': hasDebit(slotProps.data) }"
                                     placeholder="0"
                                     :allowEmpty="true"
-                                    @input="clearDebitOnCreditInput(slotProps.data)"
+                                    :disabled="hasDebit(slotProps.data)"
+                                    @input="onCreditInput(slotProps.data)"
                                     @focus="handleFocusCredit(slotProps.data)"
                                 />
                             </template>
                         </Column>
-                        
+
                         <Column header="Aksi" :style="{ width: '80px' }">
                             <template #body="slotProps">
-                                <Button 
-                                    icon="pi pi-trash" 
-                                    severity="danger" 
-                                    size="small"
-                                    rounded
-                                    @click="removeEntry(slotProps.index)"
-                                    :disabled="form.lines.length <= 1"
-                                />
+                                <Button icon="pi pi-trash" severity="danger" size="small" rounded @click="removeEntry(slotProps.index)" :disabled="form.lines.length <= 1" />
                             </template>
                         </Column>
                     </DataTable>
                 </div>
 
+                <!-- Modal COA Selector -->
+                <Dialog v-model:visible="showCoaModal" :style="{ width: '800px' }" header="Pilih Kode COA" :modal="true">
+                    <div>
+                        <div class="flex justify-end mb-4">
+                            <InputText v-model="coaModalSearch" placeholder="Search..." class="w-60" />
+                        </div>
+
+                        <DataTable
+                            :value="coaModalList"
+                            :paginator="true"
+                            :rows="5"
+                            :totalRecords="coaModalTotal"
+                            :loading="coaModalLoading"
+                            @page="onCoaModalPage"
+                            :lazy="true"
+                            selectionMode="single"
+                            v-model:selection="coaModalSelected"
+                            :rowClass="getCoaRowClass"
+                            @rowSelect="onCoaRowSelect"
+                            :sortField="coaSortField"
+                            :sortOrder="coaSortOrder"
+                            @sort="onCoaSort"
+                        >
+                            <Column field="no" header="No." style="width: 80px">
+                                <template #body="slotProps">
+                                    {{ slotProps.index + 1 + coaModalPage * 5 }}
+                                </template>
+                            </Column>
+
+                            <Column field="code" header="Kode" :sortable="true">
+                                <template #body="slotProps">
+                                    {{ slotProps.data.code }}
+                                </template>
+                            </Column>
+
+                            <Column field="name" header="Nama" :sortable="true">
+                                <template #body="slotProps">
+                                    {{ slotProps.data.name }}
+                                </template>
+                            </Column>
+                        </DataTable>
+
+                        <div class="flex justify-end gap-2 mt-4">
+                            <Button label="Tutup" @click="closeCoaModal" severity="secondary" />
+                            <Button label="Pilih Data" @click="confirmCoaModal" :disabled="!coaModalSelected" />
+                        </div>
+                    </div>
+                </Dialog>
+
                 <!-- Add Row Button -->
                 <div class="mt-4">
-                    <Button 
-                        label="Tambah Baris" 
-                        icon="pi pi-plus" 
-                        severity="secondary"
-                        @click="addEntry" 
-                    />
+                    <Button label="Tambah Baris" icon="pi pi-plus" severity="secondary" @click="addEntry" />
                 </div>
 
                 <!-- Balance Summary -->
-                <div class="mt-4 bg-gray-50 p-4 rounded-lg">
+                <div class="mt-4 bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
                     <div class="grid grid-cols-3 gap-4 text-sm">
                         <div>
-                            <span class="font-medium">Total Debit:</span>
-                            <div class="text-lg font-bold text-green-600">
+                            <span class="font-medium dark:text-gray-200">Total Debit:</span>
+                            <div class="text-lg font-bold text-green-600 dark:text-green-400">
                                 {{ formatCurrency(totalDebit) }}
                             </div>
                         </div>
                         <div>
-                            <span class="font-medium">Total Credit:</span>
-                            <div class="text-lg font-bold text-blue-600">
+                            <span class="font-medium dark:text-gray-200">Total Credit:</span>
+                            <div class="text-lg font-bold text-blue-600 dark:text-blue-400">
                                 {{ formatCurrency(totalCredit) }}
                             </div>
                         </div>
                         <div>
-                            <span class="font-medium">Selisih:</span>
-                            <div class="text-lg font-bold" :class="balanceClass">
+                            <span class="font-medium dark:text-gray-200">Selisih:</span>
+                            <div class="text-lg font-bold" :class="balanceClass + ' dark:text-gray-200'">
                                 {{ formatCurrency(Math.abs(totalDebit - totalCredit)) }}
                             </div>
                         </div>
@@ -171,20 +189,8 @@
 
             <!-- Form Actions -->
             <footer class="flex justify-end gap-3 mt-8 pt-4 border-t">
-                <Button 
-                    type="button" 
-                    label="Batal" 
-                    severity="secondary"
-                    icon="pi pi-times"
-                    @click="router.push({ name: 'jurnal-umum-list' })" 
-                />
-                <Button 
-                    type="button" 
-                    :label="processing ? 'Menyimpan...' : 'Simpan'"
-                    :disabled="processing || !isFormValid"
-                    icon="pi pi-save"
-                    @click="handleSubmit" 
-                />
+                <Button type="button" label="Batal" severity="secondary" icon="pi pi-times" @click="router.push({ name: 'jurnal-umum-list' })" />
+                <Button type="button" :label="processing ? 'Menyimpan...' : 'Simpan'" :disabled="processing" icon="pi pi-check" @click="handleSubmit" />
             </footer>
         </div>
     </div>
@@ -193,10 +199,9 @@
 <script setup>
 import apiClient from '@/axios';
 import Calendar from 'primevue/calendar';
-import Dropdown from 'primevue/dropdown';
 import InputNumber from 'primevue/inputnumber';
 import { useToast } from 'primevue/usetoast';
-import { ref, onMounted, computed } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 // Reactive data
@@ -216,6 +221,29 @@ const processing = ref(false);
 const toast = useToast();
 const errorMessage = ref('');
 
+// COA Modal variables
+const showCoaModal = ref(false);
+const coaModalRowIndex = ref(null);
+const coaModalSearch = ref('');
+const coaModalList = ref([]);
+const coaModalLoading = ref(false);
+const coaModalPage = ref(0);
+const coaModalTotal = ref(0);
+const coaModalSelected = ref(null);
+
+// Sorting variables for COA modal
+const coaSortField = ref('code');
+const coaSortOrder = ref(1);
+
+// Helper functions untuk mengecek apakah debit/credit sudah terisi
+const hasDebit = (entry) => {
+    return entry.debit !== null && entry.debit !== undefined && Number(entry.debit) > 0;
+};
+
+const hasCredit = (entry) => {
+    return entry.credit !== null && entry.credit !== undefined && Number(entry.credit) > 0;
+};
+
 // Computed properties
 const totalDebit = computed(() => {
     return form.value.lines.reduce((sum, entry) => sum + (Number(entry.debit) || 0), 0);
@@ -232,19 +260,14 @@ const balanceClass = computed(() => {
 });
 
 const isFormValid = computed(() => {
-    return form.value.entry_date && 
-           form.value.entry_no && 
-           totalDebit.value === totalCredit.value &&
-           totalDebit.value > 0;
+    return form.value.entry_date && form.value.entry_no && totalDebit.value === totalCredit.value && totalDebit.value > 0;
 });
 
 // Methods
 const loadCoaOptions = async () => {
     try {
         const response = await apiClient.get('/accounts');
-        coaOptions.value = (response.data.data || [])
-            .filter(acc => acc.is_active)
-            .map(acc => ({ id: acc.id, code: acc.code, name: acc.name }));
+        coaOptions.value = (response.data.data || []).filter((acc) => acc.is_active).map((acc) => ({ id: acc.id, code: acc.code, name: acc.name }));
     } catch (error) {
         console.error('Failed to load COA options:', error);
         coaOptions.value = [];
@@ -252,9 +275,118 @@ const loadCoaOptions = async () => {
 };
 
 const getAccountName = (accountId) => {
-    const account = coaOptions.value.find(acc => acc.id === accountId);
+    const account = coaOptions.value.find((acc) => acc.id === accountId);
     return account ? account.name : '-';
 };
+
+const getAccountCode = (accountId) => {
+    const account = coaOptions.value.find((acc) => acc.id === accountId);
+    return account ? account.code : '';
+};
+
+// Improved debit/credit input handlers
+const onDebitInput = (entry) => {
+    if (entry.debit !== null && entry.debit !== undefined && Number(entry.debit) > 0) {
+        // Clear credit when debit is entered
+        entry.credit = null;
+    }
+};
+
+const onCreditInput = (entry) => {
+    if (entry.credit !== null && entry.credit !== undefined && Number(entry.credit) > 0) {
+        // Clear debit when credit is entered
+        entry.debit = null;
+    }
+};
+
+const handleFocusDebit = (entry) => {
+    // Jika credit sudah terisi, jangan allow focus pada debit
+    if (hasCredit(entry)) {
+        return;
+    }
+    if (entry.debit === 0) {
+        entry.debit = null;
+    }
+};
+
+const handleFocusCredit = (entry) => {
+    // Jika debit sudah terisi, jangan allow focus pada credit
+    if (hasDebit(entry)) {
+        return;
+    }
+    if (entry.credit === 0) {
+        entry.credit = null;
+    }
+};
+
+// COA Modal Logic
+const fetchCoaModalList = async (page = 0, search = '') => {
+    coaModalLoading.value = true;
+    try {
+        const response = await apiClient.get('/accounts', {
+            params: {
+                search: search,
+                page: page + 1,
+                rows: 5,
+                active: 1,
+                sortBy: coaSortField.value,
+                sortDesc: coaSortOrder.value === -1
+            }
+        });
+        coaModalList.value = response.data.data || [];
+        coaModalTotal.value = response.data.total || coaModalList.value.length;
+    } catch (e) {
+        coaModalList.value = [];
+        coaModalTotal.value = 0;
+    } finally {
+        coaModalLoading.value = false;
+    }
+};
+
+const onCoaModalPage = (event) => {
+    coaModalPage.value = event.page;
+    fetchCoaModalList(coaModalPage.value, coaModalSearch.value);
+};
+
+const onCoaSort = (event) => {
+    coaSortField.value = event.sortField;
+    coaSortOrder.value = event.sortOrder;
+    fetchCoaModalList(coaModalPage.value, coaModalSearch.value);
+};
+
+const onCoaRowSelect = (event) => {
+    coaModalSelected.value = event.data;
+};
+
+const getCoaRowClass = (data) => {
+    return coaModalSelected.value && coaModalSelected.value.id === data.id ? 'p-highlight' : '';
+};
+
+const openCoaModal = (rowIdx) => {
+    coaModalRowIndex.value = rowIdx;
+    coaModalSelected.value = null;
+    showCoaModal.value = true;
+    fetchCoaModalList();
+};
+
+const closeCoaModal = () => {
+    showCoaModal.value = false;
+    coaModalSelected.value = null;
+};
+
+const confirmCoaModal = () => {
+    if (coaModalSelected.value && coaModalRowIndex.value !== null) {
+        form.value.lines[coaModalRowIndex.value].account_id = coaModalSelected.value.id;
+        showCoaModal.value = false;
+        coaModalSelected.value = null;
+    }
+};
+
+// Watch untuk search
+watch(coaModalSearch, (val) => {
+    coaModalPage.value = 0;
+    fetchCoaModalList(coaModalPage.value, val);
+});
 
 const formatCurrency = (amount) => {
     return new Intl.NumberFormat('id-ID', {
@@ -271,30 +403,6 @@ const addEntry = () => {
 const removeEntry = (idx) => {
     if (form.value.lines.length > 1) {
         form.value.lines.splice(idx, 1);
-    }
-};
-
-const clearCreditOnDebitInput = (entry) => {
-    if (entry.debit > 0) {
-        entry.credit = null;
-    }
-};
-
-const clearDebitOnCreditInput = (entry) => {
-    if (entry.credit > 0) {
-        entry.debit = null;
-    }
-};
-
-const handleFocusDebit = (entry) => {
-    if (entry.debit === 0) {
-        entry.debit = null;
-    }
-};
-
-const handleFocusCredit = (entry) => {
-    if (entry.credit === 0) {
-        entry.credit = null;
     }
 };
 
@@ -316,18 +424,32 @@ const validateForm = () => {
     }
 
     // Check if all entries have account selected
-    const hasEmptyAccount = form.value.lines.some(line => !line.account_id);
+    const hasEmptyAccount = form.value.lines.some((line) => !line.account_id);
     if (hasEmptyAccount) {
         errorMessage.value = 'Semua baris harus memiliki akun yang dipilih';
         return false;
     }
 
-    // Check if all entries have either debit or credit
-    const hasEmptyAmount = form.value.lines.some(line => 
-        (Number(line.debit) || 0) === 0 && (Number(line.credit) || 0) === 0
-    );
-    if (hasEmptyAmount) {
-        errorMessage.value = 'Semua baris harus memiliki nilai debit atau credit';
+    // Check if all entries have either debit or credit (not both, not empty)
+    const hasInvalidAmount = form.value.lines.some((line) => {
+        const debitValue = Number(line.debit) || 0;
+        const creditValue = Number(line.credit) || 0;
+
+        // Tidak boleh keduanya kosong
+        if (debitValue === 0 && creditValue === 0) {
+            return true;
+        }
+
+        // Tidak boleh keduanya terisi (seharusnya sudah diprevention oleh UI)
+        if (debitValue > 0 && creditValue > 0) {
+            return true;
+        }
+
+        return false;
+    });
+
+    if (hasInvalidAmount) {
+        errorMessage.value = 'Setiap baris harus memiliki nilai debit ATAU credit (tidak boleh kosong dan tidak boleh keduanya terisi)';
         return false;
     }
 
@@ -353,15 +475,18 @@ const formatDate = (date) => {
 };
 
 const handleSubmit = async () => {
-    if (!validateForm()) return;
-    
+    // Jalankan validasi terlebih dahulu
+    if (!validateForm()) {
+        return;
+    }
+
     processing.value = true;
     try {
         const payload = {
             entry_date: formatDate(form.value.entry_date),
             entry_no: form.value.entry_no,
             reference: form.value.reference,
-            lines: form.value.lines.map(line => ({
+            lines: form.value.lines.map((line) => ({
                 account_id: line.account_id,
                 debit: Number(line.debit) || 0,
                 credit: Number(line.credit) || 0
@@ -370,31 +495,31 @@ const handleSubmit = async () => {
 
         if (id) {
             await apiClient.put(`/journal-entries/${id}`, payload);
-            toast.add({ 
-                severity: 'success', 
-                summary: 'Berhasil', 
-                detail: 'Jurnal berhasil diperbarui!', 
-                life: 3000 
+            toast.add({
+                severity: 'success',
+                summary: 'Berhasil',
+                detail: 'Jurnal berhasil diperbarui!',
+                life: 3000
             });
         } else {
             await apiClient.post('/journal-entries', payload);
-            toast.add({ 
-                severity: 'success', 
-                summary: 'Berhasil', 
-                detail: 'Jurnal berhasil disimpan!', 
-                life: 3000 
+            toast.add({
+                severity: 'success',
+                summary: 'Berhasil',
+                detail: 'Jurnal berhasil disimpan!',
+                life: 3000
             });
         }
-        
+
         router.push({ name: 'jurnal-umum-list' });
     } catch (error) {
         const message = error.response?.data?.message || 'Terjadi kesalahan saat menyimpan!';
         errorMessage.value = message;
-        toast.add({ 
-            severity: 'error', 
-            summary: 'Gagal', 
-            detail: message, 
-            life: 5000 
+        toast.add({
+            severity: 'error',
+            summary: 'Gagal',
+            detail: message,
+            life: 5000
         });
     } finally {
         processing.value = false;
@@ -403,31 +528,31 @@ const handleSubmit = async () => {
 
 const loadData = async () => {
     if (!id) return;
-    
+
     try {
         const response = await apiClient.get(`/journal-entries/${id}`);
         const data = response.data;
-        
+
         form.value.entry_date = data.entry_date ? new Date(data.entry_date) : '';
         form.value.entry_no = data.entry_no;
         form.value.reference = data.reference;
-        form.value.lines = (data.lines || []).map(line => ({
+        form.value.lines = (data.lines || []).map((line) => ({
             account_id: line.account_id,
             debit: Number(line.debit) || null,
             credit: Number(line.credit) || null
         }));
-        
+
         // Ensure at least one line exists
         if (form.value.lines.length === 0) {
             form.value.lines.push({ account_id: '', debit: null, credit: null });
         }
     } catch (error) {
         errorMessage.value = 'Gagal memuat data jurnal';
-        toast.add({ 
-            severity: 'error', 
-            summary: 'Gagal', 
-            detail: 'Gagal memuat data jurnal', 
-            life: 5000 
+        toast.add({
+            severity: 'error',
+            summary: 'Gagal',
+            detail: 'Gagal memuat data jurnal',
+            life: 5000
         });
         router.push({ name: 'jurnal-umum-list' });
     }
@@ -449,5 +574,10 @@ onMounted(async () => {
     content: ' *';
     color: #ef4444;
     font-weight: bold;
+}
+
+/* Style untuk disabled input */
+.p-inputnumber.opacity-50 {
+    pointer-events: none;
 }
 </style>
