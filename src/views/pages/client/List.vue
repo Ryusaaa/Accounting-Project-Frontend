@@ -4,6 +4,7 @@ import Button from 'primevue/button';
 import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
 import Dialog from 'primevue/dialog';
+import Tag from 'primevue/tag';
 import Toolbar from 'primevue/toolbar';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
@@ -26,49 +27,29 @@ const getData = async () => {
     try {
         const params = {
             search: filters.value,
-            active: true,
             page: pagination.value.page,
-            rows: pagination.value.rows
+            per_page: pagination.value.rows
         };
-        if (sortField.value) {
-            params.sortBy = sortField.value;
-            params.sortDesc = sortOrder.value === -1;
-        }
-        // Coba ambil data dari backend
-        let response;
-        try {
-            response = await apiClient.get('/clients', { params });
-        } catch (e) {
-            response = null;
-        }
-        if (response && response.data && response.data.data && response.data.data.length > 0) {
-            clientData.value = response.data.data;
-            clientTotal.value = response.data.total || response.data.data.length;
+        // Sorting (optional, backend belum support sortBy/sortDesc)
+        let response = await apiClient.get('/clients', { params });
+        if (response && response.data && response.data.data) {
+            // Mapping dan filter hanya status 'active'
+            const mapped = response.data.data.map((item) => ({
+                id: item.id,
+                pic: item.pic_name,
+                name: item.name,
+                phone: item.pic_phone,
+                company: item.perusahaan,
+                domisili: item.domisili,
+                kategori: item.category,
+                status: item.status
+            }));
+            const filtered = mapped.filter((item) => item.status === 'active');
+            clientData.value = filtered;
+            clientTotal.value = filtered.length;
         } else {
-            // Data dummy jika backend kosong
-            clientData.value = [
-                {
-                    id: 1,
-                    pic: 'Budi Santoso',
-                    name: 'PT Maju Mundur',
-                    phone: '08123456789',
-                    company: 'PT Maju Mundur',
-                    domisili: 'Jakarta',
-                    kategori: 'Agen',
-                    status: 'Aktif'
-                },
-                {
-                    id: 2,
-                    pic: 'Siti Aminah',
-                    name: 'CV Sukses Selalu',
-                    phone: '08219876543',
-                    company: 'CV Sukses Selalu',
-                    domisili: 'Bandung',
-                    kategori: 'Distributor',
-                    status: 'Aktif'
-                }
-            ];
-            clientTotal.value = clientData.value.length;
+            clientData.value = [];
+            clientTotal.value = 0;
         }
     } catch (error) {
         toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal memuat data Client', life: 3000 });
@@ -98,7 +79,8 @@ const confirmDelete = (selected) => {
 const deleteClient = async (id) => {
     deleting.value = true;
     try {
-        const response = await apiClient.put(`/clients/${id}`, { is_active: false });
+        // Soft delete: update status menjadi 'inactive'
+        const response = await apiClient.put(`/clients/${id}`, { status: 'inactive' });
         if (response.status === 200) {
             toast.add({ severity: 'success', summary: 'Sukses', detail: 'Client berhasil dinonaktifkan!', life: 3000 });
             deleteClientDialog.value = false;
@@ -163,13 +145,17 @@ onMounted(() => {
                         {{ slotProps.index + 1 + (pagination.page - 1) * pagination.rows }}
                     </template>
                 </Column>
-                <Column field="pic" header="PIC" sortable style="min-width: 10rem" />
-                <Column field="name" header="Nama" sortable style="min-width: 12rem" />
-                <Column field="phone" header="No HP" sortable style="min-width: 10rem" />
-                <Column field="company" header="Perusahaan" sortable style="min-width: 12rem" />
-                <Column field="domisili" header="Domisili" sortable style="min-width: 10rem" />
-                <Column field="kategori" header="Kategori" sortable style="min-width: 10rem" />
-                <Column field="status" header="Status" sortable style="min-width: 8rem" />
+                <Column field="pic" header="PIC" style="min-width: 10rem" />
+                <Column field="name" header="Nama" style="min-width: 12rem" />
+                <Column field="phone" header="No HP" style="min-width: 10rem" />
+                <Column field="company" header="Perusahaan" style="min-width: 12rem" />
+                <Column field="domisili" header="Domisili" style="min-width: 10rem" />
+                <Column field="kategori" header="Kategori" style="min-width: 10rem" />
+                <Column field="status" header="Status" style="min-width: 8rem">
+                    <template #body="slotProps">
+                        <Tag v-if="slotProps.data.status === 'active'" value="Active" severity="success" class="text-xs" />
+                    </template>
+                </Column>
                 <Column header="Action" style="min-width: 10rem">
                     <template #body="slotProps">
                         <Button icon="pi pi-pencil" outlined rounded severity="success" class="mr-2" @click="router.push({ name: 'client_edit', params: { id: slotProps.data.id } })" />

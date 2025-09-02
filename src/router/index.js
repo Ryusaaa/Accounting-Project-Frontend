@@ -211,6 +211,12 @@ const routes = [
                         name: 'penawaran_edit',
                         component: () => import('@/views/pages/penawaran/Form.vue'),
                         meta: { permission: 'penawaran.edit' }
+                    },
+                    {
+                        path: ':id/detail',
+                        name: 'penawaran_detail',
+                        component: () => import('@/views/pages/penawaran/Detail.vue'),
+                        meta: { permission: 'penawaran.detail' }
                     }
                 ]
             },

@@ -1,6 +1,7 @@
 <script setup>
 import apiClient from '@/axios';
 import { hasPermission } from '@/store/permission';
+import InputText from 'primevue/inputtext';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
@@ -20,15 +21,6 @@ const deleteCoaDialog = ref(false);
 // Sorting variables
 const sortField = ref('code');
 const sortOrder = ref(1); // 1 for ascending, -1 for descending
-
-const typeOptions = [
-    { label: 'Semua Tipe', value: null },
-    { label: 'Asset', value: 'asset' },
-    { label: 'Liability', value: 'liability' },
-    { label: 'Equity', value: 'equity' },
-    { label: 'Revenue', value: 'revenue' },
-    { label: 'Expense', value: 'expense' }
-];
 
 const getData = async () => {
     loading.value = true;
@@ -132,6 +124,12 @@ onMounted(() => {
                 <template #header>
                     <div class="flex flex-wrap gap-2 items-center justify-between">
                         <h4 class="m-0">Daftar COA</h4>
+                        <div class="flex gap-2 items-center">
+                            <IconField>
+                                <InputIcon><i class="pi pi-search" /></InputIcon>
+                                <InputText v-model="filters" placeholder="Cari kode/nama COA..." />
+                            </IconField>
+                        </div>
                     </div>
                 </template>
                 <template #empty>

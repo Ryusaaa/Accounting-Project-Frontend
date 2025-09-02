@@ -1,0 +1,399 @@
+<template>
+    <div class="min-h-screen bg-gray-50 p-4 md:p-6">
+        <div class="max-w-6xl mx-auto">
+            <!-- Header Section -->
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h1 class="text-2xl font-semibold text-gray-900 mb-1">Detail Penawaran</h1>
+                        <p class="text-gray-600">Informasi lengkap penawaran proyek</p>
+                    </div>
+                    <div class="bg-primary-50 text-primary-700 px-3 py-1 rounded-md text-sm font-medium">
+                        {{ data?.type || 'Penawaran' }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Error Message -->
+            <div v-if="errorMessage" class="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg mb-6 flex items-center">
+                <svg class="w-5 h-5 mr-3" fill="currentColor" viewBox="0 0 20 20">
+                    <path
+                        fill-rule="evenodd"
+                        d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
+                        clip-rule="evenodd"
+                    />
+                </svg>
+                {{ errorMessage }}
+            </div>
+
+            <div v-if="data" class="space-y-6">
+                <!-- Basic Information Card -->
+                <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                    <h2 class="text-lg font-medium text-gray-900 mb-6 pb-2 border-b border-gray-100">Informasi Dasar</h2>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <div class="space-y-2">
+                            <label class="text-sm font-medium text-gray-600">No Surat</label>
+                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.no_surat || '-' }}</div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="text-sm font-medium text-gray-600">Tanggal Terbit</label>
+                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ formatDate(data.tanggal_terbit) }}</div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="text-sm font-medium text-gray-600">Lampiran</label>
+                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.lampiran || '-' }}</div>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 space-y-4">
+                        <div class="space-y-2">
+                            <label class="text-sm font-medium text-gray-600">Perihal</label>
+                            <div class="text-gray-900 bg-gray-50 p-4 rounded-md border border-l-4 border-l-blue-500">{{ data.perihal }}</div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="text-sm font-medium text-gray-600">Nama Project</label>
+                            <div class="text-gray-900 font-medium bg-primary-50 p-4 rounded-md border border-primary-200">{{ data.project_name }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Client Information Card -->
+                <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                    <h2 class="text-lg font-medium text-gray-900 mb-6 pb-2 border-b border-gray-100">Informasi Client</h2>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="space-y-2">
+                            <label class="text-sm font-medium text-gray-600">Nama Client</label>
+                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.client_name || '-' }}</div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="text-sm font-medium text-gray-600">PIC</label>
+                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.pic_name || '-' }}</div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="text-sm font-medium text-gray-600">No HP</label>
+                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">
+                                <a v-if="data.pic_phone" :href="`tel:${data.pic_phone}`" class="text-blue-600 hover:text-blue-700 flex items-center">
+                                    <svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                                        <path
+                                            d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"
+                                        />
+                                    </svg>
+                                    {{ data.pic_phone }}
+                                </a>
+                                <span v-else>-</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tasks Card -->
+                <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                    <h2 class="text-lg font-medium text-gray-900 mb-6 pb-2 border-b border-gray-100">Daftar Task</h2>
+
+                    <div class="overflow-hidden border border-gray-200 rounded-md">
+                        <div class="grid grid-cols-12 bg-gray-50 text-gray-700 p-3 font-medium text-sm border-b border-gray-200">
+                            <div class="col-span-1 text-center">No.</div>
+                            <div class="col-span-8">Task</div>
+                            <div class="col-span-3 text-center">Estimasi Waktu</div>
+                        </div>
+
+                        <div v-for="(task, idx) in data.tasks" :key="idx" class="grid grid-cols-12 p-3 border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                            <div class="col-span-1 text-center text-gray-600 font-medium">{{ idx + 1 }}</div>
+                            <div class="col-span-8 text-gray-900">{{ task.task }}</div>
+                            <div class="col-span-3 text-center">
+                                <span class="bg-gray-100 text-gray-700 px-2 py-1 rounded text-xs font-medium">
+                                    {{ task.estimasi_waktu }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div v-if="!data.tasks || data.tasks.length === 0" class="p-8 text-center text-gray-500">
+                            <svg class="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                            </svg>
+                            <p>Belum ada task ditambahkan</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Detail Pekerjaan Card -->
+                <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                    <h2 class="text-lg font-medium text-gray-900 mb-6 pb-2 border-b border-gray-100">Detail Pekerjaan</h2>
+
+                    <div class="overflow-hidden border border-gray-200 rounded-md">
+                        <!-- Table Header -->
+                        <div class="grid grid-cols-12 bg-primary-600 text-white p-3 font-medium text-sm">
+                            <div class="col-span-1 text-center">No.</div>
+                            <div class="col-span-4">Modul</div>
+                            <div class="col-span-1 text-center">Qty</div>
+                            <div class="col-span-2 text-center">Satuan</div>
+                            <div class="col-span-2 text-center">Harga</div>
+                            <div class="col-span-2 text-center">Total</div>
+                        </div>
+
+                        <!-- Table Body -->
+                        <div v-for="(job, idx) in data.details" :key="idx" class="grid grid-cols-12 p-3 border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                            <div class="col-span-1 text-center text-gray-600 font-medium flex items-center justify-center">
+                                {{ idx + 1 }}
+                            </div>
+                            <div class="col-span-4 text-gray-900 flex items-center">{{ job.modul }}</div>
+                            <div class="col-span-1 text-center flex items-center justify-center">
+                                <span class="bg-gray-100 text-gray-700 px-2 py-1 rounded text-xs font-medium">
+                                    {{ job.qty }}
+                                </span>
+                            </div>
+                            <div class="col-span-2 text-center text-gray-700 flex items-center justify-center">{{ job.satuan }}</div>
+                            <div class="col-span-2 text-right text-gray-900 flex items-center justify-end">{{ formatCurrency(job.harga_satuan) }}</div>
+                            <div class="col-span-2 text-right text-gray-900 font-medium flex items-center justify-end">{{ formatCurrency((job.qty || 0) * (job.harga_satuan || 0)) }}</div>
+                        </div>
+
+                        <!-- Empty State -->
+                        <div v-if="!data.details || data.details.length === 0" class="p-8 text-center text-gray-500">
+                            <svg class="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2 2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
+                                />
+                            </svg>
+                            <p>Belum ada pekerjaan ditambahkan</p>
+                        </div>
+                    </div>
+
+                    <!-- Summary Section -->
+                    <div class="mt-6 bg-gray-50 rounded-md border border-gray-200 overflow-hidden">
+                        <div class="grid grid-cols-12 p-4 border-b border-gray-200">
+                            <div class="col-span-9 text-right text-gray-700 font-medium flex items-center justify-end">Subtotal</div>
+                            <div class="col-span-3 text-right text-gray-900 font-semibold">{{ formatCurrency(totalJob) }}</div>
+                        </div>
+
+                        <div class="grid grid-cols-12 p-4 border-b border-gray-200">
+                            <div class="col-span-9 text-right text-gray-700 font-medium flex items-center justify-end">PPN ({{ data.ppn_percent }}%)</div>
+                            <div class="col-span-3 text-right text-gray-900 font-semibold">{{ formatCurrency(ppnValue) }}</div>
+                        </div>
+
+                        <div class="grid grid-cols-12 p-4 bg-primary-600 text-white">
+                            <div class="col-span-9 text-right font-semibold flex items-center justify-end">Grand Total</div>
+                            <div class="col-span-3 text-right font-bold text-lg">{{ formatCurrency(grandTotal) }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Financial Summary Card -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                        <h3 class="text-lg font-medium text-gray-900 mb-4 pb-2 border-b border-gray-100">Besaran Biaya</h3>
+                        <div class="text-2xl font-bold text-primary-600 bg-primary-50 p-4 rounded-md border border-primary-200">
+                            {{ formatCurrency(data.besaran_biaya) }}
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                        <h3 class="text-lg font-medium text-gray-900 mb-4 pb-2 border-b border-gray-100">Terbilang</h3>
+                        <div class="text-gray-700 bg-gray-50 p-4 rounded-md border italic">
+                            {{ data.terbilang }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Payment Terms Card -->
+                <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                    <h2 class="text-lg font-medium text-gray-900 mb-6 pb-2 border-b border-gray-100">Pengajuan Termin Pembayaran</h2>
+
+                    <div class="overflow-hidden border border-gray-200 rounded-md">
+                        <div class="grid grid-cols-12 bg-gray-50 text-gray-700 p-3 font-medium text-sm border-b border-gray-200">
+                            <div class="col-span-1 text-center">No.</div>
+                            <div class="col-span-3">Termin</div>
+                            <div class="col-span-2 text-center">Persentase</div>
+                            <div class="col-span-6">Keterangan</div>
+                        </div>
+
+                        <div v-for="(term, idx) in data.termins" :key="idx" class="grid grid-cols-12 p-3 border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                            <div class="col-span-1 text-center text-gray-600 font-medium">{{ idx + 1 }}</div>
+                            <div class="col-span-3 text-gray-900 font-medium flex items-center">{{ term.nama_termin }}</div>
+                            <div class="col-span-2 text-center flex items-center justify-center">
+                                <span class="bg-primary-100 text-primary-700 px-2 py-1 rounded text-xs font-medium"> {{ term.persentase }}% </span>
+                            </div>
+                            <div class="col-span-6 text-gray-700 flex items-center">{{ term.keterangan }}</div>
+                        </div>
+
+                        <div v-if="!data.termins || data.termins.length === 0" class="p-8 text-center text-gray-500">
+                            <svg class="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"
+                                />
+                            </svg>
+                            <p>Belum ada termin pembayaran</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                    <div class="flex flex-col sm:flex-row justify-end gap-3">
+                        <Button type="button" icon="pi pi-times" label="Batal" severity="secondary" @click="router.push({ name: 'penawaran_list' })" />
+                        <button class="bg-primary-600 hover:bg-primary-700 text-white px-6 py-2 rounded-md font-medium transition-colors flex items-center justify-center" @click="router.push({ name: 'penawaran_edit' })">
+                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            </svg>
+                            Edit
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Loading State -->
+            <div v-else-if="!errorMessage" class="flex items-center justify-center py-20">
+                <div class="text-center">
+                    <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-3"></div>
+                    <p class="text-gray-600">Memuat data penawaran...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</template>
+
+<script setup>
+import apiClient from '@/axios';
+import { computed, onMounted, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+
+const router = useRouter();
+const route = useRoute();
+const id = route.params?.id;
+const errorMessage = ref('');
+const data = ref(null);
+
+const formatCurrency = (amount) => {
+    if (!amount || amount === 0) return 'Rp 0';
+    return new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        minimumFractionDigits: 0
+    }).format(amount);
+};
+
+const formatDate = (date) => {
+    if (!date) return '';
+    const d = new Date(date);
+    return `${d.getDate().toString().padStart(2, '0')}-${(d.getMonth() + 1).toString().padStart(2, '0')}-${d.getFullYear()}`;
+};
+
+const totalJob = computed(() => {
+    if (!data.value || !data.value.details) return 0;
+    return data.value.details.reduce((sum, job) => {
+        const qty = parseFloat(job.qty) || 0;
+        const harga = parseFloat(job.harga_satuan) || 0;
+        return sum + qty * harga;
+    }, 0);
+});
+
+const ppnValue = computed(() => {
+    if (!data.value) return 0;
+    return Math.round((totalJob.value * (data.value.ppn_percent || 0)) / 100);
+});
+
+const grandTotal = computed(() => {
+    return totalJob.value + ppnValue.value;
+});
+
+const loadData = async () => {
+    if (!id) return;
+    try {
+        const response = await apiClient.get(`/penawarans/${id}`);
+        const resData = response.data;
+        data.value = {
+            ...resData,
+            client_name: resData.client?.name || resData.client_name || '-',
+            tasks: resData.tasks || [],
+            details: resData.details || [],
+            termins: resData.termins || []
+        };
+    } catch (error) {
+        errorMessage.value = 'Gagal memuat data penawaran';
+        router.push({ name: 'penawaran_list' });
+    }
+};
+
+onMounted(() => {
+    loadData();
+});
+</script>
+
+<style scoped>
+/* Minimal animations */
+.transition-colors {
+    transition:
+        background-color 0.15s ease-in-out,
+        color 0.15s ease-in-out;
+}
+
+/* Focus states for accessibility */
+button:focus,
+.btn:focus {
+    outline: 2px solid var(--color-primary, #3b82f6);
+    outline-offset: 2px;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .grid-cols-12 > div {
+        font-size: 0.875rem;
+        padding: 0.5rem;
+    }
+}
+
+@media (max-width: 640px) {
+    .p-6 {
+        padding: 1rem;
+    }
+
+    .text-2xl {
+        font-size: 1.25rem;
+    }
+}
+
+/* Print optimization */
+@media print {
+    .bg-gray-50 {
+        background: white !important;
+    }
+
+    .shadow-sm {
+        box-shadow: none !important;
+        border: 1px solid #e5e7eb !important;
+    }
+
+    /* Hide action buttons when printing */
+    .bg-white.rounded-lg.shadow-sm.border.border-gray-200.p-6:last-child {
+        display: none !important;
+    }
+}
+
+/* Clean hover effects */
+.hover\:bg-gray-50:hover {
+    background-color: #f9fafb;
+}
+
+/* Subtle loading animation */
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.animate-spin {
+    animation: spin 1s linear infinite;
+}
+</style>

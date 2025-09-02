@@ -10,37 +10,36 @@
             </div>
             <div class="flex flex-col gap-4 mb-5 w-8/12">
                 <div class="flex flex-col gap-2">
-                    <label for="pic" class="required">PIC <span class="text-red-500">*</span></label>
+                    <label for="pic" class="required">PIC</label>
                     <InputText id="pic" v-model="form.pic" placeholder="PIC" />
                     <p v-if="formErrors.pic" class="text-red-500 text-sm mb-4">{{ formErrors.pic }}</p>
                 </div>
                 <div class="flex flex-col gap-2">
-                    <label for="name" class="required">Nama <span class="text-red-500">*</span></label>
+                    <label for="name" class="required">Nama</label>
                     <InputText id="name" v-model="form.name" placeholder="Nama" />
                     <p v-if="formErrors.name" class="text-red-500 text-sm mb-4">{{ formErrors.name }}</p>
                 </div>
                 <div class="flex flex-col gap-2">
-                    <label for="phone" class="required">No HP <span class="text-red-500">*</span></label>
+                    <label for="phone" class="required">No HP</label>
                     <InputText id="phone" v-model="form.phone" placeholder="No HP" />
                     <p v-if="formErrors.phone" class="text-red-500 text-sm mb-4">{{ formErrors.phone }}</p>
                 </div>
                 <div class="flex flex-col gap-2">
-                    <label for="company" class="required">Perusahaan <span class="text-red-500">*</span></label>
+                    <label for="company" class="required">Perusahaan</label>
                     <InputText id="company" v-model="form.company" placeholder="Perusahaan" />
                     <p v-if="formErrors.company" class="text-red-500 text-sm mb-4">{{ formErrors.company }}</p>
                 </div>
                 <div class="flex flex-col gap-2">
-                    <label for="domisili">Domisili</label>
+                    <label for="domisili">Domisili <span class="text-red-500">*</span></label>
                     <InputText id="domisili" v-model="form.domisili" placeholder="Domisili" />
+                    <p v-if="formErrors.domisili" class="text-red-500 text-sm mb-4">{{ formErrors.domisili }}</p>
                 </div>
                 <div class="flex flex-col gap-2">
-                    <label for="kategori">Kategori</label>
+                    <label for="kategori">Kategori <span class="text-red-500">*</span></label>
                     <InputText id="kategori" v-model="form.kategori" placeholder="Kategori" />
+                    <p v-if="formErrors.kategori" class="text-red-500 text-sm mb-4">{{ formErrors.kategori }}</p>
                 </div>
-                <div class="flex flex-col gap-2">
-                    <label for="status">Status</label>
-                    <InputText id="status" v-model="form.status" placeholder="Status" />
-                </div>
+                <!-- Kolom Status dihilangkan, status otomatis 'active' saat create -->
             </div>
             <footer class="flex flex-row gap-3 justify-end">
                 <Button type="button" icon="pi pi-times" label="Batal" severity="secondary" @click="router.push({ name: 'client_list' })" />
@@ -63,8 +62,7 @@ const form = ref({
     phone: '',
     company: '',
     domisili: '',
-    kategori: '',
-    status: ''
+    kategori: ''
 });
 const formErrors = ref({});
 const router = useRouter();
@@ -80,9 +78,8 @@ const getSchema = () =>
         name: yup.string().required('Nama harus di isi'),
         phone: yup.string().required('No HP harus di isi'),
         company: yup.string().required('Perusahaan harus di isi'),
-        domisili: yup.string().nullable(),
-        kategori: yup.string().nullable(),
-        status: yup.string().nullable()
+        domisili: yup.string().required('Domisili harus di isi'),
+        kategori: yup.string().required('Kategori harus di isi')
     });
 
 const validateForm = async () => {
@@ -109,7 +106,17 @@ const handleSubmit = async () => {
         if (!isValid) {
             return;
         }
-        const payload = { ...form.value, is_active: true };
+        // Mapping field agar sesuai backend
+        const payload = {
+            name: form.value.name,
+            pic_name: form.value.pic,
+            pic_phone: form.value.phone,
+            perusahaan: form.value.company,
+            domisili: form.value.domisili,
+            category: form.value.kategori
+        };
+        // Saat create, status otomatis 'active'
+        if (!id) payload.status = 'active';
         let response;
         if (id) {
             response = await apiClient.put(`/clients/${id}`, payload);
@@ -153,13 +160,12 @@ const loadClient = async () => {
         const response = await apiClient.get(`/clients/${id}`);
         if (response.status === 200) {
             const data = response.data;
-            form.value.pic = data.pic || '';
+            form.value.pic = data.pic_name || '';
             form.value.name = data.name || '';
-            form.value.phone = data.phone || '';
-            form.value.company = data.company || '';
+            form.value.phone = data.pic_phone || '';
+            form.value.company = data.perusahaan || '';
             form.value.domisili = data.domisili || '';
-            form.value.kategori = data.kategori || '';
-            form.value.status = data.status || '';
+            form.value.kategori = data.category || '';
         }
     } catch (error) {
         toast.add({

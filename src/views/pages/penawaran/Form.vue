@@ -28,7 +28,7 @@
                 <!-- No Surat -->
                 <div class="flex flex-col">
                     <label class="mb-2 font-medium">No Surat</label>
-                    <InputText v-model="form.no_surat" placeholder="No. Surat" class="w-full" />
+                    <InputText v-model="form.number" placeholder="No. Surat" class="w-full" />
                     <small class="text-red-500 mt-1">Generate otomatis jika dikosongkan.</small>
                 </div>
 
@@ -36,6 +36,7 @@
                 <div class="flex flex-col">
                     <label class="required mb-2 font-medium">Perihal</label>
                     <InputText v-model="form.perihal" placeholder="Perihal" class="w-full" />
+                    <span v-if="fieldErrors.perihal" class="text-red-500 text-xs mt-1">{{ fieldErrors.perihal }}</span>
                 </div>
 
                 <!-- Lampiran -->
@@ -49,6 +50,7 @@
                 <div class="flex flex-col">
                     <label class="required mb-2 font-medium">Tanggal Terbit</label>
                     <Calendar v-model="form.tanggal_terbit" dateFormat="dd-mm-yy" showIcon class="w-full" />
+                    <span v-if="fieldErrors.tanggal_terbit" class="text-red-500 text-xs mt-1">{{ fieldErrors.tanggal_terbit }}</span>
                 </div>
 
                 <!-- Client -->
@@ -58,24 +60,26 @@
                         <Dropdown v-model="form.client_id" :options="clientOptions" optionLabel="name" optionValue="id" placeholder="Client" class="w-full" filter @change="onClientChange" />
                         <i class="pi pi-search absolute right-3 top-1/2 transform -translate-y-1/2 text-teal-500"></i>
                     </div>
+                    <span v-if="fieldErrors.client_id" class="text-red-500 text-xs mt-1">{{ fieldErrors.client_id }}</span>
                 </div>
 
                 <!-- PIC & No HP -->
                 <div class="grid grid-cols-2 gap-4">
                     <div class="flex flex-col">
                         <label class="mb-2 font-medium">PIC</label>
-                        <InputText v-model="form.pic" placeholder="PIC" class="w-full bg-gray-100" readonly />
+                        <InputText v-model="form.pic_name" placeholder="PIC" class="w-full bg-gray-100" readonly />
                     </div>
                     <div class="flex flex-col">
                         <label class="mb-2 font-medium">No HP</label>
-                        <InputText v-model="form.no_hp" placeholder="No HP" class="w-full bg-gray-100" readonly />
+                        <InputText v-model="form.pic_phone" placeholder="No HP" class="w-full bg-gray-100" readonly />
                     </div>
                 </div>
 
                 <!-- Nama Project -->
                 <div class="flex flex-col">
                     <label class="required mb-2 font-medium">Nama Project</label>
-                    <InputText v-model="form.nama_project" placeholder="Nama Project" class="w-full" />
+                    <InputText v-model="form.project_name" placeholder="Nama Project" class="w-full" />
+                    <span v-if="fieldErrors.project_name" class="text-red-500 text-xs mt-1">{{ fieldErrors.project_name }}</span>
                 </div>
 
                 <!-- Task -->
@@ -99,10 +103,10 @@
                                 <tr v-for="(task, idx) in form.tasks" :key="idx" class="border-t">
                                     <td class="p-3">{{ idx + 1 }}</td>
                                     <td class="p-3">
-                                        <InputText v-model="task.name" placeholder="Task" class="w-full border-0 bg-transparent" />
+                                        <InputText v-model="task.task" placeholder="Task" class="w-full border-0 bg-transparent" />
                                     </td>
                                     <td class="p-3">
-                                        <InputText v-model="task.estimasi" placeholder="Estimasi" class="w-full border-0 bg-transparent" />
+                                        <InputText v-model="task.estimasi_waktu" placeholder="Estimasi" class="w-full border-0 bg-transparent" />
                                     </td>
                                     <td class="p-3">
                                         <Button icon="pi pi-trash" severity="danger" size="small" text rounded @click="removeTask(idx)" />
@@ -111,25 +115,28 @@
                             </tbody>
                         </table>
                     </div>
+                    <span v-if="fieldErrors.tasks" class="text-red-500 text-xs mt-1">{{ fieldErrors.tasks }}</span>
                 </div>
 
                 <!-- Besaran Biaya -->
                 <div class="flex flex-col">
                     <label class="required mb-2 font-medium">Besaran Biaya (Rp.)</label>
                     <InputNumber v-model="form.biaya" :min="0" mode="currency" currency="IDR" locale="id-ID" class="w-full" placeholder="Besaran Biaya" />
+                    <span v-if="fieldErrors.biaya" class="text-red-500 text-xs mt-1">{{ fieldErrors.biaya }}</span>
                 </div>
 
                 <!-- Terbilang -->
                 <div class="flex flex-col">
                     <label class="required mb-2 font-medium">Terbilang</label>
                     <InputText v-model="form.terbilang" placeholder="Terbilang" class="w-full" />
+                    <span v-if="fieldErrors.terbilang" class="text-red-500 text-xs mt-1">{{ fieldErrors.terbilang }}</span>
                 </div>
 
                 <!-- Detail Pekerjaan -->
                 <div class="flex flex-col">
                     <div class="flex justify-between items-center mb-4">
                         <label class="required font-medium text-gray-700">Detail Pekerjaan</label>
-                        <Button label="+ Tambah Pekerjaan" class="bg-teal-500 hover:bg-teal-600 text-white px-4 py-2 rounded border-0" size="small" @click="addJob" />
+                        <Button label="+ Tambah Pekerjaan" class="bg-teal-500 hover:bg-teal-600 text-white px-4 py-2 rounded border-0" size="small" @click="addDetail" />
                     </div>
 
                     <!-- Table Container -->
@@ -146,7 +153,7 @@
                         </div>
 
                         <!-- Table Body -->
-                        <div v-for="(job, idx) in form.jobs" :key="idx" class="grid grid-cols-12 border-b border-gray-200 hover:bg-gray-50">
+                        <div v-for="(job, idx) in form.details" :key="idx" class="grid grid-cols-12 border-b border-gray-200 hover:bg-gray-50">
                             <div class="col-span-1 p-3 border-r border-gray-300 text-center flex items-center justify-center">
                                 {{ idx + 1 }}
                             </div>
@@ -160,25 +167,26 @@
                                 <InputText v-model="job.satuan" placeholder="Satuan" class="w-full border border-gray-300 rounded px-3 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
                             </div>
                             <div class="col-span-2 p-3 border-r border-gray-300">
-                                <InputText v-model="job.biaya" placeholder="Biaya" class="w-full border border-gray-300 rounded px-3 py-2 text-sm text-right focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
+                                <InputText v-model="job.harga_satuan" placeholder="Biaya" class="w-full border border-gray-300 rounded px-3 py-2 text-sm text-right focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
                             </div>
                             <div class="col-span-2 p-3 border-r border-gray-300">
                                 <div class="bg-gray-100 border border-gray-300 rounded px-3 py-2 text-sm text-right text-gray-600">
-                                    {{ formatCurrency((job.qty || 0) * (job.biaya || 0)) }}
+                                    {{ formatCurrency((job.qty || 0) * (job.harga_satuan || 0)) }}
                                 </div>
                             </div>
                             <div class="col-span-1 p-3 text-center flex items-center justify-center">
-                                <Button icon="pi pi-trash" class="bg-red-500 hover:bg-red-600 text-white w-8 h-8 rounded flex items-center justify-center border-0" size="small" @click="removeJob(idx)" />
+                                <Button icon="pi pi-trash" class="bg-red-500 hover:bg-red-600 text-white w-8 h-8 rounded flex items-center justify-center border-0" size="small" @click="removeDetail(idx)" />
                             </div>
                         </div>
 
                         <!-- Empty State -->
-                        <div v-if="!form.jobs || form.jobs.length === 0" class="p-8 text-center text-gray-500">
+                        <div v-if="!form.details || form.details.length === 0" class="p-8 text-center text-gray-500">
                             <i class="pi pi-inbox text-3xl mb-2 block"></i>
                             <p>Belum ada pekerjaan ditambahkan</p>
                             <p class="text-sm">Klik "Tambah Pekerjaan" untuk menambah item</p>
                         </div>
                     </div>
+                    <span v-if="fieldErrors.details" class="text-red-500 text-xs mt-1">{{ fieldErrors.details }}</span>
 
                     <!-- Summary Section -->
                     <div class="mt-4 bg-white border border-gray-300 rounded-lg overflow-hidden">
@@ -195,7 +203,7 @@
                             <div class="col-span-9 p-3 text-center font-medium text-gray-700 flex justify-center items-center">
                                 <span>PPN</span>
                                 <InputGroup class="w-32 ml-2">
-                                    <InputNumber v-model="form.ppn" :min="0" :max="100" placeholder="11" class="text-center" />
+                                    <InputNumber v-model="form.ppn_percent" :min="0" :max="100" placeholder="11" class="text-center" />
                                     <InputGroupAddon>%</InputGroupAddon>
                                 </InputGroup>
                             </div>
@@ -236,10 +244,10 @@
                                 <tr v-for="(term, idx) in form.termins" :key="idx" class="border-t">
                                     <td class="p-3">{{ idx + 1 }}</td>
                                     <td class="p-3">
-                                        <InputText v-model="term.termin" placeholder="Termin" class="w-full border-0 bg-transparent" />
+                                        <InputText v-model="term.nama_termin" placeholder="Termin" class="w-full border-0 bg-transparent" />
                                     </td>
                                     <td class="p-3">
-                                        <InputText v-model="term.persen" placeholder="Persentase" class="w-full border-0 bg-transparent" />
+                                        <InputText v-model="term.persentase" placeholder="Persentase" class="w-full border-0 bg-transparent" />
                                     </td>
                                     <td class="p-3">
                                         <InputText v-model="term.keterangan" placeholder="Keterangan" class="w-full border-0 bg-transparent" />
@@ -251,12 +259,13 @@
                             </tbody>
                         </table>
                     </div>
+                    <span v-if="fieldErrors.termins" class="text-red-500 text-xs mt-1">{{ fieldErrors.termins }}</span>
                 </div>
 
                 <!-- Form Actions -->
                 <footer class="flex justify-end gap-3 mt-8 pt-4">
                     <Button type="button" label="Kembali" severity="secondary" @click="router.push({ name: 'penawaran_list' })" />
-                    <Button type="button" :label="processing ? 'Menyimpan...' : 'Simpan'" :disabled="processing || !isFormValid" @click="handleSubmit" />
+                    <Button type="button" :label="processing ? 'Menyimpan...' : 'Simpan'" :disabled="processing" @click="handleSubmit" />
                 </footer>
             </div>
         </div>
@@ -286,19 +295,19 @@ const clientOptions = ref([]);
 const form = ref({
     type: 'DIM',
     no_surat: '',
+    number: '',
     perihal: '',
     lampiran: '',
     tanggal_terbit: '',
     client_id: '',
-    pic: '',
-    no_hp: '',
-    nama_project: '',
-    tasks: [{ name: '', estimasi: '' }],
-    biaya: null,
-    terbilang: '',
-    jobs: [{ modul: '', qty: 1, satuan: '', biaya: null }],
-    ppn: 11,
-    termins: [{ termin: '', persen: null, keterangan: '' }]
+    pic_name: '',
+    pic_phone: '',
+    project_name: '',
+    tasks: [{ task: '', estimasi_waktu: '' }],
+    details: [{ modul: '', qty: 1, satuan: '', harga_satuan: null }],
+    ppn_percent: 11,
+    termins: [{ termin_no: 1, nama_termin: '', persentase: null, keterangan: '' }],
+    biaya: null
 });
 
 const formatCurrency = (amount) => {
@@ -313,13 +322,16 @@ const formatCurrency = (amount) => {
 const onClientChange = () => {
     const selectedClient = clientOptions.value.find((client) => client.id === form.value.client_id);
     if (selectedClient) {
-        form.value.pic = selectedClient.pic || '';
-        form.value.no_hp = selectedClient.no_hp || '';
+        form.value.pic_name = selectedClient.pic_name || selectedClient.pic || '';
+        form.value.pic_phone = selectedClient.pic_phone || selectedClient.no_hp || '';
+    } else {
+        form.value.pic_name = '';
+        form.value.pic_phone = '';
     }
 };
 
 const addTask = () => {
-    form.value.tasks.push({ name: '', estimasi: '' });
+    form.value.tasks.push({ task: '', estimasi_waktu: '' });
 };
 
 const removeTask = (idx) => {
@@ -328,18 +340,18 @@ const removeTask = (idx) => {
     }
 };
 
-const addJob = () => {
-    form.value.jobs.push({ modul: '', qty: 1, satuan: '', biaya: null });
+const addDetail = () => {
+    form.value.details.push({ modul: '', qty: 1, satuan: '', harga_satuan: null });
 };
 
-const removeJob = (idx) => {
-    if (form.value.jobs.length > 1) {
-        form.value.jobs.splice(idx, 1);
+const removeDetail = (idx) => {
+    if (form.value.details.length > 1) {
+        form.value.details.splice(idx, 1);
     }
 };
 
 const addTermin = () => {
-    form.value.termins.push({ termin: '', persen: null, keterangan: '' });
+    form.value.termins.push({ termin_no: form.value.termins.length + 1, nama_termin: '', persentase: null, keterangan: '' });
 };
 
 const removeTermin = (idx) => {
@@ -349,15 +361,15 @@ const removeTermin = (idx) => {
 };
 
 const totalJob = computed(() => {
-    return form.value.jobs.reduce((sum, job) => {
+    return form.value.details.reduce((sum, job) => {
         const qty = parseFloat(job.qty) || 0;
-        const biaya = parseFloat(job.biaya) || 0;
-        return sum + qty * biaya;
+        const harga = parseFloat(job.harga_satuan) || 0;
+        return sum + qty * harga;
     }, 0);
 });
 
 const ppnValue = computed(() => {
-    return Math.round((totalJob.value * (form.value.ppn || 0)) / 100);
+    return Math.round((totalJob.value * (form.value.ppn_percent || 0)) / 100);
 });
 
 const grandTotal = computed(() => {
@@ -370,12 +382,12 @@ const isFormValid = computed(() => {
         form.value.perihal &&
         form.value.tanggal_terbit &&
         form.value.client_id &&
-        form.value.nama_project &&
-        form.value.tasks.some((task) => task.name.trim()) &&
-        form.value.biaya > 0 &&
-        form.value.terbilang &&
-        form.value.jobs.some((job) => job.modul.trim()) &&
-        form.value.termins.some((term) => term.termin.trim())
+        form.value.project_name &&
+        form.value.tasks.some((task) => task.task && task.task.trim()) &&
+        form.value.details.some((job) => job.modul && job.modul.trim()) &&
+        form.value.termins.some((term) => term.persentase > 0) &&
+        form.value.biaya &&
+        form.value.biaya > 0
     );
 });
 
@@ -385,8 +397,8 @@ const loadClients = async () => {
         clientOptions.value = (response.data.data || []).map((c) => ({
             id: c.id,
             name: c.name,
-            pic: c.pic || '',
-            no_hp: c.no_hp || ''
+            pic_name: c.pic_name || c.pic || '',
+            pic_phone: c.pic_phone || c.no_hp || ''
         }));
     } catch (error) {
         console.error('Error loading clients:', error);
@@ -401,9 +413,52 @@ const formatDate = (date) => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+const fieldErrors = ref({});
+
 const handleSubmit = async () => {
-    if (!isFormValid.value) {
-        errorMessage.value = 'Mohon lengkapi semua data yang wajib diisi.';
+    fieldErrors.value = {};
+    let valid = true;
+
+    // Validasi manual per field
+    if (!form.value.type) {
+        fieldErrors.value.type = 'Tipe penawaran wajib diisi.';
+        valid = false;
+    }
+    if (!form.value.perihal) {
+        fieldErrors.value.perihal = 'Perihal wajib diisi.';
+        valid = false;
+    }
+    if (!form.value.tanggal_terbit) {
+        fieldErrors.value.tanggal_terbit = 'Tanggal terbit wajib diisi.';
+        valid = false;
+    }
+    if (!form.value.client_id) {
+        fieldErrors.value.client_id = 'Client wajib dipilih.';
+        valid = false;
+    }
+    if (!form.value.project_name) {
+        fieldErrors.value.project_name = 'Nama project wajib diisi.';
+        valid = false;
+    }
+    if (!form.value.biaya || form.value.biaya <= 0) {
+        fieldErrors.value.biaya = 'Besaran biaya wajib diisi dan lebih dari 0.';
+        valid = false;
+    }
+    if (!form.value.tasks.some((task) => task.task && task.task.trim())) {
+        fieldErrors.value.tasks = 'Minimal satu task wajib diisi.';
+        valid = false;
+    }
+    if (!form.value.details.some((job) => job.modul && job.modul.trim())) {
+        fieldErrors.value.details = 'Minimal satu detail pekerjaan wajib diisi.';
+        valid = false;
+    }
+    if (!form.value.termins.some((term) => term.persentase > 0)) {
+        fieldErrors.value.termins = 'Minimal satu termin dengan persentase > 0 wajib diisi.';
+        valid = false;
+    }
+
+    if (!valid) {
+        errorMessage.value = 'Mohon lengkapi data yang wajib diisi.';
         return;
     }
 
@@ -412,28 +467,45 @@ const handleSubmit = async () => {
 
     try {
         const payload = {
-            ...form.value,
+            type: form.value.type,
+            number: form.value.number,
+            perihal: form.value.perihal,
+            lampiran: form.value.lampiran,
             tanggal_terbit: formatDate(form.value.tanggal_terbit),
-            jobs: form.value.jobs.map((job) => ({
-                ...job,
-                qty: parseFloat(job.qty) || 0,
-                biaya: parseFloat(job.biaya) || 0,
-                total: (parseFloat(job.qty) || 0) * (parseFloat(job.biaya) || 0)
+            client_id: form.value.client_id,
+            pic_name: form.value.pic_name,
+            pic_phone: form.value.pic_phone,
+            project_name: form.value.project_name,
+            tasks: form.value.tasks.map((task, idx) => ({
+                no: idx + 1,
+                task: task.task,
+                estimasi_waktu: task.estimasi_waktu
             })),
-            total: totalJob.value,
-            ppn: form.value.ppn,
-            ppn_value: ppnValue.value,
-            grand_total: grandTotal.value
+            details: form.value.details.map((job, idx) => ({
+                no: idx + 1,
+                modul: job.modul,
+                qty: parseFloat(job.qty) || 0,
+                satuan: job.satuan,
+                harga_satuan: parseFloat(job.harga_satuan) || 0
+            })),
+            ppn_percent: form.value.ppn_percent,
+            termins: form.value.termins.map((term, idx) => ({
+                termin_no: term.termin_no || idx + 1,
+                nama_termin: term.nama_termin && term.nama_termin.trim() ? term.nama_termin : `Termin ${term.termin_no || idx + 1}`,
+                persentase: parseInt(term.persentase) || 0,
+                keterangan: term.keterangan
+            })),
+            besaran_biaya: form.value.biaya
         };
 
         if (id) {
-            await apiClient.put(`/penawaran/${id}`, payload);
+            await apiClient.put(`/penawarans/${id}`, payload);
             toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Penawaran berhasil diperbarui!', life: 3000 });
         } else {
-            await apiClient.post('/penawaran', payload);
+            await apiClient.post('/penawarans', payload);
             toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Penawaran berhasil disimpan!', life: 3000 });
         }
-        router.push({ name: 'penawaran-list' });
+        router.push({ name: 'penawaran_list' });
     } catch (error) {
         const message = error.response?.data?.message || 'Terjadi kesalahan saat menyimpan!';
         errorMessage.value = message;
@@ -447,21 +519,33 @@ const loadData = async () => {
     if (!id) return;
 
     try {
-        const response = await apiClient.get(`/penawaran/${id}`);
+        const response = await apiClient.get(`/penawarans/${id}`);
         const data = response.data;
 
         form.value = {
             ...form.value,
             ...data,
             tanggal_terbit: data.tanggal_terbit ? new Date(data.tanggal_terbit) : '',
-            tasks: data.tasks?.length ? data.tasks : [{ name: '', estimasi: '' }],
-            jobs: data.jobs?.length ? data.jobs : [{ modul: '', qty: 1, satuan: '', biaya: null }],
-            termins: data.termins?.length ? data.termins : [{ termin: '', persen: null, keterangan: '' }]
+            pic_name: data.pic_name || '',
+            pic_phone: data.pic_phone || '',
+            project_name: data.project_name || '',
+            tasks: data.tasks?.length ? data.tasks.map((t) => ({ task: t.task, estimasi_waktu: t.estimasi_waktu })) : [{ task: '', estimasi_waktu: '' }],
+            details: data.details?.length ? data.details.map((d) => ({ modul: d.modul, qty: d.qty, satuan: d.satuan, harga_satuan: d.harga_satuan })) : [{ modul: '', qty: 1, satuan: '', harga_satuan: null }],
+            termins: data.termins?.length
+                ? data.termins.map((t, idx) => ({
+                      termin_no: t.termin_no || idx + 1,
+                      nama_termin: t.nama_termin !== undefined ? t.nama_termin : t.termin !== undefined ? t.termin : '',
+                      persentase: t.persentase,
+                      keterangan: t.keterangan
+                  }))
+                : [{ termin_no: 1, nama_termin: '', persentase: null, keterangan: '' }],
+            terbilang: data.terbilang || '',
+            biaya: data.biaya ?? data.besaran_biaya ?? null
         };
     } catch (error) {
         errorMessage.value = 'Gagal memuat data penawaran';
         toast.add({ severity: 'error', summary: 'Gagal', detail: 'Gagal memuat data penawaran', life: 5000 });
-        router.push({ name: 'penawaran-list' });
+        router.push({ name: 'penawaran_list' });
     }
 };
 

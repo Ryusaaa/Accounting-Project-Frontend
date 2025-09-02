@@ -4,6 +4,8 @@ import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
 import Dropdown from 'primevue/dropdown';
 import { useToast } from 'primevue/usetoast';
+
+import axios from '@/axios';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -26,16 +28,17 @@ const statusOptions = [
     { label: 'Draft', value: 'draft' }
 ];
 
-// Filter data berdasarkan status dan search
-const filteredPenawaranData = computed(() => {
+// Computed untuk data yang akan ditampilkan di DataTable
+// Filter berdasarkan is_active dan sebagai fallback juga filter status di frontend
+const displayedData = computed(() => {
     let filtered = penawaranData.value.filter((item) => item.is_active !== 0);
 
-    // Filter by status
+    // Fallback filter status di frontend jika backend belum handle
     if (statusFilter.value) {
         filtered = filtered.filter((item) => item.status === statusFilter.value);
     }
 
-    // Filter by search
+    // Fallback filter search di frontend jika backend belum handle
     if (filters.value) {
         const searchLower = filters.value.toLowerCase();
         filtered = filtered.filter(
@@ -46,93 +49,69 @@ const filteredPenawaranData = computed(() => {
     return filtered;
 });
 
-const filteredTotal = computed(() => filteredPenawaranData.value.length);
+// Total yang sebenarnya untuk pagination
+const actualTotal = computed(() => displayedData.value.length);
 
-const loadData = () => {
+const loadData = async () => {
     loading.value = true;
+    try {
+        const params = {
+            search: filters.value,
+            status: statusFilter.value, // Kirim filter status ke backend
+            type: null,
+            per_page: 1000, // Ambil semua data untuk sementara
+            page: 1
+        };
 
-    // Simulate API call with dummy data
-    setTimeout(() => {
-        penawaranData.value = [
-            {
-                id: 1,
-                tanggal: '2024-08-21',
-                no_surat: 'DMT/PN/021/VIII/2024',
-                perihal: 'Test Case',
-                client: 'Inerre Interior',
-                pic: 'Agustine',
-                status: 'release',
-                is_active: 1
-            },
-            {
-                id: 2,
-                tanggal: '2024-08-21',
-                no_surat: 'DIM/PN/003/VIII/2024',
-                perihal: 'Test Case',
-                client: 'Panama Print',
-                pic: 'Bu Sanny',
-                status: 'release',
-                is_active: 1
-            },
-            {
-                id: 3,
-                tanggal: '2024-08-21',
-                no_surat: 'DIM/PN/002/VIII/2024',
-                perihal: 'Pembuatan Company Profile',
-                client: 'Dago Village',
-                pic: 'Fazril',
-                status: 'release',
-                is_active: 1
-            },
-            {
-                id: 4,
-                tanggal: '2024-08-13',
-                no_surat: 'DIM/PN/001/VIII/2024',
-                perihal: 'Pembuatan Website Compro',
-                client: 'PT Niaga Kurnia',
-                pic: 'Bu Dewi',
-                status: 'release',
-                is_active: 1
-            },
-            {
-                id: 5,
-                tanggal: '2024-08-10',
-                no_surat: 'VOID/PN/000/VIII/2024',
-                perihal: 'Void Data',
-                client: 'PT Void',
-                pic: 'Pak Void',
-                status: 'void',
-                is_active: 0
-            },
-            {
-                id: 6,
-                tanggal: '2025-09-01',
-                no_surat: 'DRAFT/PN/001/IX/2025',
-                perihal: 'Draft Data',
-                client: 'PT Draft',
-                pic: 'Bu Draft',
-                status: 'draft',
-                is_active: 1
-            }
-        ];
+        // Debug: Log parameter yang dikirim
+        console.log('API Parameters:', params);
 
-        penawaranTotal.value = penawaranData.value.length;
+        const res = await axios.get('/penawarans', { params });
+
+        // Debug: Log response dari backend
+        console.log('API Response:', res.data);
+        console.log('Status filter value:', statusFilter.value);
+
+        // Response Laravel pagination: { data, total, ... }
+        penawaranData.value = res.data.data.map((item) => ({
+            id: item.id,
+            tanggal: item.tanggal_terbit,
+            no_surat: item.no_surat,
+            perihal: item.perihal,
+            client: item.client?.name || '-',
+            pic: item.pic_name,
+            status: item.status,
+            is_active: item.status !== 'void' ? 1 : 0 // Pastikan is_active adalah number
+        }));
+
+        // Debug: Log mapped data
+        console.log('Mapped data:', penawaranData.value);
+        console.log('Displayed data after filter:', displayedData.value);
+
+        penawaranTotal.value = res.data.total;
+    } catch (err) {
+        console.error('Error loading data:', err);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Gagal memuat data penawaran',
+            life: 3000
+        });
+    } finally {
         loading.value = false;
-    }, 500);
+    }
 };
 
 const onSort = (event) => {
     sortField.value = event.sortField;
     sortOrder.value = event.sortOrder;
     pagination.value.page = 1;
-    // In real implementation, call API with sort parameters
     loadData();
 };
 
 const onPage = (event) => {
     pagination.value.page = event.page + 1;
     pagination.value.rows = event.rows;
-    // In real implementation, call API with pagination parameters
     loadData();
 };
 
@@ -141,7 +120,7 @@ let searchTimeout = null;
 watch([filters, statusFilter], () => {
     if (searchTimeout) clearTimeout(searchTimeout);
     searchTimeout = setTimeout(() => {
-        pagination.value.page = 1;
+        pagination.value.page = 1; // Reset ke halaman 1 ketika filter berubah
         loadData();
     }, 300);
 });
@@ -154,24 +133,34 @@ onMounted(() => {
 const showConfirm = ref(false);
 const penawaranToDelete = ref(null);
 
+// State modal confirm release
+const showConfirmRelease = ref(false);
+const penawaranToRelease = ref(null);
+
 const confirmDelete = (item) => {
     penawaranToDelete.value = item;
     showConfirm.value = true;
 };
 
+const confirmRelease = (item) => {
+    penawaranToRelease.value = item;
+    showConfirmRelease.value = true;
+};
+
 const onDelete = async () => {
     if (!penawaranToDelete.value?.id) return;
-
+    loading.value = true;
     try {
-        // Simulate API call
-        penawaranData.value = penawaranData.value.filter((item) => item.id !== penawaranToDelete.value.id);
+        await axios.delete(`/penawarans/${penawaranToDelete.value.id}`);
         toast.add({
             severity: 'success',
             summary: 'Berhasil',
             detail: 'Penawaran berhasil dihapus',
             life: 2000
         });
+        loadData();
     } catch (error) {
+        console.error('Error deleting:', error);
         toast.add({
             severity: 'error',
             summary: 'Error',
@@ -181,6 +170,64 @@ const onDelete = async () => {
     } finally {
         showConfirm.value = false;
         penawaranToDelete.value = null;
+        loading.value = false;
+    }
+};
+
+const onRelease = async () => {
+    if (!penawaranToRelease.value?.id) return;
+    loading.value = true;
+    try {
+        // Cari data penawaran yang akan direlease
+        const penawaran = penawaranData.value.find((item) => item.id === penawaranToRelease.value.id);
+        if (!penawaran) throw new Error('Data penawaran tidak ditemukan');
+
+        // Ambil data detail dari backend (karena field details, dll tidak ada di list)
+        const res = await axios.get(`/penawarans/${penawaranToRelease.value.id}`);
+        const data = res.data;
+
+        // Siapkan payload lengkap sesuai kebutuhan backend
+        const payload = {
+            type: data.type,
+            perihal: data.perihal,
+            tanggal_terbit: data.tanggal_terbit,
+            client_id: data.client_id,
+            pic_name: data.pic_name,
+            pic_phone: data.pic_phone,
+            project_name: data.project_name,
+            subtotal: data.subtotal,
+            ppn_percent: data.ppn_percent,
+            ppn_amount: data.ppn_amount,
+            grand_total: data.grand_total,
+            besaran_biaya: data.besaran_biaya,
+            terbilang: data.terbilang,
+            lampiran: data.lampiran,
+            status: 'release',
+            details: data.details,
+            tasks: data.tasks,
+            termins: data.termins
+        };
+
+        await axios.patch(`/penawarans/${penawaranToRelease.value.id}`, payload);
+        toast.add({
+            severity: 'success',
+            summary: 'Berhasil',
+            detail: 'Penawaran berhasil direlease',
+            life: 2000
+        });
+        loadData();
+    } catch (error) {
+        console.error('Error releasing:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: error?.response?.data?.message || 'Gagal release penawaran',
+            life: 3000
+        });
+    } finally {
+        showConfirmRelease.value = false;
+        penawaranToRelease.value = null;
+        loading.value = false;
     }
 };
 
@@ -201,6 +248,20 @@ const formatDate = (dateString) => {
     if (!dateString) return '-';
     return new Date(dateString).toLocaleDateString('id-ID');
 };
+
+// Print function - tambahkan jika belum ada
+const printPenawaran = (id) => {
+    // Implementasi print
+    window.open(`/print/penawaran/${id}`, '_blank');
+};
+
+// Fungsi untuk release penawaran (deprecated - diganti dengan confirmRelease)
+async function releasePenawaran(id) {
+    const penawaran = penawaranData.value.find((item) => item.id === id);
+    if (penawaran) {
+        confirmRelease(penawaran);
+    }
+}
 </script>
 
 <template>
@@ -213,8 +274,8 @@ const formatDate = (dateString) => {
             </Toolbar>
 
             <DataTable
-                :value="filteredPenawaranData"
-                :totalRecords="filteredTotal"
+                :value="displayedData"
+                :totalRecords="actualTotal"
                 :lazy="false"
                 :loading="loading"
                 dataKey="id"
@@ -275,7 +336,7 @@ const formatDate = (dateString) => {
                     </template>
                 </Column>
 
-                <Column header="Aksi" style="min-width: 10rem; text-align: center; white-space: nowrap">
+                <Column header="Aksi" style="min-width: 10rem; text-align: left; white-space: nowrap">
                     <template #body="slotProps">
                         <Button
                             icon="pi pi-eye"
@@ -284,8 +345,8 @@ const formatDate = (dateString) => {
                             severity="info"
                             class="p-button-text p-button-sm mr-2"
                             title="Lihat"
-                            @click="router.push({ name: 'penawaran-view', params: { id: slotProps.data.id } })"
-                            v-if="hasPermission('penawaran.view')"
+                            @click="router.push({ name: 'penawaran_detail', params: { id: slotProps.data.id } })"
+                            v-if="hasPermission('penawaran.detail')"
                         />
                         <Button
                             icon="pi pi-pencil"
@@ -294,11 +355,30 @@ const formatDate = (dateString) => {
                             severity="success"
                             class="p-button-text p-button-sm mr-2"
                             title="Edit"
-                            @click="router.push({ name: 'penawaran-edit', params: { id: slotProps.data.id } })"
-                            v-if="hasPermission('penawaran.edit') && slotProps.data.is_active"
+                            @click="router.push({ name: 'penawaran_edit', params: { id: slotProps.data.id } })"
+                            v-if="hasPermission('penawaran.edit') && slotProps.data.is_active && slotProps.data.status !== 'release'"
                         />
                         <Button icon="pi pi-print" outlined rounded severity="secondary" class="p-button-text p-button-sm mr-2" title="Print" @click="printPenawaran(slotProps.data.id)" v-if="hasPermission('penawaran.print')" />
-                        <Button icon="pi pi-trash" outlined rounded severity="danger" class="p-button-text p-button-sm" title="Hapus" @click="confirmDelete(slotProps.data)" v-if="hasPermission('penawaran.delete') && slotProps.data.is_active" />
+                        <Button
+                            icon="pi pi-check"
+                            outlined
+                            rounded
+                            severity="success"
+                            class="p-button-text p-button-sm mr-2"
+                            title="Release"
+                            @click="confirmRelease(slotProps.data)"
+                            v-if="hasPermission('penawaran.release') && slotProps.data.status === 'draft' && slotProps.data.is_active"
+                        />
+                        <Button
+                            icon="pi pi-trash"
+                            outlined
+                            rounded
+                            severity="danger"
+                            class="p-button-text p-button-sm"
+                            title="Hapus"
+                            @click="confirmDelete(slotProps.data)"
+                            v-if="hasPermission('penawaran.delete') && slotProps.data.is_active && slotProps.data.status !== 'release'"
+                        />
                         <span v-if="!slotProps.data.is_active" class="text-xs text-red-500">Nonaktif</span>
                     </template>
                 </Column>
@@ -328,6 +408,32 @@ const formatDate = (dateString) => {
             <template #footer>
                 <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="showConfirm = false" />
                 <Button label="Ya, Hapus" icon="pi pi-check" @click="onDelete" :disabled="loading" />
+            </template>
+        </Dialog>
+
+        <!-- Modal Konfirmasi Release -->
+        <Dialog
+            :visible="showConfirmRelease"
+            :style="{ width: '450px' }"
+            header="Konfirmasi Release"
+            :modal="true"
+            :closable="true"
+            @hide="
+                () => {
+                    showConfirmRelease = false;
+                }
+            "
+        >
+            <div class="flex items-center gap-4">
+                <i class="pi pi-check-circle !text-3xl text-green-500" />
+                <span v-if="penawaranToRelease">
+                    Apakah anda yakin ingin merelease penawaran <b>{{ penawaranToRelease.no_surat }}</b
+                    >?
+                </span>
+            </div>
+            <template #footer>
+                <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="showConfirmRelease = false" />
+                <Button label="Ya, Release" icon="pi pi-check" @click="onRelease" :disabled="loading" />
             </template>
         </Dialog>
     </div>
