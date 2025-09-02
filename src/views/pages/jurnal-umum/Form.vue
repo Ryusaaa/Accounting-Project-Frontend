@@ -5,21 +5,18 @@
                 <div class="font-semibold text-xl">{{ id ? 'Edit' : 'Tambah' }} Jurnal Umum</div>
             </header>
 
-            <!-- Error Message -->
-            <div v-if="errorMessage" class="bg-red-100 text-red-700 p-3 rounded mb-4">
-                {{ errorMessage }}
-            </div>
-
             <!-- Form Fields -->
             <div class="grid gap-6 w-8/12">
                 <div class="flex flex-col">
                     <label for="entry_date" class="required mb-2 font-medium">Tanggal</label>
                     <Calendar id="entry_date" v-model="form.entry_date" dateFormat="dd/mm/yy" showIcon class="w-full" />
+                    <div v-if="fieldErrors.entry_date" class="text-red-600 text-sm mt-1">{{ fieldErrors.entry_date }}</div>
                 </div>
 
                 <div class="flex flex-col">
                     <label for="entry_no" class="required mb-2 font-medium">Nomor Referal</label>
                     <InputText id="entry_no" v-model="form.entry_no" type="text" placeholder="Masukkan nomor referal" class="w-full" />
+                    <div v-if="fieldErrors.entry_no" class="text-red-600 text-sm mt-1">{{ fieldErrors.entry_no }}</div>
                 </div>
 
                 <div class="flex flex-col">
@@ -51,7 +48,7 @@
                         <Column header="Nama COA" :style="{ width: '180px' }">
                             <template #body="slotProps">
                                 <span class="text-gray-700">
-                                    {{ coaOptions.find((acc) => acc.id === slotProps.data.account_id)?.name || '-' }}
+                                    {{ getAccountName(slotProps.data.account_id) }}
                                 </span>
                             </template>
                         </Column>
@@ -102,55 +99,6 @@
                     </DataTable>
                 </div>
 
-                <!-- Modal COA Selector -->
-                <Dialog v-model:visible="showCoaModal" :style="{ width: '800px' }" header="Pilih Kode COA" :modal="true">
-                    <div>
-                        <div class="flex justify-end mb-4">
-                            <InputText v-model="coaModalSearch" placeholder="Search..." class="w-60" />
-                        </div>
-
-                        <DataTable
-                            :value="coaModalList"
-                            :paginator="true"
-                            :rows="5"
-                            :totalRecords="coaModalTotal"
-                            :loading="coaModalLoading"
-                            @page="onCoaModalPage"
-                            :lazy="true"
-                            selectionMode="single"
-                            v-model:selection="coaModalSelected"
-                            :rowClass="getCoaRowClass"
-                            @rowSelect="onCoaRowSelect"
-                            :sortField="coaSortField"
-                            :sortOrder="coaSortOrder"
-                            @sort="onCoaSort"
-                        >
-                            <Column field="no" header="No." style="width: 80px">
-                                <template #body="slotProps">
-                                    {{ slotProps.index + 1 + coaModalPage * 5 }}
-                                </template>
-                            </Column>
-
-                            <Column field="code" header="Kode" :sortable="true">
-                                <template #body="slotProps">
-                                    {{ slotProps.data.code }}
-                                </template>
-                            </Column>
-
-                            <Column field="name" header="Nama" :sortable="true">
-                                <template #body="slotProps">
-                                    {{ slotProps.data.name }}
-                                </template>
-                            </Column>
-                        </DataTable>
-
-                        <div class="flex justify-end gap-2 mt-4">
-                            <Button label="Tutup" @click="closeCoaModal" severity="secondary" />
-                            <Button label="Pilih Data" @click="confirmCoaModal" :disabled="!coaModalSelected" />
-                        </div>
-                    </div>
-                </Dialog>
-
                 <!-- Add Row Button -->
                 <div class="mt-4">
                     <Button label="Tambah Baris" icon="pi pi-plus" severity="secondary" @click="addEntry" />
@@ -187,6 +135,63 @@
                 </div>
             </div>
 
+            <!-- Modal COA -->
+            <Dialog v-model:visible="showCoaModal" :style="{ width: '800px' }" header="Daftar COA" :modal="true">
+                <div>
+                    <div class="flex justify-between items-center mb-4">
+                        <!-- Show entries dropdown -->
+                        <div class="flex items-center gap-2">
+                            <span class="text-sm text-gray-600">Show</span>
+                            <Dropdown v-model="coaRowsPerPage" :options="[5, 10, 20]" @change="onCoaRowsPerPageChange(coaRowsPerPage)" class="w-20" />
+                            <span class="text-sm text-gray-600">entries</span>
+                        </div>
+
+                        <!-- Search input -->
+                        <InputText v-model="coaSearch" placeholder="Search..." class="w-60" />
+                    </div>
+
+                    <DataTable
+                        :value="coaList"
+                        :paginator="true"
+                        :rows="coaRowsPerPage"
+                        :totalRecords="coaTotal"
+                        :loading="coaLoading"
+                        @page="onCoaPage"
+                        :lazy="true"
+                        selectionMode="single"
+                        v-model:selection="selectedCoa"
+                        :rowClass="getCoaRowClass"
+                        @rowSelect="onCoaRowSelect"
+                        :sortField="coaSortField"
+                        :sortOrder="coaSortOrder"
+                        @sort="onCoaSort"
+                    >
+                        <Column field="no" header="No." style="width: 80px">
+                            <template #body="slotProps">
+                                {{ slotProps.index + 1 + coaPage * coaRowsPerPage }}
+                            </template>
+                        </Column>
+
+                        <Column field="code" header="Kode" :sortable="true">
+                            <template #body="slotProps">
+                                {{ slotProps.data.code }}
+                            </template>
+                        </Column>
+
+                        <Column field="name" header="Nama" :sortable="true">
+                            <template #body="slotProps">
+                                {{ slotProps.data.name }}
+                            </template>
+                        </Column>
+                    </DataTable>
+
+                    <div class="flex justify-end gap-2 mt-4">
+                        <Button label="Tutup" @click="closeCoaModal" severity="secondary" />
+                        <Button label="Pilih Data" @click="confirmCoa" :disabled="!selectedCoa" />
+                    </div>
+                </div>
+            </Dialog>
+
             <!-- Form Actions -->
             <footer class="flex justify-end gap-3 mt-8 pt-4 border-t">
                 <Button type="button" label="Batal" severity="secondary" icon="pi pi-times" @click="router.push({ name: 'jurnal-umum-list' })" />
@@ -199,6 +204,7 @@
 <script setup>
 import apiClient from '@/axios';
 import Calendar from 'primevue/calendar';
+import Dropdown from 'primevue/dropdown';
 import InputNumber from 'primevue/inputnumber';
 import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, ref, watch } from 'vue';
@@ -213,27 +219,113 @@ const form = ref({
     lines: [{ account_id: '', debit: null, credit: null }]
 });
 
+// Modal COA variables
+const showCoaModal = ref(false);
+const coaSearch = ref('');
+const coaList = ref([]);
+const coaTotal = ref(0);
+const coaLoading = ref(false);
+const coaPage = ref(0);
+const selectedCoa = ref(null);
+const currentLineIndex = ref(null);
+const coaRowsPerPage = ref(5); // Default rows per page
+
+// COA Sorting variables
+const coaSortField = ref('code');
+const coaSortOrder = ref(1); // 1 for ascending, -1 for descending
+
 const debitCreditError = ref('');
 const router = useRouter();
 const route = useRoute();
 const id = route.params?.id;
 const processing = ref(false);
 const toast = useToast();
+
 const errorMessage = ref('');
+const fieldErrors = ref({ entry_date: '', entry_no: '' });
 
-// COA Modal variables
-const showCoaModal = ref(false);
-const coaModalRowIndex = ref(null);
-const coaModalSearch = ref('');
-const coaModalList = ref([]);
-const coaModalLoading = ref(false);
-const coaModalPage = ref(0);
-const coaModalTotal = ref(0);
-const coaModalSelected = ref(null);
+/* =======================
+   COA MODAL LOGIC
+=========================*/
 
-// Sorting variables for COA modal
-const coaSortField = ref('code');
-const coaSortOrder = ref(1);
+const fetchCoaList = async (page = 0, search = '') => {
+    coaLoading.value = true;
+    try {
+        const response = await apiClient.get('/accounts', {
+            params: {
+                search: search,
+                page: page + 1,
+                rows: coaRowsPerPage.value, // Menggunakan rows per page yang dipilih
+                active: 1,
+                has_parent: 1, // Parameter yang sudah ditambahkan di backend
+                sortBy: coaSortField.value,
+                sortDesc: coaSortOrder.value === -1
+            }
+        });
+
+        coaList.value = response.data.data || [];
+        coaTotal.value = response.data.total || coaList.value.length;
+    } catch (e) {
+        coaList.value = [];
+        coaTotal.value = 0;
+    } finally {
+        coaLoading.value = false;
+    }
+};
+
+const onCoaPage = (event) => {
+    coaPage.value = event.page;
+    fetchCoaList(coaPage.value, coaSearch.value);
+};
+
+// Handler untuk perubahan rows per page
+const onCoaRowsPerPageChange = (newRows) => {
+    coaRowsPerPage.value = newRows;
+    coaPage.value = 0; // Reset ke halaman pertama
+    fetchCoaList(coaPage.value, coaSearch.value);
+};
+
+const onCoaSort = (event) => {
+    coaSortField.value = event.sortField;
+    coaSortOrder.value = event.sortOrder;
+    fetchCoaList(coaPage.value, coaSearch.value);
+};
+
+const onCoaRowSelect = (event) => {
+    selectedCoa.value = event.data;
+};
+
+const getCoaRowClass = (data) => {
+    return selectedCoa.value && selectedCoa.value.id === data.id ? 'p-highlight' : '';
+};
+
+const openCoaModal = (lineIndex) => {
+    currentLineIndex.value = lineIndex;
+    selectedCoa.value = null;
+    showCoaModal.value = true;
+    fetchCoaList();
+};
+
+const closeCoaModal = () => {
+    showCoaModal.value = false;
+    selectedCoa.value = null;
+    currentLineIndex.value = null;
+};
+
+const confirmCoa = () => {
+    if (selectedCoa.value && currentLineIndex.value !== null) {
+        form.value.lines[currentLineIndex.value].account_id = selectedCoa.value.id;
+        showCoaModal.value = false;
+        selectedCoa.value = null;
+        currentLineIndex.value = null;
+    }
+};
+
+// Watch untuk search COA
+watch(coaSearch, (val) => {
+    coaPage.value = 0;
+    fetchCoaList(coaPage.value, val);
+});
 
 // Helper functions untuk mengecek apakah debit/credit sudah terisi
 const hasDebit = (entry) => {
@@ -266,8 +358,18 @@ const isFormValid = computed(() => {
 // Methods
 const loadCoaOptions = async () => {
     try {
-        const response = await apiClient.get('/accounts');
-        coaOptions.value = (response.data.data || []).filter((acc) => acc.is_active).map((acc) => ({ id: acc.id, code: acc.code, name: acc.name }));
+        const response = await apiClient.get('/accounts', {
+            params: {
+                active: 1,
+                has_parent: 1 // Parameter yang sudah ditambahkan di backend
+            }
+        });
+
+        coaOptions.value = (response.data.data || []).map((acc) => ({
+            id: acc.id,
+            code: acc.code,
+            name: acc.name
+        }));
     } catch (error) {
         console.error('Failed to load COA options:', error);
         coaOptions.value = [];
@@ -319,75 +421,6 @@ const handleFocusCredit = (entry) => {
     }
 };
 
-// COA Modal Logic
-const fetchCoaModalList = async (page = 0, search = '') => {
-    coaModalLoading.value = true;
-    try {
-        const response = await apiClient.get('/accounts', {
-            params: {
-                search: search,
-                page: page + 1,
-                rows: 5,
-                active: 1,
-                sortBy: coaSortField.value,
-                sortDesc: coaSortOrder.value === -1
-            }
-        });
-        coaModalList.value = response.data.data || [];
-        coaModalTotal.value = response.data.total || coaModalList.value.length;
-    } catch (e) {
-        coaModalList.value = [];
-        coaModalTotal.value = 0;
-    } finally {
-        coaModalLoading.value = false;
-    }
-};
-
-const onCoaModalPage = (event) => {
-    coaModalPage.value = event.page;
-    fetchCoaModalList(coaModalPage.value, coaModalSearch.value);
-};
-
-const onCoaSort = (event) => {
-    coaSortField.value = event.sortField;
-    coaSortOrder.value = event.sortOrder;
-    fetchCoaModalList(coaModalPage.value, coaModalSearch.value);
-};
-
-const onCoaRowSelect = (event) => {
-    coaModalSelected.value = event.data;
-};
-
-const getCoaRowClass = (data) => {
-    return coaModalSelected.value && coaModalSelected.value.id === data.id ? 'p-highlight' : '';
-};
-
-const openCoaModal = (rowIdx) => {
-    coaModalRowIndex.value = rowIdx;
-    coaModalSelected.value = null;
-    showCoaModal.value = true;
-    fetchCoaModalList();
-};
-
-const closeCoaModal = () => {
-    showCoaModal.value = false;
-    coaModalSelected.value = null;
-};
-
-const confirmCoaModal = () => {
-    if (coaModalSelected.value && coaModalRowIndex.value !== null) {
-        form.value.lines[coaModalRowIndex.value].account_id = coaModalSelected.value.id;
-        showCoaModal.value = false;
-        coaModalSelected.value = null;
-    }
-};
-
-// Watch untuk search
-watch(coaModalSearch, (val) => {
-    coaModalPage.value = 0;
-    fetchCoaModalList(coaModalPage.value, val);
-});
-
 const formatCurrency = (amount) => {
     return new Intl.NumberFormat('id-ID', {
         style: 'currency',
@@ -410,24 +443,31 @@ const validateForm = () => {
     // Reset errors
     errorMessage.value = '';
     debitCreditError.value = '';
+    fieldErrors.value = { entry_date: '', entry_no: '' };
 
-    // Check required fields
-    if (!form.value.entry_date || !form.value.entry_no) {
-        errorMessage.value = 'Tanggal dan Nomor Referal wajib diisi';
-        return false;
+    let valid = true;
+
+    // Check required fields per column
+    if (!form.value.entry_date) {
+        fieldErrors.value.entry_date = 'Tanggal wajib diisi';
+        valid = false;
+    }
+    if (!form.value.entry_no) {
+        fieldErrors.value.entry_no = 'Nomor Referal wajib diisi';
+        valid = false;
     }
 
     // Check if there are any entries
     if (form.value.lines.length === 0) {
         errorMessage.value = 'Minimal harus ada satu baris transaksi';
-        return false;
+        valid = false;
     }
 
     // Check if all entries have account selected
     const hasEmptyAccount = form.value.lines.some((line) => !line.account_id);
     if (hasEmptyAccount) {
         errorMessage.value = 'Semua baris harus memiliki akun yang dipilih';
-        return false;
+        valid = false;
     }
 
     // Check if all entries have either debit or credit (not both, not empty)
@@ -450,21 +490,21 @@ const validateForm = () => {
 
     if (hasInvalidAmount) {
         errorMessage.value = 'Setiap baris harus memiliki nilai debit ATAU credit (tidak boleh kosong dan tidak boleh keduanya terisi)';
-        return false;
+        valid = false;
     }
 
     // Check balance
     if (totalDebit.value !== totalCredit.value) {
         debitCreditError.value = `Total debit (${formatCurrency(totalDebit.value)}) dan credit (${formatCurrency(totalCredit.value)}) harus sama!`;
-        return false;
+        valid = false;
     }
 
     if (totalDebit.value === 0) {
         debitCreditError.value = 'Total transaksi tidak boleh kosong';
-        return false;
+        valid = false;
     }
 
-    return true;
+    return valid;
 };
 
 const formatDate = (date) => {
