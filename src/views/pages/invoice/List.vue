@@ -1,36 +1,384 @@
-<template>
-    <div class="grid">
-        <div class="col-12">
-            <div class="card">
-                <h5>Invoice Penjualan</h5>
-                <div class="datatable-wrapper">
-                    <div class="card-header mb-4">
-                        <div class="flex justify-content-between align-items-center">
-                            <router-link :to="{ name: 'invoice_penjualan_add' }" class="p-button"> <i class="pi pi-plus mr-2"></i> Tambah </router-link>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</template>
+<script setup>
+import axios from '@/axios';
+import { hasPermission } from '@/store/permission';
+import Button from 'primevue/button';
+import Column from 'primevue/column';
+import DataTable from 'primevue/datatable';
+import Dialog from 'primevue/dialog';
+import Dropdown from 'primevue/dropdown';
+import IconField from 'primevue/iconfield';
+import InputIcon from 'primevue/inputicon';
+import InputText from 'primevue/inputtext';
+import Tag from 'primevue/tag';
+import Toolbar from 'primevue/toolbar';
+import { useToast } from 'primevue/usetoast';
 
-<script>
-export default {
-    name: 'InvoicePenjualanList',
-    data() {
-        return {
-            items: [],
-            loading: false
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+
+const pagination = ref({ page: 1, rows: 10 });
+const filters = ref('');
+const statusFilter = ref(null);
+const invoiceData = ref([]);
+const invoiceTotal = ref(0);
+const loading = ref(false);
+const toast = useToast();
+const router = useRouter();
+
+// Sorting variables
+const sortField = ref(null);
+const sortOrder = ref(null);
+
+const statusOptions = [
+    { label: 'Semua', value: null },
+    { label: 'Paid', value: 'paid' },
+    { label: 'Unpaid', value: 'unpaid' },
+    { label: 'Overdue', value: 'overdue' },
+    { label: 'Draft', value: 'draft' }
+];
+
+// Computed untuk data yang akan ditampilkan di DataTable
+const displayedData = computed(() => {
+    let filtered = invoiceData.value.filter((item) => item.is_active !== 0);
+
+    // Filter status di frontend
+    if (statusFilter.value) {
+        filtered = filtered.filter((item) => item.status === statusFilter.value);
+    }
+
+    // Filter search di frontend
+    if (filters.value) {
+        const searchLower = filters.value.toLowerCase();
+        filtered = filtered.filter(
+            (item) => item.no_invoice?.toLowerCase().includes(searchLower) || item.penawaran?.toLowerCase().includes(searchLower) || item.client?.toLowerCase().includes(searchLower) || item.pic?.toLowerCase().includes(searchLower)
+        );
+    }
+
+    return filtered;
+});
+
+// Total yang sebenarnya untuk pagination
+const actualTotal = computed(() => displayedData.value.length);
+
+const loadData = async () => {
+    loading.value = true;
+    try {
+        const params = {
+            page: pagination.value.page,
+            per_page: pagination.value.rows,
+            search: filters.value || undefined
         };
-    },
-    methods: {
-        loadData() {
-            // Implement data loading logic
-        }
-    },
-    mounted() {
-        this.loadData();
+
+        const response = await axios.get('/invoices', { params });
+        // Transform the data to include formatted penawaran and client info
+        invoiceData.value = response.data.data.map((item) => ({
+            ...item,
+            penawaran: item.penawaran?.no_surat || '-',
+            client: item.client_name || '-',
+            pic: item.client_pic || '-',
+            tanggal: item.tanggal_terbit,
+            status: item.status || 'draft'
+        }));
+        invoiceTotal.value = response.data.total;
+
+        console.log('✅ Invoice data loaded successfully:', invoiceData.value.length, 'items');
+
+        toast.add({
+            severity: 'success',
+            summary: 'Berhasil',
+            detail: `${invoiceData.value.length} invoice berhasil dimuat`,
+            life: 2000
+        });
+    } catch (err) {
+        console.error('❌ Error loading invoice data:', err);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Gagal memuat data invoice',
+            life: 3000
+        });
+    } finally {
+        loading.value = false;
     }
 };
+
+const onSort = (event) => {
+    sortField.value = event.sortField;
+    sortOrder.value = event.sortOrder;
+    pagination.value.page = 1;
+    console.log('🔄 Sorting applied:', { field: sortField.value, order: sortOrder.value });
+};
+
+const onPage = (event) => {
+    pagination.value.page = event.page + 1;
+    pagination.value.rows = event.rows;
+    console.log('📄 Pagination changed:', { page: pagination.value.page, rows: pagination.value.rows });
+};
+
+// Debounce watch for search and filter
+let searchTimeout = null;
+watch([filters, statusFilter], () => {
+    if (searchTimeout) clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => {
+        pagination.value.page = 1;
+        console.log('🔍 Filters applied:', { search: filters.value, status: statusFilter.value });
+    }, 300);
+});
+
+onMounted(() => {
+    console.log('🚀 Component mounted, loading data...');
+    loadData();
+});
+
+// State modal confirm delete
+const showConfirm = ref(false);
+const invoiceToDelete = ref(null);
+
+// State modal confirm paid
+const showConfirmPaid = ref(false);
+const invoiceToPaid = ref(null);
+
+const confirmDelete = (item) => {
+    invoiceToDelete.value = item;
+    showConfirm.value = true;
+};
+
+const confirmPaid = (item) => {
+    invoiceToPaid.value = item;
+    showConfirmPaid.value = true;
+};
+
+const onDelete = async () => {
+    if (!invoiceToDelete.value?.id) return;
+    loading.value = true;
+    try {
+        await axios.delete(`/invoices/${invoiceToDelete.value.id}`);
+        await loadData(); // Reload the data after successful deletion
+
+        toast.add({
+            severity: 'success',
+            summary: 'Berhasil',
+            detail: 'Invoice berhasil dihapus',
+            life: 2000
+        });
+    } catch (error) {
+        console.error('Error deleting:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Gagal menghapus invoice',
+            life: 3000
+        });
+    } finally {
+        showConfirm.value = false;
+        invoiceToDelete.value = null;
+        loading.value = false;
+    }
+};
+
+const onPaid = async () => {
+    if (!invoiceToPaid.value?.id) return;
+    loading.value = true;
+    try {
+        await axios.patch(`/invoices/${invoiceToPaid.value.id}/paid`);
+        await loadData(); // Reload the data after successful status update
+
+        toast.add({
+            severity: 'success',
+            summary: 'Berhasil',
+            detail: 'Invoice berhasil ditandai sebagai paid',
+            life: 2000
+        });
+    } catch (error) {
+        console.error('Error updating to paid:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Gagal update status invoice',
+            life: 3000
+        });
+    } finally {
+        showConfirmPaid.value = false;
+        invoiceToPaid.value = null;
+        loading.value = false;
+    }
+};
+
+const getStatusSeverity = (status) => {
+    switch (status) {
+        case 'paid':
+            return 'success';
+        case 'unpaid':
+            return 'warning';
+        case 'overdue':
+            return 'danger';
+        case 'draft':
+            return 'secondary';
+        case 'void':
+            return 'danger';
+        default:
+            return 'info';
+    }
+};
+
+const formatDate = (dateString) => {
+    if (!dateString) return '-';
+    return new Date(dateString).toLocaleDateString('id-ID');
+};
+
+const printInvoice = (id) => {
+    console.log('🖨️ Printing invoice with ID:', id);
+    toast.add({
+        severity: 'info',
+        summary: 'Print Invoice',
+        detail: `Mencetak invoice ID: ${id}`,
+        life: 2000
+    });
+};
 </script>
+
+<template>
+    <div>
+        <div class="card">
+            <Toolbar class="mb-6">
+                <template #end>
+                    <Button label="Tambah Invoice" icon="pi pi-plus" class="mr-2" @click="router.push({ name: 'invoice_add' })" v-if="hasPermission('invoice.add')" />
+                </template>
+            </Toolbar>
+
+            <DataTable
+                :value="displayedData"
+                :totalRecords="actualTotal"
+                :lazy="false"
+                :loading="loading"
+                dataKey="id"
+                :paginator="true"
+                :rows="pagination.rows"
+                :first="(pagination.page - 1) * pagination.rows"
+                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
+                :rowsPerPageOptions="[10, 20, 50]"
+                currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} invoice"
+                :sortField="sortField"
+                :sortOrder="sortOrder"
+                @sort="onSort"
+                @page="onPage"
+            >
+                <template #header>
+                    <div class="flex flex-wrap gap-2 items-center justify-between">
+                        <h4 class="m-0">Daftar Invoice</h4>
+                        <div class="flex gap-2 items-center">
+                            <Dropdown v-model="statusFilter" :options="statusOptions" optionLabel="label" optionValue="value" placeholder="Filter Status" class="w-40" showClear />
+                            <IconField>
+                                <InputIcon><i class="pi pi-search" /></InputIcon>
+                                <InputText v-model="filters" placeholder="Search..." />
+                            </IconField>
+                        </div>
+                    </div>
+                </template>
+
+                <template #empty>
+                    <div class="text-center py-4">
+                        <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
+                        <p class="text-gray-600">Data invoice tidak ditemukan.</p>
+                        <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
+                    </div>
+                </template>
+
+                <Column header="No." style="min-width: 3rem; text-align: center; white-space: nowrap">
+                    <template #body="slotProps">
+                        {{ slotProps.index + 1 + (pagination.page - 1) * pagination.rows }}
+                    </template>
+                </Column>
+
+                <Column field="tanggal" header="Tanggal" sortable style="min-width: 7rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        {{ formatDate(slotProps.data.tanggal) }}
+                    </template>
+                </Column>
+
+                <Column field="no_invoice" header="No. Invoice" sortable style="min-width: 10rem; white-space: nowrap" />
+
+                <Column field="penawaran" header="Penawaran" sortable style="min-width: 12rem; white-space: nowrap" />
+
+                <Column field="client" header="Client" sortable style="min-width: 10rem; white-space: nowrap" />
+
+                <Column field="pic" header="PIC" sortable style="min-width: 8rem; white-space: nowrap" />
+
+                <Column field="status" header="Status" sortable style="min-width: 7rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <Tag :value="slotProps.data.status.toUpperCase()" :severity="getStatusSeverity(slotProps.data.status)" class="text-xs font-semibold" />
+                    </template>
+                </Column>
+
+                <Column header="Aksi" style="min-width: 12rem; text-align: left; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="flex gap-2">
+                            <Button icon="pi pi-eye" outlined rounded severity="info" size="small" title="Lihat Detail" @click="router.push({ name: 'invoice_detail', params: { id: slotProps.data.id } })" v-if="hasPermission('invoice.detail')" />
+                            <Button
+                                icon="pi pi-pencil"
+                                outlined
+                                rounded
+                                severity="success"
+                                size="small"
+                                title="Edit Invoice"
+                                @click="router.push({ name: 'invoice_edit', params: { id: slotProps.data.id } })"
+                                v-if="hasPermission('invoice.edit') && slotProps.data.is_active && slotProps.data.status !== 'paid'"
+                            />
+                            <Button icon="pi pi-print" outlined rounded severity="secondary" size="small" title="Print Invoice" @click="printInvoice(slotProps.data.id)" v-if="hasPermission('invoice.print')" />
+                            <Button
+                                icon="pi pi-check"
+                                outlined
+                                rounded
+                                severity="success"
+                                size="small"
+                                title="Mark as Paid"
+                                @click="confirmPaid(slotProps.data)"
+                                v-if="hasPermission('invoice.paid') && (slotProps.data.status === 'unpaid' || slotProps.data.status === 'overdue') && slotProps.data.is_active"
+                            />
+                            <Button
+                                icon="pi pi-trash"
+                                outlined
+                                rounded
+                                severity="danger"
+                                size="small"
+                                title="Hapus Invoice"
+                                @click="confirmDelete(slotProps.data)"
+                                v-if="hasPermission('invoice.delete') && slotProps.data.is_active && slotProps.data.status !== 'paid'"
+                            />
+                        </div>
+                        <span v-if="!slotProps.data.is_active" class="text-xs text-red-500 block mt-1">Nonaktif</span>
+                    </template>
+                </Column>
+            </DataTable>
+        </div>
+
+        <!-- Modal Konfirmasi Hapus -->
+        <Dialog :visible="showConfirm" :style="{ width: '450px' }" header="Konfirmasi Hapus" :modal="true" :closable="true" @hide="showConfirm = false">
+            <div class="flex items-center gap-4">
+                <i class="pi pi-exclamation-triangle text-3xl text-orange-500" />
+                <span v-if="invoiceToDelete">
+                    Apakah anda yakin ingin menghapus invoice <b>{{ invoiceToDelete.no_invoice }}</b
+                    >? <br /><small class="text-gray-500">Aksi ini tidak dapat dibatalkan.</small>
+                </span>
+            </div>
+            <template #footer>
+                <Button label="Batal" icon="pi pi-times" text @click="showConfirm = false" />
+                <Button label="Ya, Hapus" icon="pi pi-trash" severity="danger" @click="onDelete" :disabled="loading" />
+            </template>
+        </Dialog>
+
+        <!-- Modal Konfirmasi Mark as Paid -->
+        <Dialog :visible="showConfirmPaid" :style="{ width: '450px' }" header="Konfirmasi Pembayaran" :modal="true" :closable="true" @hide="showConfirmPaid = false">
+            <div class="flex items-center gap-4">
+                <i class="pi pi-check-circle text-3xl text-green-500" />
+                <span v-if="invoiceToPaid">
+                    Apakah anda yakin ingin menandai invoice <b>{{ invoiceToPaid.no_invoice }}</b> sebagai sudah dibayar? <br /><small class="text-gray-500">Status akan berubah menjadi PAID.</small>
+                </span>
+            </div>
+            <template #footer>
+                <Button label="Batal" icon="pi pi-times" text @click="showConfirmPaid = false" />
+                <Button label="Ya, Tandai Sudah Dibayar" icon="pi pi-check" severity="success" @click="onPaid" :disabled="loading" />
+            </template>
+        </Dialog>
+    </div>
+</template>

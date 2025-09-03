@@ -163,31 +163,31 @@ const routes = [
                         path: '',
                         name: 'invoice_list',
                         component: () => import('@/views/pages/invoice/List.vue'),
-                        meta: { permission: 'invoice-penjualan.view' }
+                        meta: { permission: 'invoice.view' }
                     },
                     {
                         path: 'add',
                         name: 'invoice_add',
                         component: () => import('@/views/pages/invoice/Form.vue'),
-                        meta: { permission: 'invoice-penjualan.add' }
+                        meta: { permission: 'invoice.add' }
                     },
                     {
                         path: ':id/edit',
                         name: 'invoice_edit',
                         component: () => import('@/views/pages/invoice/Form.vue'),
-                        meta: { permission: 'invoice-penjualan.edit' }
+                        meta: { permission: 'invoice.edit' }
                     },
                     {
                         path: ':id/detail',
                         name: 'invoice_detail',
                         component: () => import('@/views/pages/invoice/Detail.vue'),
-                        meta: { permission: 'invoice-penjualan.detail' }
+                        meta: { permission: 'invoice.detail' }
                     },
                     {
                         path: ':id/verifikasi',
                         name: 'invoice_verifikasi',
                         component: () => import('@/views/pages/invoice/Verifikasi.vue'),
-                        meta: { permission: 'invoice-penjualan.verifikasi' }
+                        meta: { permission: 'invoice.verifikasi' }
                     }
                 ]
             },

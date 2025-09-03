@@ -148,15 +148,17 @@ onMounted(() => {
                 <Column field="name" header="Nama" sortable style="min-width: 16rem" />
                 <Column field="saldo" header="Saldo" sortable style="min-width: 8rem">
                     <template #body="slotProps">
-                        {{
-                            slotProps.data.saldo !== undefined && slotProps.data.saldo !== null
-                                ? 'Rp. ' +
-                                  Number(slotProps.data.saldo).toLocaleString('id-ID', {
-                                      minimumFractionDigits: 2,
-                                      maximumFractionDigits: 2
-                                  })
-                                : 'Rp. 0,00'
-                        }}
+                        <span class="whitespace-nowrap">
+                            {{
+                                slotProps.data.saldo !== undefined && slotProps.data.saldo !== null
+                                    ? 'Rp. ' +
+                                      Number(slotProps.data.saldo).toLocaleString('id-ID', {
+                                          minimumFractionDigits: 2,
+                                          maximumFractionDigits: 2
+                                      })
+                                    : 'Rp. 0,00'
+                            }}
+                        </span>
                     </template>
                 </Column>
                 <Column header="Action" style="min-width: 10rem">

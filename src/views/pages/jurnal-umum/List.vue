@@ -3,10 +3,10 @@ import apiClient from '@/axios';
 import { hasPermission } from '@/store/permission';
 import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
-import Dropdown from 'primevue/dropdown';
 import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import MonthRangePicker from './MonthRangePicker.vue';
 
 // Untuk download file
 function downloadFile(blob, filename) {
@@ -28,10 +28,10 @@ const exportExcel = async () => {
             is_active: 1
         };
 
-        if (periodeFilter.value) {
-            params.periode = periodeFilter.value;
-            params.month = periodeFilter.value.split('-')[1];
-            params.year = periodeFilter.value.split('-')[0];
+        // Add date range parameters
+        if (dateRange.value && dateRange.value.length === 2) {
+            params.start_date = formatDateForAPI(dateRange.value[0]);
+            params.end_date = formatDateForAPI(dateRange.value[1]);
         }
 
         const response = await apiClient.get('/journal-entries/export', {
@@ -55,10 +55,10 @@ const exportPDF = async () => {
             is_active: 1
         };
 
-        if (periodeFilter.value) {
-            params.periode = periodeFilter.value;
-            params.month = periodeFilter.value.split('-')[1];
-            params.year = periodeFilter.value.split('-')[0];
+        // Add date range parameters
+        if (dateRange.value && dateRange.value.length === 2) {
+            params.start_date = formatDateForAPI(dateRange.value[0]);
+            params.end_date = formatDateForAPI(dateRange.value[1]);
         }
 
         const response = await apiClient.get('/journal-entries/export', {
@@ -74,27 +74,11 @@ const exportPDF = async () => {
     }
 };
 
-const periodeOptions = [
-    { label: 'Semua', value: null },
-    { label: 'Januari 2025', value: '2025-01' },
-    { label: 'Februari 2025', value: '2025-02' },
-    { label: 'Maret 2025', value: '2025-03' },
-    { label: 'April 2025', value: '2025-04' },
-    { label: 'Mei 2025', value: '2025-05' },
-    { label: 'Juni 2025', value: '2025-06' },
-    { label: 'Juli 2025', value: '2025-07' },
-    { label: 'Agustus 2025', value: '2025-08' },
-    { label: 'September 2025', value: '2025-09' },
-    { label: 'Oktober 2025', value: '2025-10' },
-    { label: 'November 2025', value: '2025-11' },
-    { label: 'Desember 2025', value: '2025-12' }
-];
-
 const pagination = ref({ page: 1, rows: 10 });
 const filters = ref('');
-const periodeFilter = ref(null);
+const dateRange = ref(null); // Array [startDate, endDate] - sama seperti sebelumnya
 const jurnalData = ref([]);
-const jurnalTotal = ref(0); // total jurnal dari backend (tetap disimpan bila perlu)
+const jurnalTotal = ref(0);
 const loading = ref(false);
 const toast = useToast();
 const router = useRouter();
@@ -102,6 +86,28 @@ const router = useRouter();
 // Sorting variables (server-side untuk field jurnal)
 const sortField = ref(null);
 const sortOrder = ref(null);
+
+// Format date for API (YYYY-MM-DD)
+const formatDateForAPI = (date) => {
+    if (!date) return null;
+    const d = new Date(date);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+};
+
+// Check if date is in range
+const isDateInRange = (dateStr, startDate, endDate) => {
+    if (!dateStr || !startDate || !endDate) return true;
+    const date = new Date(dateStr);
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+
+    // Set time to start/end of day for accurate comparison
+    start.setHours(0, 0, 0, 0);
+    end.setHours(23, 59, 59, 999);
+    date.setHours(12, 0, 0, 0); // Set to noon to avoid timezone issues
+
+    return date >= start && date <= end;
+};
 
 // Helpers total
 const getTotalDebit = (lines) => {
@@ -112,18 +118,31 @@ const getTotalCredit = (lines) => {
     return lines?.reduce((sum, line) => sum + (Number(line.credit) || 0), 0) || 0;
 };
 
-// Filter data berdasarkan periode (fallback client-side)
+// Filter data berdasarkan date range (fallback client-side)
 const filteredJurnalData = computed(() => {
-    if (!periodeFilter.value) return jurnalData.value;
+    let data = jurnalData.value;
 
-    const [year, month] = periodeFilter.value.split('-');
-    return jurnalData.value.filter((journal) => {
-        if (!journal.entry_date) return false;
-        const entryDate = new Date(journal.entry_date);
-        const entryYear = entryDate.getFullYear().toString();
-        const entryMonth = (entryDate.getMonth() + 1).toString().padStart(2, '0');
-        return entryYear === year && entryMonth === month;
-    });
+    // Filter date range
+    if (dateRange.value && dateRange.value.length === 2) {
+        const startDate = dateRange.value[0];
+        const endDate = dateRange.value[1];
+        data = data.filter((journal) => {
+            return isDateInRange(journal.entry_date, startDate, endDate);
+        });
+    }
+
+    // Filter search
+    if (filters.value) {
+        const search = filters.value.toLowerCase();
+        data = data.filter(
+            (journal) =>
+                (journal.entry_no && journal.entry_no.toLowerCase().includes(search)) ||
+                (journal.reference && journal.reference.toLowerCase().includes(search)) ||
+                (journal.lines && journal.lines.some((line) => (line.account?.name && line.account.name.toLowerCase().includes(search)) || (line.account?.code && line.account.code.toLowerCase().includes(search))))
+        );
+    }
+
+    return data;
 });
 
 // 🔥 FLATTEN: Ubah tiap journal.lines menjadi baris sendiri
@@ -168,16 +187,19 @@ const getData = async () => {
     loading.value = true;
     try {
         const params = {
-            search: filters.value,
             page: pagination.value.page,
             rows: pagination.value.rows,
             is_active: 1
         };
 
-        if (periodeFilter.value) {
-            params.periode = periodeFilter.value;
-            params.month = periodeFilter.value.split('-')[1];
-            params.year = periodeFilter.value.split('-')[0];
+        if (filters.value && filters.value.trim() !== '') {
+            params.search = filters.value;
+        }
+
+        // Add date range parameters
+        if (dateRange.value && dateRange.value.length === 2) {
+            params.start_date = formatDateForAPI(dateRange.value[0]);
+            params.end_date = formatDateForAPI(dateRange.value[1]);
         }
 
         if (sortField.value) {
@@ -212,13 +234,17 @@ const onPage = (event) => {
 
 // debounce watch
 let searchTimeout = null;
-watch([filters, periodeFilter], () => {
-    if (searchTimeout) clearTimeout(searchTimeout);
-    searchTimeout = setTimeout(() => {
-        pagination.value.page = 1;
-        getData();
-    }, 300);
-});
+watch(
+    [filters, dateRange],
+    () => {
+        if (searchTimeout) clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => {
+            pagination.value.page = 1;
+            getData();
+        }, 300);
+    },
+    { deep: true }
+);
 
 onMounted(() => {
     getData();
@@ -251,6 +277,30 @@ const onDeactivate = async () => {
         jurnalToDeactivate.value = null;
     }
 };
+
+// Handler untuk MonthRangePicker
+const onMonthRangeChange = (range) => {
+    dateRange.value = range; // Langsung assign ke dateRange yang sudah ada
+};
+
+// Quick date range shortcuts untuk fallback
+const setDateRange = (days) => {
+    const today = new Date();
+    const startDate = new Date(today);
+    startDate.setDate(today.getDate() - days);
+    dateRange.value = [startDate, today];
+};
+
+const setCurrentMonth = () => {
+    const today = new Date();
+    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+    const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+    dateRange.value = [firstDay, lastDay];
+};
+
+const clearDateRange = () => {
+    dateRange.value = null;
+};
 </script>
 
 <template>
@@ -282,8 +332,12 @@ const onDeactivate = async () => {
                 <template #header>
                     <div class="flex flex-wrap gap-2 items-center justify-between">
                         <h4 class="m-0">Daftar Jurnal Umum</h4>
-                        <div class="flex gap-2 items-center">
-                            <Dropdown v-model="periodeFilter" :options="periodeOptions" optionLabel="label" optionValue="value" placeholder="Filter Periode" class="w-44" showClear />
+                        <div class="flex flex-wrap gap-2 items-center">
+                            <!-- Month Range Picker (Komponen Baru) -->
+                            <div class="flex items-center gap-2">
+                                <MonthRangePicker v-model="dateRange" @change="onMonthRangeChange" placeholder="Pilih Rentang Bulan" class="w-64" />
+                            </div>
+
                             <IconField>
                                 <InputIcon><i class="pi pi-search" /></InputIcon>
                                 <InputText v-model="filters" placeholder="Search..." />
@@ -369,6 +423,7 @@ const onDeactivate = async () => {
                         <span class="font-medium dark:text-gray-200">Total Credit: </span>
                         <span class="font-bold text-blue-600 dark:text-blue-400">{{ formatCurrency(grandTotalCredit) }}</span>
                     </div>
+                    <div v-if="dateRange && dateRange.length === 2" class="mx-6 text-xs text-gray-500">Periode: {{ dateRange[0].toLocaleDateString('id-ID') }} - {{ dateRange[1].toLocaleDateString('id-ID') }}</div>
                 </div>
             </div>
         </div>
@@ -400,3 +455,41 @@ const onDeactivate = async () => {
         </Dialog>
     </div>
 </template>
+
+<style scoped>
+/* Styling untuk MonthRangePicker yang lebih clean */
+:deep(.p-inputtext) {
+    font-size: 14px;
+    padding: 0.75rem;
+    border-radius: 6px;
+    border: 1px solid #d1d5db;
+    transition: all 0.2s ease;
+}
+
+:deep(.p-inputtext:focus) {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.2);
+}
+
+:deep(.p-inputtext.p-focus) {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.2);
+}
+
+/* Dark mode untuk input */
+:deep(.dark .p-inputtext) {
+    background-color: #374151;
+    border-color: #4b5563;
+    color: #f9fafb;
+}
+
+:deep(.dark .p-inputtext:focus) {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.2);
+}
+
+/* Remove old date picker styles */
+:deep(.date-range-picker) {
+    display: none;
+}
+</style>
