@@ -41,6 +41,7 @@
                 <div class="flex flex-col gap-2 w-8/12">
                     <label for="saldo">Saldo</label>
                     <InputNumber id="saldo" v-model="form.saldo" :minFractionDigits="2" :maxFractionDigits="2" placeholder="0.00" mode="decimal" locale="id-ID" :allowEmpty="true" />
+                    <p v-if="formErrors.saldo" class="text-red-500 text-sm mb-4">{{ formErrors.saldo }}</p>
                 </div>
             </div>
 
@@ -150,14 +151,13 @@ const getSchema = () =>
         code: yup.string().required('Kode harus di isi'),
         name: yup.string().required('Nama harus di isi'),
         saldo: yup
-            .number()
+            .mixed()
             .nullable()
-            .transform((value, originalValue) => {
-                // Jika value kosong atau null, return null
-                if (originalValue === '' || originalValue === null || originalValue === undefined) {
-                    return null;
-                }
-                return value;
+            .test('max-digits', 'Saldo tidak boleh lebih dari 13 digit', function (value) {
+                if (value === null || value === undefined || value === '') return true;
+                const numValue = Number(value);
+                if (isNaN(numValue)) return true;
+                return String(Math.abs(numValue)).replace('.', '').length <= 13;
             }),
         parent_id: yup.mixed().nullable()
     });

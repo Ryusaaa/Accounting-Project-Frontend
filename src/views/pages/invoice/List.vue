@@ -70,6 +70,7 @@ const loadData = async () => {
         };
 
         const response = await axios.get('/invoices', { params });
+
         // Transform the data to include formatted penawaran and client info
         invoiceData.value = response.data.data.map((item) => ({
             ...item,
@@ -77,18 +78,11 @@ const loadData = async () => {
             client: item.client_name || '-',
             pic: item.client_pic || '-',
             tanggal: item.tanggal_terbit,
-            status: item.status || 'draft'
+            status: item.status || 'draft',
+            is_active: item.is_active !== undefined ? item.is_active : true
         }));
+
         invoiceTotal.value = response.data.total;
-
-        console.log('✅ Invoice data loaded successfully:', invoiceData.value.length, 'items');
-
-        toast.add({
-            severity: 'success',
-            summary: 'Berhasil',
-            detail: `${invoiceData.value.length} invoice berhasil dimuat`,
-            life: 2000
-        });
     } catch (err) {
         console.error('❌ Error loading invoice data:', err);
         toast.add({
@@ -313,7 +307,10 @@ const printInvoice = (id) => {
                 <Column header="Aksi" style="min-width: 12rem; text-align: left; white-space: nowrap">
                     <template #body="slotProps">
                         <div class="flex gap-2">
+                            <!-- Tombol Detail -->
                             <Button icon="pi pi-eye" outlined rounded severity="info" size="small" title="Lihat Detail" @click="router.push({ name: 'invoice_detail', params: { id: slotProps.data.id } })" v-if="hasPermission('invoice.detail')" />
+
+                            <!-- Tombol Edit - Fixed Condition -->
                             <Button
                                 icon="pi pi-pencil"
                                 outlined
@@ -324,7 +321,11 @@ const printInvoice = (id) => {
                                 @click="router.push({ name: 'invoice_edit', params: { id: slotProps.data.id } })"
                                 v-if="hasPermission('invoice.edit') && slotProps.data.is_active && slotProps.data.status !== 'paid'"
                             />
+
+                            <!-- Tombol Print -->
                             <Button icon="pi pi-print" outlined rounded severity="secondary" size="small" title="Print Invoice" @click="printInvoice(slotProps.data.id)" v-if="hasPermission('invoice.print')" />
+
+                            <!-- Tombol Mark as Paid -->
                             <Button
                                 icon="pi pi-check"
                                 outlined
@@ -335,6 +336,8 @@ const printInvoice = (id) => {
                                 @click="confirmPaid(slotProps.data)"
                                 v-if="hasPermission('invoice.paid') && (slotProps.data.status === 'unpaid' || slotProps.data.status === 'overdue') && slotProps.data.is_active"
                             />
+
+                            <!-- Tombol Delete -->
                             <Button
                                 icon="pi pi-trash"
                                 outlined
@@ -346,7 +349,9 @@ const printInvoice = (id) => {
                                 v-if="hasPermission('invoice.delete') && slotProps.data.is_active && slotProps.data.status !== 'paid'"
                             />
                         </div>
-                        <span v-if="!slotProps.data.is_active" class="text-xs text-red-500 block mt-1">Nonaktif</span>
+
+                        <!-- Status Nonaktif -->
+                        <span v-if="!slotProps.data.is_active" class="text-xs text-red-500 block mt-1"> Nonaktif </span>
                     </template>
                 </Column>
             </DataTable>
@@ -357,8 +362,11 @@ const printInvoice = (id) => {
             <div class="flex items-center gap-4">
                 <i class="pi pi-exclamation-triangle text-3xl text-orange-500" />
                 <span v-if="invoiceToDelete">
-                    Apakah anda yakin ingin menghapus invoice <b>{{ invoiceToDelete.no_invoice }}</b
-                    >? <br /><small class="text-gray-500">Aksi ini tidak dapat dibatalkan.</small>
+                    Apakah anda yakin ingin menghapus invoice
+                    <b>{{ invoiceToDelete.no_invoice }}</b
+                    >?
+                    <br />
+                    <small class="text-gray-500">Aksi ini tidak dapat dibatalkan.</small>
                 </span>
             </div>
             <template #footer>
@@ -372,7 +380,10 @@ const printInvoice = (id) => {
             <div class="flex items-center gap-4">
                 <i class="pi pi-check-circle text-3xl text-green-500" />
                 <span v-if="invoiceToPaid">
-                    Apakah anda yakin ingin menandai invoice <b>{{ invoiceToPaid.no_invoice }}</b> sebagai sudah dibayar? <br /><small class="text-gray-500">Status akan berubah menjadi PAID.</small>
+                    Apakah anda yakin ingin menandai invoice
+                    <b>{{ invoiceToPaid.no_invoice }}</b> sebagai sudah dibayar?
+                    <br />
+                    <small class="text-gray-500">Status akan berubah menjadi PAID.</small>
                 </span>
             </div>
             <template #footer>

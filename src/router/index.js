@@ -242,6 +242,29 @@ const routes = [
                         meta: { permission: 'client.edit' }
                     }
                 ]
+            },
+            {
+                path: '/pembayaran',
+                children: [
+                    {
+                        path: '',
+                        name: 'pembayaran_list',
+                        component: () => import('@/views/pages/pembayaran/List.vue'),
+                        meta: { permission: 'pembayaran.view' }
+                    },
+                    {
+                        path: 'add',
+                        name: 'pembayaran_add',
+                        component: () => import('@/views/pages/pembayaran/Form.vue'),
+                        meta: { permission: 'pembayaran.add' }
+                    },
+                    {
+                        path: ':id/edit',
+                        name: 'pembayaran_edit',
+                        component: () => import('@/views/pages/pembayaran/Form.vue'),
+                        meta: { permission: 'pembayaran.edit' }
+                    }
+                ]
             }
         ],
         meta: { requiresAuth: true }

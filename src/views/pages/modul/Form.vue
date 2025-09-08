@@ -1,9 +1,9 @@
 <script setup>
-import { ref, onMounted } from 'vue';
-import { useRouter, useRoute } from 'vue-router';
 import apiClient from '@/axios';
-import * as yup from 'yup';
 import { useToast } from 'primevue/usetoast';
+import { onMounted, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import * as yup from 'yup';
 
 const form = ref({
     menu_id: '',
@@ -53,7 +53,8 @@ const identifiers = ref([
     { name: 'Add', code: 'add' },
     { name: 'Edit', code: 'edit' },
     { name: 'Detail', code: 'detail' },
-    { name: 'Delete', code: 'delete' }
+    { name: 'Delete', code: 'delete' },
+    { name: 'Release', code: 'release' }
 ]);
 
 const validateForm = async () => {

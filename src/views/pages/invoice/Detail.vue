@@ -50,6 +50,11 @@
                         </div>
 
                         <div class="space-y-2">
+                            <label class="text-sm font-medium text-gray-600">Nama Termin</label>
+                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.termin?.nama_termin || '-' }}</div>
+                        </div>
+
+                        <div class="space-y-2">
                             <label class="text-sm font-medium text-gray-600">Jatuh Tempo</label>
                             <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">
                                 {{ data.tipe_jatuh_tempo === 'hari' ? (data.jatuh_tempo_days ? `${data.jatuh_tempo_days} Hari` : '-') : data.jatuh_tempo_date ? formatDate(data.jatuh_tempo_date) : '-' }}

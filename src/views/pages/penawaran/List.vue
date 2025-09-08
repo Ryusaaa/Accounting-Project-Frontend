@@ -338,33 +338,23 @@ async function releasePenawaran(id) {
 
                 <Column header="Aksi" style="min-width: 10rem; text-align: left; white-space: nowrap">
                     <template #body="slotProps">
-                        <Button
-                            icon="pi pi-eye"
-                            outlined
-                            rounded
-                            severity="info"
-                            class="p-button-text p-button-sm mr-2"
-                            title="Lihat"
-                            @click="router.push({ name: 'penawaran_detail', params: { id: slotProps.data.id } })"
-                            v-if="hasPermission('penawaran.detail')"
-                        />
+                        <Button icon="pi pi-eye" outlined rounded severity="info" class="p-button-sm mr-2" title="Lihat" @click="router.push({ name: 'penawaran_detail', params: { id: slotProps.data.id } })" v-if="hasPermission('penawaran.detail')" />
                         <Button
                             icon="pi pi-pencil"
                             outlined
                             rounded
                             severity="success"
-                            class="p-button-text p-button-sm mr-2"
+                            class="p-button-sm mr-2"
                             title="Edit"
                             @click="router.push({ name: 'penawaran_edit', params: { id: slotProps.data.id } })"
                             v-if="hasPermission('penawaran.edit') && slotProps.data.is_active && slotProps.data.status !== 'release'"
                         />
-                        <Button icon="pi pi-print" outlined rounded severity="secondary" class="p-button-text p-button-sm mr-2" title="Print" @click="printPenawaran(slotProps.data.id)" v-if="hasPermission('penawaran.print')" />
                         <Button
                             icon="pi pi-check"
                             outlined
                             rounded
-                            severity="success"
-                            class="p-button-text p-button-sm mr-2"
+                            severity="help"
+                            class="p-button-sm mr-2"
                             title="Release"
                             @click="confirmRelease(slotProps.data)"
                             v-if="hasPermission('penawaran.release') && slotProps.data.status === 'draft' && slotProps.data.is_active"
@@ -374,7 +364,7 @@ async function releasePenawaran(id) {
                             outlined
                             rounded
                             severity="danger"
-                            class="p-button-text p-button-sm"
+                            class="p-button-sm"
                             title="Hapus"
                             @click="confirmDelete(slotProps.data)"
                             v-if="hasPermission('penawaran.delete') && slotProps.data.is_active && slotProps.data.status !== 'release'"

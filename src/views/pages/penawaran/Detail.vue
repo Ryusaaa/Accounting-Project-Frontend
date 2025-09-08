@@ -175,6 +175,17 @@
                             <div class="col-span-3 text-right text-gray-900 font-semibold">{{ formatCurrency(totalJob) }}</div>
                         </div>
 
+                        <template v-if="data.discount_type && data.discount_value">
+                            <div class="grid grid-cols-12 p-4 border-b border-gray-200">
+                                <div class="col-span-9 text-right text-gray-700 font-medium flex items-center justify-end">Diskon {{ data.discount_type === 'percentage' ? `(${data.discount_value}%)` : '' }}</div>
+                                <div class="col-span-3 text-right text-gray-900 font-semibold">{{ formatCurrency(discountAmount) }}</div>
+                            </div>
+                            <div class="grid grid-cols-12 p-4 border-b border-gray-200">
+                                <div class="col-span-9 text-right text-gray-700 font-medium flex items-center justify-end">Subtotal Setelah Diskon</div>
+                                <div class="col-span-3 text-right text-gray-900 font-semibold">{{ formatCurrency(subtotalAfterDiscount) }}</div>
+                            </div>
+                        </template>
+
                         <div class="grid grid-cols-12 p-4 border-b border-gray-200">
                             <div class="col-span-9 text-right text-gray-700 font-medium flex items-center justify-end">PPN ({{ data.ppn_percent }}%)</div>
                             <div class="col-span-3 text-right text-gray-900 font-semibold">{{ formatCurrency(ppnValue) }}</div>
@@ -299,13 +310,27 @@ const totalJob = computed(() => {
     }, 0);
 });
 
+const discountAmount = computed(() => {
+    if (!data.value || !data.value.discount_type || !data.value.discount_value) return 0;
+
+    if (data.value.discount_type === 'percentage') {
+        return Math.round((totalJob.value * data.value.discount_value) / 100);
+    } else {
+        return parseFloat(data.value.discount_value) || 0;
+    }
+});
+
+const subtotalAfterDiscount = computed(() => {
+    return totalJob.value - discountAmount.value;
+});
+
 const ppnValue = computed(() => {
     if (!data.value) return 0;
-    return Math.round((totalJob.value * (data.value.ppn_percent || 0)) / 100);
+    return Math.round((subtotalAfterDiscount.value * (data.value.ppn_percent || 0)) / 100);
 });
 
 const grandTotal = computed(() => {
-    return totalJob.value + ppnValue.value;
+    return subtotalAfterDiscount.value + ppnValue.value;
 });
 
 const loadData = async () => {

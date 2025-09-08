@@ -113,10 +113,9 @@ const handleSubmit = async () => {
             pic_phone: form.value.phone,
             perusahaan: form.value.company,
             domisili: form.value.domisili,
-            category: form.value.kategori
+            category: form.value.kategori,
+            status: 'active' // Always include status field for both create and edit
         };
-        // Saat create, status otomatis 'active'
-        if (!id) payload.status = 'active';
         let response;
         if (id) {
             response = await apiClient.put(`/clients/${id}`, payload);
