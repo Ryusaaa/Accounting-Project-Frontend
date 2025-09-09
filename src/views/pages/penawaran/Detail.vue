@@ -250,16 +250,27 @@
                     </div>
                 </div>
 
-                <!-- Action Buttons -->
+                <!-- Action Buttons - UPDATED -->
                 <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                    <div class="flex flex-col sm:flex-row justify-end gap-3">
-                        <Button type="button" icon="pi pi-times" label="Batal" severity="secondary" @click="router.push({ name: 'penawaran_list' })" />
-                        <button class="bg-primary-600 hover:bg-primary-700 text-white px-6 py-2 rounded-md font-medium transition-colors flex items-center justify-center" @click="router.push({ name: 'penawaran_edit' })">
-                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                            </svg>
-                            Edit
-                        </button>
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                        <div class="flex justify-end space-x-4">
+                            <button
+                                v-if="data?.status === 'release'"
+                                @click="createInvoice"
+                                :disabled="isCreatingInvoice"
+                                class="inline-flex items-center gap-2 px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-500 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:bg-gray-400"
+                            >
+                                <i class="pi pi-file-edit text-sm"></i>
+                                <span v-if="isCreatingInvoice">Memproses...</span>
+                                <span v-else>Buat Invoice</span>
+                            </button>
+                        </div>
+
+                        <!-- Right side - Edit and Cancel buttons -->
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <Button type="button" icon="pi pi-arrow-left" label="Kembali" severity="secondary" @click="router.push({ name: 'penawaran_list' })" />
+                            <Button type="button" icon="pi pi-pencil" label="Edit" @click="router.push({ name: 'penawaran_edit' })" />
+                        </div>
                     </div>
                 </div>
             </div>
@@ -285,6 +296,7 @@ const route = useRoute();
 const id = route.params?.id;
 const errorMessage = ref('');
 const data = ref(null);
+const isCreatingInvoice = ref(false);
 
 const formatCurrency = (amount) => {
     if (!amount || amount === 0) return 'Rp 0';
@@ -332,6 +344,26 @@ const ppnValue = computed(() => {
 const grandTotal = computed(() => {
     return subtotalAfterDiscount.value + ppnValue.value;
 });
+
+const createInvoice = () => {
+    if (!data.value) return;
+
+    isCreatingInvoice.value = true;
+
+    // Navigate to invoice create form with penawaran ID as query parameter
+    router.push({
+        name: 'invoice_add',
+        query: {
+            penawaran_id: data.value.id,
+            from: 'penawaran_detail'
+        }
+    });
+
+    // Reset loading state after a short delay (router navigation)
+    setTimeout(() => {
+        isCreatingInvoice.value = false;
+    }, 500);
+};
 
 const loadData = async () => {
     if (!id) return;
@@ -420,5 +452,15 @@ button:focus,
 
 .animate-spin {
     animation: spin 1s linear infinite;
+}
+
+/* Green button hover effect */
+.bg-green-600:hover {
+    background-color: #059669;
+}
+
+.disabled\:bg-gray-400:disabled {
+    background-color: #9ca3af;
+    cursor: not-allowed;
 }
 </style>

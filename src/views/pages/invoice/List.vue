@@ -220,14 +220,107 @@ const formatDate = (dateString) => {
     return new Date(dateString).toLocaleDateString('id-ID');
 };
 
-const printInvoice = (id) => {
-    console.log('🖨️ Printing invoice with ID:', id);
-    toast.add({
-        severity: 'info',
-        summary: 'Print Invoice',
-        detail: `Mencetak invoice ID: ${id}`,
-        life: 2000
-    });
+const exportPDF = async (id) => {
+    try {
+        loading.value = true;
+
+        // Get the base URL and token
+        const token = localStorage.getItem('token');
+        const baseURL = axios.defaults.baseURL;
+
+        // Make request with proper headers and response type
+        const response = await axios.get(`/invoices/${id}/export-pdf`, {
+            responseType: 'blob', // Important: specify blob for PDF
+            headers: {
+                Authorization: `Bearer ${token}`,
+                Accept: 'application/pdf'
+            },
+            timeout: 30000 // 30 seconds timeout for PDF generation
+        });
+
+        // Check if response is actually a PDF
+        const contentType = response.headers['content-type'];
+        if (contentType && contentType.includes('application/json')) {
+            // If we got JSON back, it's likely an error
+            const text = await response.data.text();
+            const errorData = JSON.parse(text);
+            throw new Error(errorData.message || 'Terjadi kesalahan saat generate PDF');
+        }
+
+        // Create blob and download link
+        const blob = new Blob([response.data], {
+            type: 'application/pdf'
+        });
+
+        const fileURL = window.URL.createObjectURL(blob);
+
+        // Get invoice data to create proper filename
+        const invoiceResponse = await axios.get(`/invoices/${id}`);
+        const invoiceNumber = invoiceResponse.data.no_invoice || id;
+
+        // Sanitize filename
+        const sanitizedFilename = invoiceNumber.replace(/[/\\:*?"<>|]/g, '-');
+
+        // Create and trigger download
+        const link = document.createElement('a');
+        link.href = fileURL;
+        link.download = `invoice-${sanitizedFilename}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+
+        // Cleanup
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(fileURL);
+
+        toast.add({
+            severity: 'success',
+            summary: 'Export PDF',
+            detail: 'File PDF berhasil diunduh',
+            life: 3000
+        });
+    } catch (error) {
+        console.error('Error exporting PDF:', error);
+
+        let errorMessage = 'Gagal mengexport PDF';
+
+        // Handle different types of errors
+        if (error.response) {
+            // Server responded with error status
+            if (error.response.status === 404) {
+                errorMessage = 'Invoice tidak ditemukan';
+            } else if (error.response.status === 403) {
+                errorMessage = 'Tidak memiliki akses untuk export PDF';
+            } else if (error.response.status === 500) {
+                errorMessage = 'Terjadi kesalahan server saat generate PDF';
+            } else if (error.response.data) {
+                try {
+                    // Try to parse error response
+                    let errorData = error.response.data;
+                    if (errorData instanceof Blob) {
+                        const text = await errorData.text();
+                        errorData = JSON.parse(text);
+                    }
+                    errorMessage = errorData.message || errorData.error || errorMessage;
+                } catch (parseError) {
+                    console.error('Could not parse error response:', parseError);
+                }
+            }
+        } else if (error.request) {
+            // Request was made but no response received
+            errorMessage = 'Tidak dapat terhubung ke server';
+        } else if (error.code === 'ECONNABORTED') {
+            errorMessage = 'Request timeout - PDF generation memakan waktu terlalu lama';
+        }
+
+        toast.add({
+            severity: 'error',
+            summary: 'Error Export PDF',
+            detail: errorMessage,
+            life: 5000
+        });
+    } finally {
+        loading.value = false;
+    }
 };
 </script>
 
@@ -322,8 +415,8 @@ const printInvoice = (id) => {
                                 v-if="hasPermission('invoice.edit') && slotProps.data.is_active && slotProps.data.status !== 'paid'"
                             />
 
-                            <!-- Tombol Print -->
-                            <Button icon="pi pi-print" outlined rounded severity="secondary" size="small" title="Print Invoice" @click="printInvoice(slotProps.data.id)" v-if="hasPermission('invoice.print')" />
+                            <!-- Tombol Export PDF -->
+                            <Button icon="pi pi-file-pdf" outlined rounded severity="secondary" size="small" title="Export PDF" @click="exportPDF(slotProps.data.id)" v-if="hasPermission('invoice.print')" />
 
                             <!-- Tombol Mark as Paid -->
                             <Button

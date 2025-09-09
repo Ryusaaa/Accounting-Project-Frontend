@@ -46,6 +46,17 @@ const displayedData = computed(() => {
         );
     }
 
+    // Sort data: Release items first, then draft items
+    filtered.sort((a, b) => {
+        if (a.status === 'release' && b.status !== 'release') {
+            return -1; // a comes first
+        }
+        if (a.status !== 'release' && b.status === 'release') {
+            return 1; // b comes first
+        }
+        return 0; // maintain original order for same status
+    });
+
     return filtered;
 });
 
@@ -244,15 +255,87 @@ const getStatusSeverity = (status) => {
     }
 };
 
+// Function to format status with proper capitalization
+const formatStatus = (status) => {
+    if (!status) return '';
+    return status.charAt(0).toUpperCase() + status.slice(1);
+};
+
 const formatDate = (dateString) => {
     if (!dateString) return '-';
     return new Date(dateString).toLocaleDateString('id-ID');
 };
 
-// Print function - tambahkan jika belum ada
-const printPenawaran = (id) => {
-    // Implementasi print
-    window.open(`/print/penawaran/${id}`, '_blank');
+const exportPDF = async (id) => {
+    try {
+        loading.value = true;
+
+        const token = localStorage.getItem('token');
+
+        // Gunakan axios untuk request dengan proper headers
+        const response = await axios.get(`/penawarans/${id}/export-pdf`, {
+            responseType: 'blob', // Penting untuk PDF
+            headers: {
+                Authorization: `Bearer ${token}`,
+                Accept: 'application/pdf'
+            }
+        });
+
+        // Buat blob URL untuk PDF
+        const blob = new Blob([response.data], { type: 'application/pdf' });
+        const url = window.URL.createObjectURL(blob);
+
+        // Buat link untuk download
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `penawaran-${id}.pdf`);
+        document.body.appendChild(link);
+
+        // Trigger download
+        link.click();
+
+        // Cleanup
+        link.remove();
+        window.URL.revokeObjectURL(url);
+
+        toast.add({
+            severity: 'success',
+            summary: 'Success',
+            detail: 'PDF berhasil diunduh',
+            life: 2000
+        });
+    } catch (err) {
+        console.error('Error generating PDF:', err);
+
+        let errorMessage = 'Gagal mengexport PDF';
+
+        // Handle different error types
+        if (err.response?.status === 401) {
+            errorMessage = 'Sesi login telah berakhir. Silakan login ulang.';
+            // Optional: redirect to login
+            // router.push({ name: 'login' });
+        } else if (err.response?.status === 404) {
+            errorMessage = 'Data penawaran tidak ditemukan';
+        } else if (err.response?.status === 500) {
+            errorMessage = 'Terjadi kesalahan server. Silakan coba lagi.';
+        } else if (err.response?.data) {
+            // Try to parse error message from response
+            if (typeof err.response.data === 'string') {
+                errorMessage = err.response.data;
+            } else if (err.response.data.message) {
+                errorMessage = err.response.data.message;
+            }
+        }
+
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: errorMessage,
+            life: 5000
+        });
+    } finally {
+        loading.value = false;
+    }
 };
 
 // Fungsi untuk release penawaran (deprecated - diganti dengan confirmRelease)
@@ -332,7 +415,7 @@ async function releasePenawaran(id) {
 
                 <Column field="status" header="Status" sortable style="min-width: 7rem; white-space: nowrap">
                     <template #body="slotProps">
-                        <Tag :value="slotProps.data.status" :severity="getStatusSeverity(slotProps.data.status)" class="text-xs" />
+                        <Tag :value="formatStatus(slotProps.data.status)" :severity="getStatusSeverity(slotProps.data.status)" class="text-xs" />
                     </template>
                 </Column>
 
@@ -359,6 +442,7 @@ async function releasePenawaran(id) {
                             @click="confirmRelease(slotProps.data)"
                             v-if="hasPermission('penawaran.release') && slotProps.data.status === 'draft' && slotProps.data.is_active"
                         />
+                        <Button icon="pi pi-file-pdf" outlined rounded severity="secondary" size="small" title="Export PDF" @click="exportPDF(slotProps.data.id)" v-if="hasPermission('penawaran.print') && slotProps.data.status === 'release'" />
                         <Button
                             icon="pi pi-trash"
                             outlined

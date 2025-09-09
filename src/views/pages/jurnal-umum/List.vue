@@ -414,7 +414,7 @@ const clearDateRange = () => {
 
             <!-- Total Summary -->
             <div class="mt-4 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                <div class="flex items-center text-sm">
+                <div class="flex items-center text-base">
                     <div>
                         <span class="font-medium dark:text-gray-200">Total Debit: </span>
                         <span class="font-bold text-green-600 dark:text-green-400">{{ formatCurrency(grandTotalDebit) }}</span>
@@ -423,7 +423,7 @@ const clearDateRange = () => {
                         <span class="font-medium dark:text-gray-200">Total Credit: </span>
                         <span class="font-bold text-blue-600 dark:text-blue-400">{{ formatCurrency(grandTotalCredit) }}</span>
                     </div>
-                    <div v-if="dateRange && dateRange.length === 2" class="mx-6 text-xs text-gray-500">Periode: {{ dateRange[0].toLocaleDateString('id-ID') }} - {{ dateRange[1].toLocaleDateString('id-ID') }}</div>
+                    <div v-if="dateRange && dateRange.length === 2" class="mx-6 text-sm text-gray-500">Periode: {{ dateRange[0].toLocaleDateString('id-ID') }} - {{ dateRange[1].toLocaleDateString('id-ID') }}</div>
                 </div>
             </div>
         </div>
