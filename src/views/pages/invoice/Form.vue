@@ -22,17 +22,73 @@
                     <label class="required font-medium text-sm">Penawaran</label>
                     <div class="flex gap-2 items-center max-w-md">
                         <InputText v-model="form.penawaran_number" placeholder="Pilih Penawaran" class="flex-1 bg-gray-100 text-sm" readonly />
-                        <Button
-                            icon="pi pi-search"
-                            size="small"
-                            @click="
-                                resetPenawaran();
-                                showPenawaranModal = true;
-                            "
-                        />
+                        <Button icon="pi pi-search" size="small" @click="openPenawaranModal" />
+                        <Button v-if="form.penawaran_number" icon="pi pi-times" severity="danger" size="small" @click="resetPenawaran" />
                     </div>
                     <span v-if="fieldErrors.penawaran" class="text-red-500 text-xs">{{ fieldErrors.penawaran }}</span>
                 </div>
+
+                <!-- Modal Penawaran -->
+                <Dialog v-model:visible="showPenawaranModal" :style="{ width: '800px' }" header="Daftar Penawaran" :modal="true">
+                    <div>
+                        <div class="flex justify-end mb-4">
+                            <InputText v-model="penawaranSearch" placeholder="Search..." class="w-60" />
+                        </div>
+
+                        <DataTable
+                            :value="filteredPenawaranList"
+                            :paginator="true"
+                            :rows="penawaranRowsPerPage"
+                            :totalRecords="filteredPenawaranList.length"
+                            selectionMode="single"
+                            v-model:selection="selectedPenawaran"
+                            @rowSelect="onPenawaranSelect"
+                            class="p-datatable-sm"
+                            tableStyle="min-width: 50rem"
+                            style="margin-top: 0.5rem"
+                            dataKey="id"
+                            :metaKeySelection="false"
+                            :rowHover="true"
+                        >
+                            <Column field="no" header="No." style="width: 4rem; text-align: center">
+                                <template #body="slotProps">
+                                    <div class="text-center">{{ slotProps.index + 1 }}</div>
+                                </template>
+                            </Column>
+
+                            <Column field="no_surat" header="No. Penawaran" style="min-width: 12rem">
+                                <template #body="slotProps">
+                                    <div class="py-2">{{ slotProps.data.no_surat }}</div>
+                                </template>
+                            </Column>
+
+                            <Column field="client_name" header="Client" style="min-width: 14rem">
+                                <template #body="slotProps">
+                                    <div class="py-2">{{ slotProps.data.client?.name }}</div>
+                                </template>
+                            </Column>
+
+                            <Column field="pic_name" header="PIC" style="min-width: 10rem">
+                                <template #body="slotProps">
+                                    <div class="py-2">{{ slotProps.data.pic_name }}</div>
+                                </template>
+                            </Column>
+
+                            <Column field="status" header="Status" style="min-width: 8rem">
+                                <template #body>
+                                    <div class="py-2">
+                                        <span class="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">Release</span>
+                                    </div>
+                                </template>
+                            </Column>
+                        </DataTable>
+
+                        <div class="flex justify-end gap-2 mt-4">
+                            <Button label="Tutup" @click="showPenawaranModal = false" severity="secondary" size="small" />
+                            <Button label="Pilih" @click="confirmPenawaran" :disabled="!selectedPenawaran" size="small" />
+                        </div>
+                    </div>
+                </Dialog>
 
                 <!-- PIC & No HP -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -209,6 +265,9 @@ import { useRoute, useRouter } from 'vue-router';
 // Import components
 import Button from 'primevue/button';
 import Calendar from 'primevue/calendar';
+import Column from 'primevue/column';
+import DataTable from 'primevue/datatable';
+import Dialog from 'primevue/dialog';
 import InputGroup from 'primevue/inputgroup';
 import InputGroupAddon from 'primevue/inputgroupaddon';
 import InputNumber from 'primevue/inputnumber';
@@ -227,7 +286,7 @@ const penawaranPage = ref(0);
 const calendarKey = ref(0); // Key untuk force re-render Calendar
 
 const form = ref({
-    tanggal_terbit: new Date(),
+    tanggal_terbit: null,
     penawaran_number: '',
     termin: '',
     client_name: '',
@@ -246,19 +305,22 @@ const form = ref({
 const filteredPenawaranList = computed(() => {
     if (!penawaranSearch.value) return penawaranList.value;
     const s = penawaranSearch.value.toLowerCase();
-    return penawaranList.value.filter(
-        (item) =>
-            (item.number && item.number.toLowerCase().includes(s)) ||
-            (item.client_name && item.client_name.toLowerCase().includes(s)) ||
-            (item.pic_name && item.pic_name.toLowerCase().includes(s)) ||
-            (item.nama_termin && item.nama_termin.toLowerCase().includes(s)) ||
-            (item.persentase && item.persentase.toString().includes(s))
-    );
+    return penawaranList.value.filter((item) => (item.no_surat && item.no_surat.toLowerCase().includes(s)) || (item.client?.name && item.client.name.toLowerCase().includes(s)) || (item.pic_name && item.pic_name.toLowerCase().includes(s)));
 });
 
 const penawaranIdFromQuery = route.query.penawaran_id;
 
 onMounted(async () => {
+    // Ambil daftar penawaran yang sudah release
+    try {
+        const res = await axios.get('/penawarans');
+        // Filter hanya penawaran dengan status release
+        penawaranList.value = (res.data.data || []).filter((item) => item.status?.toLowerCase() === 'release');
+    } catch (err) {
+        console.error('Error fetching penawarans:', err);
+        errorMessage.value = 'Gagal mengambil daftar penawaran';
+    }
+
     // Prefill dari penawaran jika penawaran_id ada di query dan bukan edit
     if (penawaranIdFromQuery && !id) {
         try {
@@ -464,6 +526,11 @@ function formatCurrency(val) {
     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(val || 0);
 }
 
+function openPenawaranModal() {
+    selectedPenawaran.value = null;
+    showPenawaranModal.value = true;
+}
+
 function addFakturKerja() {
     form.value.faktur_kerja.push({ nama_produk: '', qty: 1, satuan: '', harga_satuan: 0 });
 }
@@ -490,6 +557,7 @@ async function onPenawaranSelect(e) {
         const response = await axios.get(`/penawarans/${e.data.id}`);
         const detailPenawaran = response.data;
 
+        // Hanya simpan data penawaran yang dipilih, tapi belum mengisi form
         selectedPenawaran.value = {
             id: detailPenawaran.id,
             number: detailPenawaran.no_surat,
@@ -498,31 +566,9 @@ async function onPenawaranSelect(e) {
             pic_name: detailPenawaran.pic_name || '',
             pic_phone: detailPenawaran.pic_phone || '',
             termin: e.data.nama_termin || e.data.termin || '',
-            termin_id: e.data.termin_id
-        };
-
-        // Auto-fill form with penawaran details
-        form.value = {
-            ...form.value,
-            penawaran_number: detailPenawaran.no_surat || '',
-            termin: selectedPenawaran.value.termin,
-            client_name: detailPenawaran.client?.name || '',
-            client_address: detailPenawaran.client_address || detailPenawaran.client?.address || '',
-            pic_name: detailPenawaran.pic_name || '',
-            pic_phone: detailPenawaran.pic_phone || '',
-            ppn_percent: detailPenawaran.ppn_percent || 11,
-            tipe_jatuh_tempo: detailPenawaran.tipe_jatuh_tempo || 'hari',
-            jatuh_tempo: detailPenawaran.jatuh_tempo_days || detailPenawaran.jatuh_tempo_date || null,
-            client_id: detailPenawaran.client?.id,
-            // Copy detail pekerjaan dari penawaran ke faktur_kerja
-            faktur_kerja: Array.isArray(detailPenawaran.details)
-                ? detailPenawaran.details.map((d) => ({
-                      nama_produk: d.modul || d.nama_produk || '',
-                      qty: d.qty || 1,
-                      satuan: d.satuan || '',
-                      harga_satuan: parseFloat(d.harga_satuan) || 0
-                  }))
-                : []
+            termin_id: e.data.termin_id,
+            // Simpan detail lengkap untuk digunakan nanti saat konfirmasi
+            details: detailPenawaran
         };
     } catch (err) {
         console.error('Error fetching penawaran detail:', err);
@@ -532,15 +578,32 @@ async function onPenawaranSelect(e) {
 
 function confirmPenawaran() {
     if (selectedPenawaran.value) {
-        console.log('Selected penawaran:', selectedPenawaran.value);
-        form.value.penawaran_number = selectedPenawaran.value.number;
-        form.value.termin = selectedPenawaran.value.termin || '';
-        form.value.client_name = selectedPenawaran.value.client_name;
-        // Tidak mengisi alamat client dari penawaran
-        form.value.pic_name = selectedPenawaran.value.pic_name;
-        form.value.pic_phone = selectedPenawaran.value.pic_phone;
-        showPenawaranModal.value = false;
+        const detailPenawaran = selectedPenawaran.value.details;
 
+        // Mengisi form hanya ketika tombol Pilih ditekan
+        form.value = {
+            ...form.value,
+            penawaran_number: selectedPenawaran.value.number,
+            termin: selectedPenawaran.value.termin,
+            client_name: selectedPenawaran.value.client_name,
+            client_address: detailPenawaran.client_address || detailPenawaran.client?.address || '',
+            pic_name: selectedPenawaran.value.pic_name,
+            pic_phone: selectedPenawaran.value.pic_phone,
+            ppn_percent: detailPenawaran.ppn_percent || 11,
+            tipe_jatuh_tempo: detailPenawaran.tipe_jatuh_tempo || 'hari',
+            jatuh_tempo: detailPenawaran.jatuh_tempo_days || detailPenawaran.jatuh_tempo_date || null,
+            client_id: selectedPenawaran.value.client_id,
+            faktur_kerja: Array.isArray(detailPenawaran.details)
+                ? detailPenawaran.details.map((d) => ({
+                      nama_produk: d.modul || d.nama_produk || '',
+                      qty: d.qty || 1,
+                      satuan: d.satuan || '',
+                      harga_satuan: parseFloat(d.harga_satuan) || 0
+                  }))
+                : []
+        };
+
+        showPenawaranModal.value = false;
         // Clear validation errors when penawaran is selected
         fieldErrors.value = {};
     }
