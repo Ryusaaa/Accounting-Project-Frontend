@@ -135,7 +135,11 @@ onMounted(() => {
                     </div>
                 </template>
                 <template #empty>
-                    <div class="text-center">Data Client tidak ditemukan.</div>
+                    <div class="text-center py-4">
+                        <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
+                        <p class="text-gray-600">Data Client tidak ditemukan.</p>
+                        <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
+                    </div>
                 </template>
                 <template #loading>
                     <div class="text-center">Memuat Data Client. Mohon tunggu...</div>
@@ -156,14 +160,14 @@ onMounted(() => {
                         <Tag v-if="slotProps.data.status === 'active'" value="Active" severity="success" class="text-xs" />
                     </template>
                 </Column>
-                <Column header="Action" style="min-width: 10rem">
+                <Column header="Aksi" style="min-width: 10rem">
                     <template #body="slotProps">
                         <Button icon="pi pi-pencil" outlined rounded severity="success" class="mr-2" @click="router.push({ name: 'client_edit', params: { id: slotProps.data.id } })" />
                         <Button icon="pi pi-trash" outlined rounded severity="danger" @click="confirmDelete(slotProps.data)" />
                     </template>
                 </Column>
             </DataTable>
-            <Dialog :visible="deleteClientDialog" :style="{ width: '450px' }" header="Konfirmasi Nonaktifkan" :modal="true">
+            <Dialog v-model:visible="deleteClientDialog" :style="{ width: '450px' }" header="Konfirmasi Nonaktifkan" :modal="true" :closable="true" @hide="deleteClientDialog = false">
                 <div class="flex items-center gap-4">
                     <i class="pi pi-exclamation-triangle !text-3xl" />
                     <span v-if="client">

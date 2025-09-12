@@ -263,6 +263,12 @@ const routes = [
                         name: 'pembayaran_edit',
                         component: () => import('@/views/pages/pembayaran/Form.vue'),
                         meta: { permission: 'pembayaran.edit' }
+                    },
+                    {
+                        path: ':id/detail',
+                        name: 'pembayaran_detail',
+                        component: () => import('@/views/pages/pembayaran/Detail.vue'),
+                        meta: { permission: 'pembayaran.detail' }
                     }
                 ]
             }

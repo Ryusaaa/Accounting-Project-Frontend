@@ -213,7 +213,7 @@ import { useRoute, useRouter } from 'vue-router';
 // Reactive data
 const coaOptions = ref([]);
 const form = ref({
-    entry_date: '',
+    entry_date: new Date(),
     entry_no: '',
     reference: '',
     lines: [{ account_id: '', debit: null, credit: null }]

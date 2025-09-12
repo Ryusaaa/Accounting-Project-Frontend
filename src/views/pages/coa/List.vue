@@ -133,7 +133,11 @@ onMounted(() => {
                     </div>
                 </template>
                 <template #empty>
-                    <div class="text-center">Data COA tidak ditemukan.</div>
+                    <div class="text-center py-4">
+                        <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
+                        <p class="text-gray-600">Data COA tidak ditemukan.</p>
+                        <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
+                    </div>
                 </template>
                 <template #loading>
                     <div class="text-center">Memuat Data COA. Mohon tunggu...</div>
@@ -161,14 +165,14 @@ onMounted(() => {
                         </span>
                     </template>
                 </Column>
-                <Column header="Action" style="min-width: 10rem">
+                <Column header="Aksi" style="min-width: 10rem">
                     <template #body="slotProps">
                         <Button v-if="hasPermission('coa.edit')" icon="pi pi-pencil" outlined rounded severity="success" class="mr-2" @click="router.push({ name: 'coa_edit', params: { id: slotProps.data.id } })" />
                         <Button v-if="hasPermission('coa.delete')" icon="pi pi-trash" outlined rounded severity="danger" @click="confirmDelete(slotProps.data)" />
                     </template>
                 </Column>
             </DataTable>
-            <Dialog :visible="deleteCoaDialog" :style="{ width: '450px' }" header="Konfirmasi Nonaktifkan" :modal="true">
+            <Dialog v-model:visible="deleteCoaDialog" :style="{ width: '450px' }" header="Konfirmasi Nonaktifkan" :modal="true">
                 <div class="flex items-center gap-4">
                     <i class="pi pi-exclamation-triangle !text-3xl" />
                     <span v-if="coa">

@@ -1,9 +1,9 @@
 <script setup>
-import { useRouter } from 'vue-router';
-import { ref, onMounted, watch } from 'vue';
 import apiClient from '@/axios';
-import { useToast } from 'primevue/usetoast';
 import { hasPermission } from '@/store/permission';
+import { useToast } from 'primevue/usetoast';
+import { onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 
 const pagination = ref({
     page: 0,
@@ -152,7 +152,7 @@ onMounted(() => {
                     </template>
                 </Column>
             </DataTable>
-            <Dialog :visible="deleteModulDialog" :style="{ width: '450px' }" header="Confirm" :modal="true">
+            <Dialog v-model:visible="deleteModulDialog" :style="{ width: '450px' }" header="Confirm" :modal="true">
                 <div class="flex items-center gap-4">
                     <i class="pi pi-exclamation-triangle !text-3xl" />
                     <span v-if="userGroup"

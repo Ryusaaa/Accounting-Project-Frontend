@@ -1,107 +1,144 @@
 <template>
     <div class="flex">
-        <div class="card w-full">
-            <header class="mb-6">
-                <div class="font-semibold text-xl">{{ id ? 'Edit' : 'Create' }} Penawaran</div>
+        <div class="card w-full max-w-7xl mx-auto">
+            <!-- Header dengan spacing yang lebih compact -->
+            <header class="mb-4 pb-3 border-b border-gray-200 dark:border-gray-700">
+                <div class="font-semibold text-xl text-gray-800 dark:text-gray-200">{{ id ? 'Edit' : 'Create' }} Penawaran</div>
             </header>
 
-            <div v-if="errorMessage" class="bg-red-100 text-red-700 p-3 rounded mb-4">
+            <!-- Error message dengan styling yang lebih halus -->
+            <div v-if="errorMessage" class="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 p-3 rounded-lg mb-4 border border-red-200 dark:border-red-800">
+                <i class="pi pi-exclamation-triangle mr-2"></i>
                 {{ errorMessage }}
             </div>
 
-            <div class="grid gap-6 w-full max-w-4xl">
-                <!-- Tipe Penawaran -->
-                <div class="flex flex-col">
-                    <label class="required mb-2 font-medium">Tipe Penawaran</label>
-                    <div class="flex gap-4">
-                        <label class="flex items-center gap-2">
-                            <input type="radio" value="DIM" v-model="form.type" class="text-blue-600" />
-                            <span>DIM</span>
-                        </label>
-                        <label class="flex items-center gap-2">
-                            <input type="radio" value="DMT" v-model="form.type" class="text-blue-600" />
-                            <span>DMT</span>
-                        </label>
+            <div class="space-y-5">
+                <!-- Basic Information Card -->
+                <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+                    <h3 class="text-lg font-medium text-gray-800 dark:text-gray-200 mb-4 flex items-center">Informasi Dasar</h3>
+
+                    <div class="grid gap-4 lg:grid-cols-2">
+                        <!-- Tipe Penawaran -->
+                        <div class="flex flex-col">
+                            <label class="required mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">Tipe Penawaran</label>
+                            <Dropdown
+                                v-model="form.type"
+                                :options="[
+                                    { label: 'DIM', value: 'DIM' },
+                                    { label: 'DMT', value: 'DMT' }
+                                ]"
+                                optionLabel="label"
+                                optionValue="value"
+                                placeholder="Pilih Tipe Penawaran"
+                                class="w-full"
+                            />
+                        </div>
+
+                        <!-- No Surat -->
+                        <div class="flex flex-col">
+                            <label class="mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">No Surat</label>
+                            <InputText v-model="form.number" placeholder="No. Surat" class="w-full" />
+                            <small class="text-gray-500 dark:text-gray-400 mt-1 text-xs">Generate otomatis jika dikosongkan.</small>
+                        </div>
+
+                        <!-- Perihal -->
+                        <div class="flex flex-col lg:col-span-2">
+                            <label class="required mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">Perihal</label>
+                            <InputText v-model="form.perihal" placeholder="Perihal" class="w-full" />
+                            <span v-if="fieldErrors.perihal" class="text-red-500 text-xs mt-1">{{ fieldErrors.perihal }}</span>
+                        </div>
+
+                        <!-- Lampiran & Tanggal Terbit -->
+                        <div class="flex flex-col">
+                            <label class="mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">Lampiran</label>
+                            <InputText v-model="form.lampiran" placeholder="Lampiran" class="w-full" />
+                            <small class="text-gray-500 dark:text-gray-400 mt-1 text-xs">Pisahkan dengan koma (,)</small>
+                        </div>
+
+                        <div class="flex flex-col">
+                            <label class="required mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">Tanggal Terbit</label>
+                            <Calendar v-model="form.tanggal_terbit" dateFormat="dd-mm-yy" showIcon class="w-full" />
+                            <span v-if="fieldErrors.tanggal_terbit" class="text-red-500 text-xs mt-1">{{ fieldErrors.tanggal_terbit }}</span>
+                        </div>
                     </div>
                 </div>
 
-                <!-- No Surat -->
-                <div class="flex flex-col">
-                    <label class="mb-2 font-medium">No Surat</label>
-                    <InputText v-model="form.number" placeholder="No. Surat" class="w-full" />
-                    <small class="text-red-500 mt-1">Generate otomatis jika dikosongkan.</small>
-                </div>
+                <!-- Client Information Card -->
+                <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+                    <h3 class="text-lg font-medium text-gray-800 dark:text-gray-200 mb-4 flex items-center">Informasi Client</h3>
 
-                <!-- Perihal -->
-                <div class="flex flex-col">
-                    <label class="required mb-2 font-medium">Perihal</label>
-                    <InputText v-model="form.perihal" placeholder="Perihal" class="w-full" />
-                    <span v-if="fieldErrors.perihal" class="text-red-500 text-xs mt-1">{{ fieldErrors.perihal }}</span>
-                </div>
+                    <div class="grid gap-4 lg:grid-cols-3">
+                        <!-- Client -->
+                        <div class="flex flex-col">
+                            <label class="required mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">Client</label>
+                            <div class="flex gap-2 items-center">
+                                <InputText v-model="form.client_name" placeholder="Pilih Client" readonly class="flex-1 bg-gray-50 dark:bg-gray-700" />
+                                <Button icon="pi pi-search" size="small" severity="info" @click="openClientModal" />
+                            </div>
+                            <span v-if="fieldErrors.client_id" class="text-red-500 text-xs mt-1">{{ fieldErrors.client_id }}</span>
+                        </div>
 
-                <!-- Lampiran -->
-                <div class="flex flex-col">
-                    <label class="mb-2 font-medium">Lampiran</label>
-                    <InputText v-model="form.lampiran" placeholder="Lampiran" class="w-full" />
-                    <small class="text-gray-500 mt-1">Pisahkan dengan koma (,)</small>
-                </div>
+                        <!-- PIC -->
+                        <div class="flex flex-col">
+                            <label class="mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">PIC</label>
+                            <InputText v-model="form.pic_name" placeholder="PIC" class="w-full bg-gray-50 dark:bg-gray-700" readonly />
+                        </div>
 
-                <!-- Tanggal Terbit -->
-                <div class="flex flex-col">
-                    <label class="required mb-2 font-medium">Tanggal Terbit</label>
-                    <Calendar v-model="form.tanggal_terbit" dateFormat="dd-mm-yy" showIcon class="w-full" />
-                    <span v-if="fieldErrors.tanggal_terbit" class="text-red-500 text-xs mt-1">{{ fieldErrors.tanggal_terbit }}</span>
-                </div>
-
-                <!-- Client - Changed to Modal -->
-                <div class="flex flex-col">
-                    <label class="required mb-2 font-medium">Client</label>
-                    <div class="flex gap-2 items-center">
-                        <InputText v-model="form.client_name" placeholder="Pilih Client" readonly class="w-full" />
-
-                        <Button icon="pi pi-search" size="small" @click="openClientModal" />
-                    </div>
-                    <span v-if="fieldErrors.client_id" class="text-red-500 text-xs mt-1">{{ fieldErrors.client_id }}</span>
-                </div>
-
-                <!-- PIC & No HP -->
-                <div class="grid grid-cols-2 gap-4">
-                    <div class="flex flex-col">
-                        <label class="mb-2 font-medium">PIC</label>
-                        <InputText v-model="form.pic_name" placeholder="PIC" class="w-full bg-gray-100" readonly />
-                    </div>
-                    <div class="flex flex-col">
-                        <label class="mb-2 font-medium">No HP</label>
-                        <InputText v-model="form.pic_phone" placeholder="No HP" class="w-full bg-gray-100" readonly />
+                        <!-- No HP -->
+                        <div class="flex flex-col">
+                            <label class="mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">No HP</label>
+                            <InputText v-model="form.pic_phone" placeholder="No HP" class="w-full bg-gray-50 dark:bg-gray-700" readonly />
+                        </div>
                     </div>
                 </div>
 
-                <!-- Nama Project -->
-                <div class="flex flex-col">
-                    <label class="required mb-2 font-medium">Nama Project</label>
-                    <InputText v-model="form.project_name" placeholder="Nama Project" class="w-full" />
-                    <span v-if="fieldErrors.project_name" class="text-red-500 text-xs mt-1">{{ fieldErrors.project_name }}</span>
+                <!-- Project Information Card -->
+                <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+                    <h3 class="text-lg font-medium text-gray-800 dark:text-gray-200 mb-4 flex items-center">Informasi Project</h3>
+
+                    <div class="grid gap-4 lg:grid-cols-2">
+                        <!-- Nama Project -->
+                        <div class="flex flex-col lg:col-span-2">
+                            <label class="required mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">Nama Project</label>
+                            <InputText v-model="form.project_name" placeholder="Nama Project" class="w-full" />
+                            <span v-if="fieldErrors.project_name" class="text-red-500 text-xs mt-1">{{ fieldErrors.project_name }}</span>
+                        </div>
+
+                        <!-- Besaran Biaya -->
+                        <div class="flex flex-col">
+                            <label class="required mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">Besaran Biaya (Rp.)</label>
+                            <InputNumber v-model="form.biaya" :min="0" mode="currency" currency="IDR" locale="id-ID" class="w-full" placeholder="Besaran Biaya" />
+                            <span v-if="fieldErrors.biaya" class="text-red-500 text-xs mt-1">{{ fieldErrors.biaya }}</span>
+                        </div>
+
+                        <!-- Terbilang -->
+                        <div class="flex flex-col">
+                            <label class="required mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">Terbilang</label>
+                            <InputText v-model="form.terbilang" placeholder="Terbilang" class="w-full" />
+                            <span v-if="fieldErrors.terbilang" class="text-red-500 text-xs mt-1">{{ fieldErrors.terbilang }}</span>
+                        </div>
+                    </div>
                 </div>
 
-                <!-- Task -->
-                <div class="flex flex-col">
+                <!-- Task Card -->
+                <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
                     <div class="flex justify-between items-center mb-4">
-                        <label class="required font-medium">Task</label>
-                        <Button label="Tambah Task" icon="pi pi-plus" size="small" @click="addTask" />
+                        <h3 class="text-lg font-medium text-gray-800 dark:text-gray-200 flex items-center">Task</h3>
+                        <Button label="Tambah Task" icon="pi pi-plus" size="small" severity="success" @click="addTask" />
                     </div>
 
-                    <div class="border rounded overflow-hidden">
+                    <div class="border border-gray-200 dark:border-gray-600 rounded-lg overflow-hidden">
                         <table class="w-full text-sm">
-                            <thead class="bg-gray-100">
+                            <thead class="bg-gray-50 dark:bg-gray-700">
                                 <tr>
-                                    <th class="p-3 text-left font-medium">No.</th>
+                                    <th class="p-3 text-left font-medium w-16">No.</th>
                                     <th class="p-3 text-left font-medium">Task</th>
-                                    <th class="p-3 text-left font-medium">Estimasi Waktu</th>
-                                    <th class="p-3 text-left font-medium">Aksi</th>
+                                    <th class="p-3 text-left font-medium w-40">Estimasi Waktu</th>
+                                    <th class="p-3 text-left font-medium w-20">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr v-for="(task, idx) in form.tasks" :key="idx" class="border-t">
+                                <tr v-for="(task, idx) in form.tasks" :key="idx" class="border-t border-gray-200 dark:border-gray-600">
                                     <td class="p-3">{{ idx + 1 }}</td>
                                     <td class="p-3">
                                         <InputText v-model="task.task" placeholder="Task" class="w-full border-0 bg-transparent" />
@@ -116,95 +153,96 @@
                             </tbody>
                         </table>
                     </div>
-                    <span v-if="fieldErrors.tasks" class="text-red-500 text-xs mt-1">{{ fieldErrors.tasks }}</span>
+                    <span v-if="fieldErrors.tasks" class="text-red-500 text-xs mt-2 block">{{ fieldErrors.tasks }}</span>
                 </div>
 
-                <!-- Besaran Biaya -->
-                <div class="flex flex-col">
-                    <label class="required mb-2 font-medium">Besaran Biaya (Rp.)</label>
-                    <InputNumber v-model="form.biaya" :min="0" mode="currency" currency="IDR" locale="id-ID" class="w-full" placeholder="Besaran Biaya" />
-                    <span v-if="fieldErrors.biaya" class="text-red-500 text-xs mt-1">{{ fieldErrors.biaya }}</span>
-                </div>
-
-                <!-- Terbilang -->
-                <div class="flex flex-col">
-                    <label class="required mb-2 font-medium">Terbilang</label>
-                    <InputText v-model="form.terbilang" placeholder="Terbilang" class="w-full" />
-                    <span v-if="fieldErrors.terbilang" class="text-red-500 text-xs mt-1">{{ fieldErrors.terbilang }}</span>
-                </div>
-
-                <!-- Detail Pekerjaan -->
-                <div class="flex flex-col">
+                <!-- Detail Pekerjaan Card -->
+                <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
                     <div class="flex justify-between items-center mb-4">
-                        <label class="required font-medium text-gray-700">Detail Pekerjaan</label>
-                        <Button label="+ Tambah Pekerjaan" class="bg-teal-500 hover:bg-teal-600 text-white px-4 py-2 rounded border-0" size="small" @click="addDetail" />
+                        <h3 class="text-lg font-medium text-gray-800 dark:text-gray-200 flex items-center">Detail Pekerjaan</h3>
+                        <Button label="Tambah Pekerjaan" icon="pi pi-plus" class="text-white px-4 py-2 rounded border-0" size="small" @click="addDetail" />
                     </div>
 
-                    <!-- Table Container -->
-                    <div class="border border-gray-300 rounded-lg overflow-hidden bg-white">
+                    <!-- Table Container (keeping original table structure) -->
+                    <div class="border border-gray-300 dark:border-gray-600 rounded-lg overflow-hidden bg-white dark:bg-gray-800">
                         <!-- Table Header -->
-                        <div class="grid grid-cols-12 bg-gray-50 border-b border-gray-300">
-                            <div class="col-span-1 p-3 border-r border-gray-300 text-center font-medium text-gray-700">No.</div>
-                            <div class="col-span-3 p-3 border-r border-gray-300 text-left font-medium text-gray-700">Modul</div>
-                            <div class="col-span-1 p-3 border-r border-gray-300 text-center font-medium text-gray-700">Qty.</div>
-                            <div class="col-span-2 p-3 border-r border-gray-300 text-center font-medium text-gray-700">Satuan</div>
-                            <div class="col-span-2 p-3 border-r border-gray-300 text-center font-medium text-gray-700">Biaya</div>
-                            <div class="col-span-2 p-3 border-r border-gray-300 text-center font-medium text-gray-700">Total</div>
-                            <div class="col-span-1 p-3 text-center font-medium text-gray-700">Aksi</div>
+                        <div class="grid grid-cols-12 bg-gray-50 dark:bg-gray-700 border-b border-gray-300 dark:border-gray-600">
+                            <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">No.</div>
+                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Modul</div>
+                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Qty.</div>
+                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Satuan</div>
+                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Jenis Produk</div>
+                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Total</div>
+                            <div class="col-span-1 p-3 text-center font-medium text-gray-700 dark:text-gray-300">Aksi</div>
                         </div>
 
                         <!-- Table Body -->
-                        <div v-for="(job, idx) in form.details" :key="idx" class="grid grid-cols-12 border-b border-gray-200 hover:bg-gray-50">
-                            <div class="col-span-1 p-3 border-r border-gray-300 text-center flex items-center justify-center">
+                        <div v-for="(job, idx) in form.details" :key="idx" class="grid grid-cols-12 border-b border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+                            <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 text-center flex items-center justify-center">
                                 {{ idx + 1 }}
                             </div>
-                            <div class="col-span-3 p-3 border-r border-gray-300">
-                                <InputText v-model="job.modul" placeholder="Modul" class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
+                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
+                                <InputText
+                                    v-model="job.modul"
+                                    placeholder="Modul"
+                                    class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800"
+                                />
                             </div>
-                            <div class="col-span-1 p-3 border-r border-gray-300">
-                                <InputText v-model="job.qty" placeholder="Qty" class="w-full border border-gray-300 rounded px-3 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
+                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
+                                <InputText
+                                    v-model="job.qty"
+                                    placeholder="Qty"
+                                    class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800"
+                                />
                             </div>
-                            <div class="col-span-2 p-3 border-r border-gray-300">
-                                <InputText v-model="job.satuan" placeholder="Satuan" class="w-full border border-gray-300 rounded px-3 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
+                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
+                                <InputText
+                                    v-model="job.satuan"
+                                    placeholder="Satuan"
+                                    class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800"
+                                />
                             </div>
-                            <div class="col-span-2 p-3 border-r border-gray-300">
-                                <InputText v-model="job.harga_satuan" placeholder="Biaya" class="w-full border border-gray-300 rounded px-3 py-2 text-sm text-right focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
+                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
+                                <Dropdown v-model="job.jenis_produk_id" :options="jenisProdukList" optionLabel="nama" optionValue="id" placeholder="Pilih Jenis" class="w-full" />
                             </div>
-                            <div class="col-span-2 p-3 border-r border-gray-300">
-                                <div class="bg-gray-100 border border-gray-300 rounded px-3 py-2 text-sm text-right text-gray-600">
-                                    {{ formatCurrency((job.qty || 0) * (job.harga_satuan || 0)) }}
-                                </div>
+                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
+                                <InputText
+                                    :value="formatCurrency(job.total_manual)"
+                                    placeholder="Total"
+                                    class="w-full border border-green-400 dark:border-green-600 rounded px-3 py-2 text-sm text-right focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white dark:bg-gray-800"
+                                    @input="(e) => handleTotalInput(idx, e.target.value)"
+                                />
                             </div>
                             <div class="col-span-1 p-3 text-center flex items-center justify-center">
-                                <Button icon="pi pi-trash" class="bg-red-500 hover:bg-red-600 text-white w-8 h-8 rounded flex items-center justify-center border-0" size="small" @click="removeDetail(idx)" />
+                                <Button icon="pi pi-trash" severity="danger" size="small" text rounded @click="removeDetail(idx)" />
                             </div>
                         </div>
 
                         <!-- Empty State -->
-                        <div v-if="!form.details || form.details.length === 0" class="p-8 text-center text-gray-500">
+                        <div v-if="!form.details || form.details.length === 0" class="p-8 text-center text-gray-500 dark:text-gray-400">
                             <i class="pi pi-inbox text-3xl mb-2 block"></i>
                             <p>Belum ada pekerjaan ditambahkan</p>
                             <p class="text-sm">Klik "Tambah Pekerjaan" untuk menambah item</p>
                         </div>
                     </div>
-                    <span v-if="fieldErrors.details" class="text-red-500 text-xs mt-1">{{ fieldErrors.details }}</span>
+                    <span v-if="fieldErrors.details" class="text-red-500 text-xs mt-2 block">{{ fieldErrors.details }}</span>
 
-                    <!-- Summary Section -->
-                    <div class="mt-4 bg-white border border-gray-300 rounded-lg overflow-hidden">
+                    <!-- Summary Section (dengan pembatas vertikal) -->
+                    <div class="mt-4 bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-700 dark:to-gray-600 border border-gray-200 dark:border-gray-600 rounded-lg overflow-hidden">
                         <!-- Total Row -->
-                        <div class="grid grid-cols-12 bg-gray-50 border-b border-gray-300">
-                            <div class="col-span-9 p-3 text-center font-medium text-gray-700">Total</div>
-                            <div class="col-span-2 p-3 border-l border-gray-300 text-right font-medium text-gray-700">
+                        <div class="flex justify-between items-center border-b border-gray-300 dark:border-gray-500">
+                            <div class="p-3 text-center font-medium text-gray-700 dark:text-gray-300 w-full">Total</div>
+                            <div class="p-3 text-right font-medium text-gray-700 dark:text-gray-300 min-w-[204px] border-l border-gray-300 dark:border-gray-500">
                                 {{ formatCurrency(totalJob) }}
                             </div>
                         </div>
 
                         <!-- Discount Row -->
-                        <div class="grid grid-cols-12 bg-gray-50 border-b border-gray-300 items-center">
-                            <div class="col-span-9 p-3 text-center font-medium text-gray-700 flex justify-center items-center">
+                        <div class="flex justify-between items-center border-b border-gray-300 dark:border-gray-500 bg-white dark:bg-gray-800">
+                            <div class="p-3 flex items-center justify-center text-center font-medium text-gray-700 dark:text-gray-300 w-full">
                                 <span>Diskon</span>
-                                <div class="flex items-center gap-2 ml-2">
-                                    <Dropdown v-model="form.discount_type" :options="discountOptions" optionLabel="label" optionValue="value" placeholder="Pilih Tipe" class="w-32" />
+                                <div class="flex items-center gap-2 ml-3">
+                                    <Dropdown v-model="form.discount_type" :options="discountOptions" optionLabel="label" optionValue="value" placeholder="Tipe" class="w-28 text-xs" />
                                     <InputNumber
                                         v-model="form.discount_value"
                                         :minFractionDigits="0"
@@ -212,67 +250,67 @@
                                         :suffix="form.discount_type === 'percentage' ? '%' : ''"
                                         :min="0"
                                         :max="form.discount_type === 'percentage' ? 100 : null"
-                                        class="w-32"
+                                        class="w-24"
                                     />
                                 </div>
                             </div>
-                            <div class="col-span-2 p-3 border-l border-gray-300 text-right font-medium text-gray-700">
+                            <div class="p-3 text-right font-medium text-gray-700 dark:text-gray-300 min-w-[204px] border-l border-gray-300 dark:border-gray-500">
                                 {{ formatCurrency(discountAmount) }}
                             </div>
                         </div>
 
                         <!-- Subtotal After Discount Row -->
-                        <div class="grid grid-cols-12 bg-white border-b border-gray-300">
-                            <div class="col-span-9 p-3 text-center font-medium text-gray-700">Sub Total Setelah Diskon</div>
-                            <div class="col-span-2 p-3 border-l border-gray-300 text-right font-medium text-gray-700">
+                        <div class="flex justify-between items-center border-b border-gray-300 dark:border-gray-500">
+                            <div class="p-3 text-center font-medium text-gray-700 dark:text-gray-300 w-full">Sub Total Setelah Diskon</div>
+                            <div class="p-3 text-right font-medium text-gray-700 dark:text-gray-300 min-w-[204px] border-l border-gray-300 dark:border-gray-500">
                                 {{ formatCurrency(subtotalAfterDiscount) }}
                             </div>
                         </div>
 
                         <!-- PPN Row -->
-                        <div class="grid grid-cols-12 bg-gray-50 border-b border-gray-300 items-center">
-                            <div class="col-span-9 p-3 text-center font-medium text-gray-700 flex justify-center items-center">
+                        <div class="flex justify-between items-center border-b border-gray-300 dark:border-gray-500 bg-white dark:bg-gray-800">
+                            <div class="p-3 flex items-center justify-center text-center font-medium text-gray-700 dark:text-gray-300 w-full">
                                 <span>PPN</span>
-                                <InputGroup class="w-32 ml-2">
+                                <InputGroup class="w-28 ml-3">
                                     <InputNumber v-model="form.ppn_percent" :min="0" :max="100" placeholder="11" class="text-center" />
                                     <InputGroupAddon>%</InputGroupAddon>
                                 </InputGroup>
                             </div>
-                            <div class="col-span-2 p-3 border-l border-gray-300 text-right font-medium text-gray-700">
+                            <div class="p-3 text-right font-medium text-gray-700 dark:text-gray-300 min-w-[204px] border-l border-gray-300 dark:border-gray-500">
                                 {{ formatCurrency(ppnValue) }}
                             </div>
                         </div>
 
                         <!-- Grand Total Row -->
-                        <div class="grid grid-cols-12 bg-gray-100">
-                            <div class="col-span-9 p-3 text-center font-bold text-gray-800">Grand Total</div>
-                            <div class="col-span-2 p-3 border-l border-gray-300 text-right font-bold text-gray-800">
+                        <div class="flex justify-between items-center bg-gradient-to-r from-green-500 to-green-600 text-white">
+                            <div class="p-4 text-center font-bold w-full">Grand Total</div>
+                            <div class="p-4 text-right font-bold text-lg min-w-[204px] border-l border-green-400">
                                 {{ formatCurrency(grandTotal) }}
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Pengajuan Termin Pembayaran -->
-                <div class="flex flex-col">
+                <!-- Pengajuan Termin Pembayaran Card -->
+                <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
                     <div class="flex justify-between items-center mb-4">
-                        <label class="required font-medium">Pengajuan Termin Pembayaran</label>
-                        <Button label="Tambah Termin" icon="pi pi-plus" size="small" @click="addTermin" />
+                        <h3 class="text-lg font-medium text-gray-800 dark:text-gray-200 flex items-center">Pengajuan Termin Pembayaran</h3>
+                        <Button label="Tambah Termin" icon="pi pi-plus" severity="info" size="small" @click="addTermin" />
                     </div>
 
-                    <div class="border rounded overflow-hidden">
+                    <div class="border border-gray-200 dark:border-gray-600 rounded-lg overflow-hidden">
                         <table class="w-full text-sm">
-                            <thead class="bg-gray-100">
+                            <thead class="bg-gray-50 dark:bg-gray-700">
                                 <tr>
                                     <th class="p-3 text-left font-medium" style="width: 60px">No.</th>
                                     <th class="p-3 text-left font-medium">Termin</th>
-                                    <th class="p-3 text-left font-medium" style="width: 150px">Persentase.</th>
+                                    <th class="p-3 text-left font-medium" style="width: 150px">Persentase</th>
                                     <th class="p-3 text-left font-medium">Keterangan</th>
                                     <th class="p-3 text-left font-medium" style="width: 80px">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr v-for="(term, idx) in form.termins" :key="idx" class="border-t">
+                                <tr v-for="(term, idx) in form.termins" :key="idx" class="border-t border-gray-200 dark:border-gray-600">
                                     <td class="p-3">{{ idx + 1 }}</td>
                                     <td class="p-3">
                                         <InputText v-model="term.nama_termin" placeholder="Termin" class="w-full border-0 bg-transparent" />
@@ -290,27 +328,29 @@
                             </tbody>
                         </table>
                     </div>
-                    <span v-if="fieldErrors.termins" class="text-red-500 text-xs mt-1">{{ fieldErrors.termins }}</span>
+                    <span v-if="fieldErrors.termins" class="text-red-500 text-xs mt-2 block">{{ fieldErrors.termins }}</span>
                 </div>
 
-                <!-- Form Actions -->
-                <footer class="flex justify-end gap-3 mt-8 pt-4">
-                    <Button type="button" label="Kembali" severity="secondary" @click="router.push({ name: 'penawaran_list' })" />
-                    <Button type="button" :label="processing ? 'Menyimpan...' : 'Simpan'" :disabled="processing" @click="handleSubmit" />
-                </footer>
+                <!-- Sticky Form Actions -->
+                <div class="sticky bottom-0 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 p-4 -mx-4 -mb-4">
+                    <div class="flex justify-end gap-3">
+                        <Button type="button" label="Kembali" severity="secondary" icon="pi pi-arrow-left" @click="router.push({ name: 'penawaran_list' })" />
+                        <Button type="button" :label="processing ? 'Menyimpan...' : 'Simpan'" :disabled="processing" icon="pi pi-save" :loading="processing" @click="handleSubmit" />
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- Modal Client -->
+    <!-- Modal Client (keeping original structure) -->
     <Dialog v-model:visible="showClientModal" :style="{ width: '800px' }" header="Daftar Client" :modal="true">
         <div>
             <div class="flex justify-between items-center mb-4">
                 <!-- Show entries dropdown -->
                 <div class="flex items-center gap-2">
-                    <span class="text-sm text-gray-600">Show</span>
+                    <span class="text-sm text-gray-600 dark:text-gray-400">Show</span>
                     <Dropdown v-model="clientRowsPerPage" :options="[5, 10, 20]" @change="onClientRowsPerPageChange(clientRowsPerPage)" class="w-20" />
-                    <span class="text-sm text-gray-600">entries</span>
+                    <span class="text-sm text-gray-600 dark:text-gray-400">entries</span>
                 </div>
 
                 <!-- Search input -->
@@ -402,19 +442,31 @@ const fetchClientDetail = async (id) => {
     }
 };
 
+// Jenis Produk data
+const jenisProdukList = ref([]);
+const fetchJenisProduk = async () => {
+    try {
+        const response = await apiClient.get('/jenis-produk');
+        jenisProdukList.value = response.data.data || [];
+    } catch (error) {
+        console.error('Error fetching jenis produk:', error);
+        jenisProdukList.value = [];
+    }
+};
+
 const form = ref({
     type: 'DIM',
     no_surat: '',
     number: '',
     perihal: '',
     lampiran: '',
-    tanggal_terbit: '',
+    tanggal_terbit: new Date(),
     client_id: '',
     pic_name: '',
     pic_phone: '',
     project_name: '',
     tasks: [{ task: '', estimasi_waktu: '' }],
-    details: [{ modul: '', qty: 1, satuan: '', harga_satuan: null }],
+    details: [{ modul: '', qty: 1, satuan: '', harga_satuan: null, jenis_produk_id: null }],
     discount_type: null,
     discount_value: 0,
     ppn_percent: 11,
@@ -435,6 +487,41 @@ const clientRowsPerPage = ref(5);
 // Client Sorting variables
 const clientSortField = ref('name');
 const clientSortOrder = ref(1);
+
+/* =======================
+   DETAIL PEKERJAAN LOGIC
+=========================*/
+// Calculate row total, but if manual total is set, use it
+const calculateRowTotal = (detail) => {
+    if (detail.total_manual !== undefined && detail.total_manual !== null && detail.total_manual !== '') {
+        return parseFloat(detail.total_manual) || 0;
+    }
+    const qty = parseFloat(detail.qty) || 0;
+    const harga = parseFloat(detail.harga_satuan) || 0;
+    return qty * harga;
+};
+
+// Ketika input total manual, parsing angka dari format rupiah
+const handleTotalInput = (idx, value) => {
+    // Hapus karakter non-digit
+    const numeric = value.replace(/[^\d]/g, '');
+    if (!numeric) {
+        form.value.details[idx].total_manual = '';
+        form.value.details[idx].harga_satuan = '';
+    } else {
+        const val = parseInt(numeric, 10);
+        form.value.details[idx].total_manual = val;
+        form.value.details[idx].harga_satuan = val;
+    }
+    updateTotals();
+};
+
+const updateTotals = () => {
+    const subTotal = form.value.details.reduce((sum, detail) => {
+        return sum + calculateRowTotal(detail);
+    }, 0);
+    form.value.biaya = subTotal;
+};
 
 /* =======================
    CLIENT MODAL LOGIC
@@ -544,8 +631,13 @@ const removeTask = (idx) => {
 };
 
 const addDetail = () => {
-    form.value.details.push({ modul: '', qty: 1, satuan: '', harga_satuan: null });
+    form.value.details.push({ modul: '', qty: 1, satuan: '', harga_satuan: null, jenis_produk_id: null });
 };
+
+// Fetch initial data
+onMounted(() => {
+    fetchJenisProduk();
+});
 
 const removeDetail = (idx) => {
     if (form.value.details.length > 1) {
@@ -568,12 +660,15 @@ const discountOptions = ref([
     { label: 'Nominal', value: 'nominal' }
 ]);
 
-const totalJob = computed(() => {
-    return form.value.details.reduce((sum, job) => {
-        const qty = parseFloat(job.qty) || 0;
-        const harga = parseFloat(job.harga_satuan) || 0;
-        return sum + qty * harga;
-    }, 0);
+const totalJob = computed({
+    get: () => {
+        return form.value.details.reduce((sum, job) => {
+            return sum + calculateRowTotal(job);
+        }, 0);
+    },
+    set: (value) => {
+        form.value.biaya = value;
+    }
 });
 
 const discountAmount = computed(() => {
@@ -585,6 +680,10 @@ const discountAmount = computed(() => {
         return parseFloat(form.value.discount_value) || 0;
     }
 });
+
+const handleTotalChange = (value) => {
+    form.value.biaya = value;
+};
 
 const subtotalAfterDiscount = computed(() => {
     return totalJob.value - discountAmount.value;
@@ -779,7 +878,7 @@ onMounted(async () => {
 }
 .required::after {
     content: ' *';
-    color: #ef4444;
+    color: #ef4444; /* Ubah ke warna merah */
     font-weight: bold;
 }
 
@@ -790,13 +889,82 @@ onMounted(async () => {
 }
 
 .p-inputtext.border-0:focus {
-    border: 1px solid #10b981 !important;
-    box-shadow: 0 0 0 1px #10b981 !important;
+    border: 1px solid #22c55e !important;
+    box-shadow: 0 0 0 1px #22c55e !important;
 }
 
 /* Styling untuk client modal input readonly */
 .p-inputtext[readonly] {
-    background-color: #f9fafb;
+    background-color: #f9fafb !important;
     cursor: pointer;
+}
+
+/* Dark mode untuk readonly inputs */
+.dark .p-inputtext[readonly] {
+    background-color: #374151 !important;
+    color: #d1d5db !important;
+}
+
+/* Force dark mode styling untuk PrimeVue components */
+:global(.dark) .p-inputtext {
+    background-color: #1f2937 !important;
+    border-color: #4b5563 !important;
+    color: #f9fafb !important;
+}
+
+:global(.dark) .p-inputtext[readonly] {
+    background-color: #374151 !important;
+    color: #d1d5db !important;
+}
+
+:global(.dark) .p-inputtext:focus {
+    background-color: #1f2937 !important;
+    border-color: #10b981 !important;
+    box-shadow: 0 0 0 1px #10b981 !important;
+}
+
+/* Card hover effects */
+.bg-white.dark\\:bg-gray-800 {
+    transition: all 0.3s ease;
+}
+
+.bg-white.dark\\:bg-gray-800:hover {
+    box-shadow:
+        0 4px 6px -1px rgba(0, 0, 0, 0.1),
+        0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+/* Smooth transitions */
+* {
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+/* Custom hijau muda for info buttons (PrimeVue .p-button-info) */
+.p-button-info,
+.p-button.p-button-info,
+.p-button.p-button-info:enabled {
+    background: #4ade80 !important; /* hijau muda */
+    border-color: #4ade80 !important;
+    color: #fff !important;
+}
+.p-button-info:hover,
+.p-button.p-button-info:hover:enabled {
+    background: #22c55e !important; /* hijau lebih tua saat hover */
+    border-color: #22c55e !important;
+}
+
+/* Custom hijau muda for icon-only buttons (search, dsb) if needed */
+.p-button-icon-only,
+.p-button.p-button-icon-only {
+    background: #4ade80 !important;
+    border-color: #4ade80 !important;
+    color: #fff !important;
+}
+.p-button-icon-only:hover,
+.p-button.p-button-icon-only:hover:enabled {
+    background: #22c55e !important;
+    border-color: #22c55e !important;
 }
 </style>

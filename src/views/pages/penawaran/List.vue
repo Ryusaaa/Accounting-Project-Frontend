@@ -25,13 +25,15 @@ const sortOrder = ref(null);
 const statusOptions = [
     { label: 'Semua', value: null },
     { label: 'Release', value: 'release' },
-    { label: 'Draft', value: 'draft' }
+    { label: 'Draft', value: 'draft' },
+    { label: 'Void', value: 'void' }
 ];
 
 // Computed untuk data yang akan ditampilkan di DataTable
 // Filter berdasarkan is_active dan sebagai fallback juga filter status di frontend
 const displayedData = computed(() => {
-    let filtered = penawaranData.value.filter((item) => item.is_active !== 0);
+    // Tampilkan semua penawaran yang is_active !== 0 atau status void
+    let filtered = penawaranData.value.filter((item) => item.is_active !== 0 || item.status === 'void');
 
     // Fallback filter status di frontend jika backend belum handle
     if (statusFilter.value) {
@@ -46,15 +48,20 @@ const displayedData = computed(() => {
         );
     }
 
-    // Sort data: Release items first, then draft items
+    // Sort: draft first, then release, then void, lalu lainnya
+    const statusOrder = {
+        draft: 0,
+        release: 1,
+        void: 2
+    };
     filtered.sort((a, b) => {
-        if (a.status === 'release' && b.status !== 'release') {
-            return -1; // a comes first
+        const getOrder = (status) => (statusOrder[status] !== undefined ? statusOrder[status] : 3);
+        const orderA = getOrder(a.status);
+        const orderB = getOrder(b.status);
+        if (orderA !== orderB) {
+            return orderA - orderB;
         }
-        if (a.status !== 'release' && b.status === 'release') {
-            return 1; // b comes first
-        }
-        return 0; // maintain original order for same status
+        return 0;
     });
 
     return filtered;
@@ -387,7 +394,11 @@ async function releasePenawaran(id) {
                 </template>
 
                 <template #empty>
-                    <div class="text-center">Data penawaran tidak ditemukan.</div>
+                    <div class="text-center py-4">
+                        <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
+                        <p class="text-gray-600">Data Penawaran tidak ditemukan.</p>
+                        <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
+                    </div>
                 </template>
                 <template #loading>
                     <div class="text-center">Memuat Data Penawaran. Mohon tunggu...</div>
@@ -460,18 +471,7 @@ async function releasePenawaran(id) {
         </div>
 
         <!-- Modal Konfirmasi Hapus -->
-        <Dialog
-            :visible="showConfirm"
-            :style="{ width: '450px' }"
-            header="Konfirmasi Hapus"
-            :modal="true"
-            :closable="true"
-            @hide="
-                () => {
-                    showConfirm = false;
-                }
-            "
-        >
+        <Dialog v-model:visible="showConfirm" :style="{ width: '450px' }" header="Konfirmasi Hapus" :modal="true" :closable="true">
             <div class="flex items-center gap-4">
                 <i class="pi pi-exclamation-triangle !text-3xl" />
                 <span v-if="penawaranToDelete">
@@ -486,18 +486,7 @@ async function releasePenawaran(id) {
         </Dialog>
 
         <!-- Modal Konfirmasi Release -->
-        <Dialog
-            :visible="showConfirmRelease"
-            :style="{ width: '450px' }"
-            header="Konfirmasi Release"
-            :modal="true"
-            :closable="true"
-            @hide="
-                () => {
-                    showConfirmRelease = false;
-                }
-            "
-        >
+        <Dialog v-model:visible="showConfirmRelease" :style="{ width: '450px' }" header="Konfirmasi Release" :modal="true" :closable="true">
             <div class="flex items-center gap-4">
                 <i class="pi pi-check-circle !text-3xl text-green-500" />
                 <span v-if="penawaranToRelease">

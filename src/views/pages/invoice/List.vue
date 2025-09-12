@@ -37,9 +37,34 @@ const statusOptions = [
     { label: 'Draft', value: 'draft' }
 ];
 
+// State modal confirm release
+const showConfirmRelease = ref(false);
+const invoiceToRelease = ref(null);
+
 // Computed untuk data yang akan ditampilkan di DataTable
 const displayedData = computed(() => {
-    let filtered = invoiceData.value.filter((item) => item.is_active !== 0);
+    // Tampilkan semua invoice yang is_active !== 0 atau status void
+    let filtered = invoiceData.value.filter((item) => item.is_active !== 0 || item.status === 'void');
+
+    // Update status overdue jika sudah melewati jatuh tempo dan status masih unpaid
+    const now = new Date();
+    filtered = filtered.map((item) => {
+        // Cek status unpaid dan ada jatuh tempo (baik tipe hari atau date)
+        if (item.status === 'unpaid') {
+            let dueDate = null;
+            if (item.jatuh_tempo_date) {
+                dueDate = new Date(item.jatuh_tempo_date);
+            } else if (item.tanggal && item.jatuh_tempo_days) {
+                // tanggal = tanggal terbit, jatuh_tempo_days = integer
+                const tgl = new Date(item.tanggal);
+                dueDate = new Date(tgl.getTime() + (parseInt(item.jatuh_tempo_days, 10) || 0) * 24 * 60 * 60 * 1000);
+            }
+            if (dueDate && now > dueDate) {
+                return { ...item, status: 'overdue' };
+            }
+        }
+        return item;
+    });
 
     // Filter status di frontend
     if (statusFilter.value) {
@@ -53,6 +78,24 @@ const displayedData = computed(() => {
             (item) => item.no_invoice?.toLowerCase().includes(searchLower) || item.penawaran?.toLowerCase().includes(searchLower) || item.client?.toLowerCase().includes(searchLower) || item.pic?.toLowerCase().includes(searchLower)
         );
     }
+
+    // Custom sort: draft first, then unpaid, then overdue, then others, then paid at the end
+    const statusOrder = {
+        draft: 0,
+        unpaid: 1,
+        overdue: 2,
+        // other statuses (not explicitly listed) will be 3
+        paid: 4
+    };
+    filtered.sort((a, b) => {
+        const getOrder = (status) => (statusOrder[status] !== undefined ? statusOrder[status] : 3);
+        const orderA = getOrder(a.status);
+        const orderB = getOrder(b.status);
+        if (orderA !== orderB) {
+            return orderA - orderB;
+        }
+        return 0; // maintain original order for same status
+    });
 
     return filtered;
 });
@@ -142,6 +185,11 @@ const confirmPaid = (item) => {
     showConfirmPaid.value = true;
 };
 
+const confirmRelease = (item) => {
+    invoiceToRelease.value = item;
+    showConfirmRelease.value = true;
+};
+
 const onDelete = async () => {
     if (!invoiceToDelete.value?.id) return;
     loading.value = true;
@@ -194,6 +242,35 @@ const onPaid = async () => {
     } finally {
         showConfirmPaid.value = false;
         invoiceToPaid.value = null;
+        loading.value = false;
+    }
+};
+
+const onRelease = async () => {
+    if (!invoiceToRelease.value?.id) return;
+    loading.value = true;
+    try {
+        // Use dedicated release endpoint
+        await axios.patch(`/invoices/${invoiceToRelease.value.id}/release`);
+        await loadData(); // Reload the data after successful release
+
+        toast.add({
+            severity: 'success',
+            summary: 'Berhasil',
+            detail: 'Invoice berhasil direlease',
+            life: 2000
+        });
+    } catch (error) {
+        console.error('Error releasing:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: error?.response?.data?.message || 'Gagal release invoice',
+            life: 3000
+        });
+    } finally {
+        showConfirmRelease.value = false;
+        invoiceToRelease.value = null;
         loading.value = false;
     }
 };
@@ -393,17 +470,22 @@ const exportPDF = async (id) => {
 
                 <Column field="status" header="Status" sortable style="min-width: 7rem; white-space: nowrap">
                     <template #body="slotProps">
-                        <Tag :value="slotProps.data.status.toUpperCase()" :severity="getStatusSeverity(slotProps.data.status)" class="text-xs font-semibold" />
+                        <Tag
+                            :value="slotProps.data.status.toUpperCase()"
+                            :severity="slotProps.data.status === 'unpaid' ? null : getStatusSeverity(slotProps.data.status)"
+                            :style="slotProps.data.status === 'unpaid' ? 'background-color: #fff1a1 ; color: #c2b151; border-color: #eab308;' : ''"
+                            class="text-xs font-semibold"
+                        />
                     </template>
                 </Column>
 
-                <Column header="Aksi" style="min-width: 12rem; text-align: left; white-space: nowrap">
+                <Column header="Aksi" style="min-width: 14rem; text-align: left; white-space: nowrap">
                     <template #body="slotProps">
                         <div class="flex gap-2">
                             <!-- Tombol Detail -->
                             <Button icon="pi pi-eye" outlined rounded severity="info" size="small" title="Lihat Detail" @click="router.push({ name: 'invoice_detail', params: { id: slotProps.data.id } })" v-if="hasPermission('invoice.detail')" />
 
-                            <!-- Tombol Edit - Fixed Condition -->
+                            <!-- Tombol Edit - hanya untuk draft dan unpaid -->
                             <Button
                                 icon="pi pi-pencil"
                                 outlined
@@ -415,22 +497,31 @@ const exportPDF = async (id) => {
                                 v-if="hasPermission('invoice.edit') && slotProps.data.is_active && slotProps.data.status !== 'paid'"
                             />
 
-                            <!-- Tombol Export PDF -->
-                            <Button icon="pi pi-file-pdf" outlined rounded severity="secondary" size="small" title="Export PDF" @click="exportPDF(slotProps.data.id)" v-if="hasPermission('invoice.print')" />
-
-                            <!-- Tombol Mark as Paid -->
+                            <!-- Tombol Release - hanya untuk draft -->
                             <Button
                                 icon="pi pi-check"
                                 outlined
                                 rounded
-                                severity="success"
+                                severity="help"
                                 size="small"
-                                title="Mark as Paid"
-                                @click="confirmPaid(slotProps.data)"
-                                v-if="hasPermission('invoice.paid') && (slotProps.data.status === 'unpaid' || slotProps.data.status === 'overdue') && slotProps.data.is_active"
+                                title="Release Invoice"
+                                @click="confirmRelease(slotProps.data)"
+                                v-if="hasPermission('invoice.release') && slotProps.data.is_active && slotProps.data.status === 'draft'"
                             />
 
-                            <!-- Tombol Delete -->
+                            <!-- Tombol Export PDF - hanya untuk yang sudah direlease -->
+                            <Button
+                                icon="pi pi-file-pdf"
+                                outlined
+                                rounded
+                                severity="secondary"
+                                size="small"
+                                title="Export PDF"
+                                @click="exportPDF(slotProps.data.id)"
+                                v-if="hasPermission('invoice.print') && ['unpaid', 'paid', 'overdue'].includes(slotProps.data.status)"
+                            />
+
+                            <!-- Tombol Delete - hanya untuk draft dan unpaid -->
                             <Button
                                 icon="pi pi-trash"
                                 outlined
@@ -451,7 +542,7 @@ const exportPDF = async (id) => {
         </div>
 
         <!-- Modal Konfirmasi Hapus -->
-        <Dialog :visible="showConfirm" :style="{ width: '450px' }" header="Konfirmasi Hapus" :modal="true" :closable="true" @hide="showConfirm = false">
+        <Dialog v-model:visible="showConfirm" :style="{ width: '450px' }" header="Konfirmasi Hapus" :modal="true" :closable="true">
             <div class="flex items-center gap-4">
                 <i class="pi pi-exclamation-triangle text-3xl text-orange-500" />
                 <span v-if="invoiceToDelete">
@@ -469,7 +560,7 @@ const exportPDF = async (id) => {
         </Dialog>
 
         <!-- Modal Konfirmasi Mark as Paid -->
-        <Dialog :visible="showConfirmPaid" :style="{ width: '450px' }" header="Konfirmasi Pembayaran" :modal="true" :closable="true" @hide="showConfirmPaid = false">
+        <Dialog v-model:visible="showConfirmPaid" :style="{ width: '450px' }" header="Konfirmasi Pembayaran" :modal="true" :closable="true">
             <div class="flex items-center gap-4">
                 <i class="pi pi-check-circle text-3xl text-green-500" />
                 <span v-if="invoiceToPaid">
@@ -482,6 +573,24 @@ const exportPDF = async (id) => {
             <template #footer>
                 <Button label="Batal" icon="pi pi-times" text @click="showConfirmPaid = false" />
                 <Button label="Ya, Tandai Sudah Dibayar" icon="pi pi-check" severity="success" @click="onPaid" :disabled="loading" />
+            </template>
+        </Dialog>
+
+        <!-- Modal Konfirmasi Release -->
+        <Dialog v-model:visible="showConfirmRelease" :style="{ width: '450px' }" header="Konfirmasi Release" :modal="true" :closable="true" @hide="showConfirmRelease = false">
+            <div class="flex items-center gap-4">
+                <i class="pi pi-check-circle text-3xl text-green-500" />
+                <span v-if="invoiceToRelease">
+                    Apakah anda yakin ingin merelease invoice
+                    <b>{{ invoiceToRelease.no_invoice }}</b
+                    >?
+                    <br />
+                    <small class="text-gray-500">Status akan berubah menjadi UNPAID setelah direlease dan invoice dapat dicetak.</small>
+                </span>
+            </div>
+            <template #footer>
+                <Button label="Batal" icon="pi pi-times" text @click="showConfirmRelease = false" />
+                <Button label="Ya, Release" icon="pi pi-check" severity="success" @click="onRelease" :disabled="loading" />
             </template>
         </Dialog>
     </div>

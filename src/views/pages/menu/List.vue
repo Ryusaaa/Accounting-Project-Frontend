@@ -1,9 +1,9 @@
 <script setup>
-import { ref, watch, onMounted } from 'vue';
 import apiClient from '@/axios';
-import { useRouter } from 'vue-router';
-import { useToast } from 'primevue/usetoast';
 import { hasPermission } from '@/store/permission';
+import { useToast } from 'primevue/usetoast';
+import { onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 
 const menuData = ref(null);
 const menuTotal = ref(0);
@@ -153,7 +153,7 @@ onMounted(() => {
                     </template>
                 </Column>
             </DataTable>
-            <Dialog :visible="deleteMenuDialog" :style="{ width: '450px' }" header="Confirm" :modal="true">
+            <Dialog v-model:visible="deleteMenuDialog" :style="{ width: '450px' }" header="Confirm" :modal="true">
                 <div class="flex items-center gap-4">
                     <i class="pi pi-exclamation-triangle !text-3xl" />
                     <span v-if="menu"

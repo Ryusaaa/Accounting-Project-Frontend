@@ -8,7 +8,7 @@
                         <h1 class="text-2xl font-semibold text-gray-900 mb-1">Detail Invoice</h1>
                         <p class="text-gray-600">Informasi lengkap invoice</p>
                     </div>
-                    <Tag :value="data?.status?.toUpperCase() || 'DRAFT'" :severity="getStatusSeverity(data?.status)" />
+                    <Tag :value="data?.status?.toUpperCase() || 'DRAFT'" :severity="getStatusSeverity(data?.status)" :style="data?.status === 'unpaid' ? 'background-color: #fff1a1; color: #c2b151; border-color: #eab308;' : ''" />
                 </div>
             </div>
 
@@ -141,9 +141,16 @@
 
                 <!-- Action Buttons -->
                 <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                    <div class="flex flex-col sm:flex-row justify-end gap-3">
-                        <Button type="button" icon="pi pi-arrow-left" label="Kembali" severity="secondary" @click="router.push({ name: 'invoice_list' })" />
-                        <Button v-if="canEdit" type="button" icon="pi pi-pencil" label="Edit" @click="router.push({ name: 'invoice_edit', params: { id: data.id } })" />
+                    <div class="flex flex-col sm:flex-row justify-between items-center">
+                        <!-- Left side - Action buttons -->
+                        <div class="mt-3 sm:mt-0">
+                            <Button type="button" icon="pi pi-arrow-left" label="Kembali" severity="secondary" @click="router.push({ name: 'invoice_list' })" />
+                        </div>
+                        <!-- Right side - Back button -->
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <Button type="button" icon="pi pi-file-pdf" label="Export PDF" severity="danger" @click="exportPDF(data.id)" :loading="exportLoading" />
+                            <Button v-if="canEdit" type="button" icon="pi pi-pencil" label="Edit" severity="success" @click="router.push({ name: 'invoice_edit', params: { id: data.id } })" />
+                        </div>
                     </div>
                 </div>
             </div>
@@ -163,14 +170,17 @@
 import axios from '@/axios';
 import Button from 'primevue/button';
 import Tag from 'primevue/tag';
+import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 const router = useRouter();
 const route = useRoute();
+const toast = useToast();
 const id = route.params?.id;
 const errorMessage = ref('');
 const data = ref(null);
+const exportLoading = ref(false);
 
 const formatCurrency = (amount) => {
     if (!amount || amount === 0) return 'Rp 0';
@@ -219,6 +229,51 @@ const loadData = async () => {
     }
 };
 
+const exportPDF = async (id) => {
+    try {
+        exportLoading.value = true;
+        const response = await axios.get(`/invoices/${id}/export-pdf`, {
+            responseType: 'blob',
+            timeout: 30000 // 30 seconds timeout for PDF generation
+        });
+
+        // Create blob and download link
+        const blob = new Blob([response.data], { type: 'application/pdf' });
+        const fileURL = window.URL.createObjectURL(blob);
+
+        // Create sanitized filename using invoice number
+        const sanitizedFilename = data.value.no_invoice.replace(/[/\\:*?"<>|]/g, '-');
+
+        // Create and trigger download
+        const link = document.createElement('a');
+        link.href = fileURL;
+        link.download = `invoice-${sanitizedFilename}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+
+        // Cleanup
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(fileURL);
+
+        toast.add({
+            severity: 'success',
+            summary: 'Berhasil',
+            detail: 'PDF berhasil di-export',
+            life: 3000
+        });
+    } catch (error) {
+        console.error('Error exporting PDF:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Gagal mengexport PDF',
+            life: 5000
+        });
+    } finally {
+        exportLoading.value = false;
+    }
+};
+
 onMounted(() => {
     loadData();
 });
@@ -230,6 +285,41 @@ onMounted(() => {
     transition:
         background-color 0.15s ease-in-out,
         color 0.15s ease-in-out;
+}
+
+/* Focus states for accessibility */
+button:focus,
+.btn:focus {
+    outline: 2px solid var(--color-primary, #3b82f6);
+    outline-offset: 2px;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .grid-cols-12 > div {
+        font-size: 0.875rem;
+        padding: 0.5rem;
+    }
+}
+
+@media (max-width: 640px) {
+    .p-6 {
+        padding: 1rem;
+    }
+
+    .text-2xl {
+        font-size: 1.25rem;
+    }
+
+    .flex.gap-3 {
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .flex.gap-3 button {
+        width: 100%;
+        justify-content: center;
+    }
 }
 
 /* Print optimization */
@@ -252,5 +342,33 @@ onMounted(() => {
 /* Clean hover effects */
 .hover\:bg-gray-50:hover {
     background-color: #f9fafb;
+}
+
+/* Button styles */
+button[disabled] {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.bg-green-600:hover {
+    background-color: #059669;
+}
+
+.bg-green-700:hover {
+    background-color: #047857;
+}
+
+.disabled\:bg-gray-400:disabled {
+    background-color: #9ca3af;
+    cursor: not-allowed;
+}
+
+.disabled\:bg-gray-100:disabled {
+    background-color: #f3f4f6;
+    cursor: not-allowed;
+}
+
+.disabled\:text-gray-400:disabled {
+    color: #9ca3af;
 }
 </style>

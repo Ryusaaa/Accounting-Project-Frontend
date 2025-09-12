@@ -349,7 +349,11 @@ const clearDateRange = () => {
                 </template>
 
                 <template #empty>
-                    <div class="text-center">Data jurnal tidak ditemukan.</div>
+                    <div class="text-center py-4">
+                        <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
+                        <p class="text-gray-600">Data Jurnal Umum tidak ditemukan.</p>
+                        <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
+                    </div>
                 </template>
                 <template #loading>
                     <div class="text-center">Memuat Data Jurnal. Mohon tunggu...</div>
@@ -392,21 +396,12 @@ const clearDateRange = () => {
                             outlined
                             rounded
                             severity="success"
-                            class="p-button-text p-button-sm mr-2"
+                            class="p-button-sm mr-2"
                             title="Edit"
                             @click="router.push({ name: 'jurnal-umum-edit', params: { id: slotProps.data.journal_id } })"
                             v-if="hasPermission('jurnal-umum.edit') && slotProps.data.is_active"
                         />
-                        <Button
-                            icon="pi pi-trash"
-                            outlined
-                            rounded
-                            severity="danger"
-                            class="p-button-text p-button-sm"
-                            title="Nonaktifkan"
-                            @click="confirmDeactivate(slotProps.data)"
-                            v-if="hasPermission('jurnal-umum.delete') && slotProps.data.is_active"
-                        />
+                        <Button icon="pi pi-trash" outlined rounded severity="danger" class="p-button-sm" title="Nonaktifkan" @click="confirmDeactivate(slotProps.data)" v-if="hasPermission('jurnal-umum.delete') && slotProps.data.is_active" />
                         <span v-if="!slotProps.data.is_active" class="text-xs text-red-500">Nonaktif</span>
                     </template>
                 </Column>
@@ -429,18 +424,7 @@ const clearDateRange = () => {
         </div>
 
         <!-- Modal Konfirmasi Nonaktif -->
-        <Dialog
-            :visible="showConfirm"
-            :style="{ width: '450px' }"
-            header="Konfirmasi Nonaktifkan"
-            :modal="true"
-            :closable="true"
-            @hide="
-                () => {
-                    showConfirm = false;
-                }
-            "
-        >
+        <Dialog v-model:visible="showConfirm" :style="{ width: '450px' }" header="Konfirmasi Nonaktifkan" :modal="true" :closable="true">
             <div class="flex items-center gap-4">
                 <i class="pi pi-exclamation-triangle !text-3xl" />
                 <span v-if="jurnalToDeactivate">

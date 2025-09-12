@@ -250,26 +250,29 @@
                     </div>
                 </div>
 
-                <!-- Action Buttons - UPDATED -->
+                <!-- Action Buttons - UPDATED WITH PDF EXPORT -->
                 <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                        <div class="flex justify-end space-x-4">
+                        <!-- Left side - Create Invoice and Export PDF buttons -->
+                        <div class="flex flex-col sm:flex-row justify-start gap-3">
+                            <Button type="button" icon="pi pi-arrow-left" label="Kembali" severity="secondary" @click="router.push({ name: 'penawaran_list' })" />
+                        </div>
+
+                        <!-- Right side - Edit and Back buttons -->
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <Button type="button" icon="pi pi-file-pdf" label="Export PDF" severity="danger" @click="exportPDF(data.id)" :loading="exportLoading" />
                             <button
                                 v-if="data?.status === 'release'"
                                 @click="createInvoice"
                                 :disabled="isCreatingInvoice"
-                                class="inline-flex items-center gap-2 px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-500 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:bg-gray-400"
+                                class="inline-flex items-center gap-2 px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-500 hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:bg-gray-400"
                             >
                                 <i class="pi pi-file-edit text-sm"></i>
                                 <span v-if="isCreatingInvoice">Memproses...</span>
                                 <span v-else>Buat Invoice</span>
                             </button>
-                        </div>
 
-                        <!-- Right side - Edit and Cancel buttons -->
-                        <div class="flex flex-col sm:flex-row gap-3">
-                            <Button type="button" icon="pi pi-arrow-left" label="Kembali" severity="secondary" @click="router.push({ name: 'penawaran_list' })" />
-                            <Button type="button" icon="pi pi-pencil" label="Edit" @click="router.push({ name: 'penawaran_edit' })" />
+                            <Button type="button" icon="pi pi-pencil" label="Edit" @click="router.push({ name: 'penawaran_edit', params: { id: data.id } })" v-if="data?.status !== 'release'" />
                         </div>
                     </div>
                 </div>
@@ -288,15 +291,18 @@
 
 <script setup>
 import apiClient from '@/axios';
+import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 const router = useRouter();
 const route = useRoute();
+const toast = useToast();
 const id = route.params?.id;
 const errorMessage = ref('');
 const data = ref(null);
 const isCreatingInvoice = ref(false);
+const isExportingPdf = ref(false);
 
 const formatCurrency = (amount) => {
     if (!amount || amount === 0) return 'Rp 0';
@@ -350,19 +356,99 @@ const createInvoice = () => {
 
     isCreatingInvoice.value = true;
 
-    // Navigate to invoice create form with penawaran ID as query parameter
-    router.push({
-        name: 'invoice_add',
-        query: {
-            penawaran_id: data.value.id,
-            from: 'penawaran_detail'
-        }
-    });
+    router
+        .push({
+            name: 'invoice_add',
+            query: {
+                penawaran_id: data.value.id,
+                from: 'penawaran_detail'
+            }
+        })
+        .then(() => {
+            // Scroll ke atas setelah navigasi
+            window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+        });
 
     // Reset loading state after a short delay (router navigation)
     setTimeout(() => {
         isCreatingInvoice.value = false;
     }, 500);
+};
+
+const exportPDF = async () => {
+    if (!data.value?.id) return;
+
+    try {
+        isExportingPdf.value = true;
+
+        const token = localStorage.getItem('token');
+
+        // Gunakan axios untuk request dengan proper headers
+        const response = await apiClient.get(`/penawarans/${data.value.id}/export-pdf`, {
+            responseType: 'blob', // Penting untuk PDF
+            headers: {
+                Authorization: `Bearer ${token}`,
+                Accept: 'application/pdf'
+            }
+        });
+
+        // Buat blob URL untuk PDF
+        const blob = new Blob([response.data], { type: 'application/pdf' });
+        const url = window.URL.createObjectURL(blob);
+
+        // Buat link untuk download
+        const link = document.createElement('a');
+        link.href = url;
+
+        // Generate filename berdasarkan no_surat atau ID
+        const filename = data.value.no_surat ? `penawaran-${data.value.no_surat.replace(/[/\\:*?"<>|]/g, '-')}.pdf` : `penawaran-${data.value.id}.pdf`;
+
+        link.setAttribute('download', filename);
+        document.body.appendChild(link);
+
+        // Trigger download
+        link.click();
+
+        // Cleanup
+        link.remove();
+        window.URL.revokeObjectURL(url);
+
+        toast.add({
+            severity: 'success',
+            summary: 'Berhasil',
+            detail: 'PDF berhasil diunduh',
+            life: 3000
+        });
+    } catch (err) {
+        console.error('Error generating PDF:', err);
+
+        let errorMessage = 'Gagal mengexport PDF';
+
+        // Handle different error types
+        if (err.response?.status === 401) {
+            errorMessage = 'Sesi login telah berakhir. Silakan login ulang.';
+        } else if (err.response?.status === 404) {
+            errorMessage = 'Data penawaran tidak ditemukan';
+        } else if (err.response?.status === 500) {
+            errorMessage = 'Terjadi kesalahan server. Silakan coba lagi.';
+        } else if (err.response?.data) {
+            // Try to parse error message from response
+            if (typeof err.response.data === 'string') {
+                errorMessage = err.response.data;
+            } else if (err.response.data.message) {
+                errorMessage = err.response.data.message;
+            }
+        }
+
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: errorMessage,
+            life: 5000
+        });
+    } finally {
+        isExportingPdf.value = false;
+    }
 };
 
 const loadData = async () => {
@@ -443,6 +529,10 @@ button:focus,
     background-color: #f9fafb;
 }
 
+.hover\:bg-gray-50:hover {
+    background-color: #f9fafb;
+}
+
 /* Subtle loading animation */
 @keyframes spin {
     to {
@@ -454,13 +544,59 @@ button:focus,
     animation: spin 1s linear infinite;
 }
 
-/* Green button hover effect */
+/* Button hover effects */
 .bg-green-600:hover {
     background-color: #059669;
+}
+
+.bg-green-700:hover {
+    background-color: #047857;
+}
+
+.hover\:bg-gray-50:hover {
+    background-color: #f9fafb;
 }
 
 .disabled\:bg-gray-400:disabled {
     background-color: #9ca3af;
     cursor: not-allowed;
+}
+
+.disabled\:bg-gray-100:disabled {
+    background-color: #f3f4f6;
+    cursor: not-allowed;
+}
+
+.disabled\:text-gray-400:disabled {
+    color: #9ca3af;
+}
+
+/* PDF Export button specific styles */
+.hover\:bg-gray-50:hover {
+    background-color: #f9fafb;
+    border-color: #d1d5db;
+}
+
+.focus\:ring-red-500:focus {
+    --tw-ring-color: #ef4444;
+}
+
+/* Loading state for buttons */
+button[disabled] {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+/* Improve button spacing on mobile */
+@media (max-width: 640px) {
+    .flex.gap-3 {
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .flex.gap-3 button {
+        width: 100%;
+        justify-content: center;
+    }
 }
 </style>

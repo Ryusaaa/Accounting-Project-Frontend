@@ -1,12 +1,29 @@
 <script setup>
 import apiClient from '@/axios';
-import { PaymentService } from '@/service/PaymentService';
 import { hasPermission } from '@/store/permission';
 import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
+import Dropdown from 'primevue/dropdown';
 import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+
+const statusLabels = {
+    validated: 'Validated',
+    unvalidated: 'Unvalidated',
+    pending: 'Pending',
+    rejected: 'Rejected',
+    inactive: 'Inactive',
+    void: 'Void'
+};
+
+const statusSeverity = {
+    validated: 'success', // hijau
+    pending: 'warning', // kuning
+    rejected: 'danger', // merah
+    inactive: 'secondary', // abu-abu
+    void: 'danger' // merah untuk void
+};
 
 // Untuk download file
 function downloadFile(blob, filename) {
@@ -20,63 +37,10 @@ function downloadFile(blob, filename) {
     window.URL.revokeObjectURL(url);
 }
 
-const exportExcel = async () => {
-    loading.value = true;
-    try {
-        const params = {
-            search: filters.value,
-            is_active: 1
-        };
-
-        // Add date range parameters
-        if (dateRange.value && dateRange.value.length === 2) {
-            params.start_date = formatDateForAPI(dateRange.value[0]);
-            params.end_date = formatDateForAPI(dateRange.value[1]);
-        }
-
-        const response = await apiClient.get('/payments/export', {
-            params: { ...params, format: 'excel' },
-            responseType: 'blob'
-        });
-        downloadFile(response.data, 'daftar-pembayaran.xlsx');
-        toast.add({ severity: 'success', summary: 'Export Excel', detail: 'File berhasil diunduh', life: 2000 });
-    } catch (error) {
-        toast.add({ severity: 'error', summary: 'Export Excel', detail: 'Gagal export Excel', life: 3000 });
-    } finally {
-        loading.value = false;
-    }
-};
-
-const exportPDF = async () => {
-    loading.value = true;
-    try {
-        const params = {
-            search: filters.value,
-            is_active: 1
-        };
-
-        // Add date range parameters
-        if (dateRange.value && dateRange.value.length === 2) {
-            params.start_date = formatDateForAPI(dateRange.value[0]);
-            params.end_date = formatDateForAPI(dateRange.value[1]);
-        }
-
-        const response = await apiClient.get('/payments/export', {
-            params: { ...params, format: 'pdf' },
-            responseType: 'blob'
-        });
-        downloadFile(response.data, 'daftar-pembayaran.pdf');
-        toast.add({ severity: 'success', summary: 'Export PDF', detail: 'File berhasil diunduh', life: 2000 });
-    } catch (error) {
-        toast.add({ severity: 'error', summary: 'Export PDF', detail: 'Gagal export PDF', life: 3000 });
-    } finally {
-        loading.value = false;
-    }
-};
-
 const pagination = ref({ page: 1, rows: 10 });
 const filters = ref('');
-const dateRange = ref(null); // Array [startDate, endDate]
+const statusFilter = ref('all'); // Filter status: 'all', 'validated', 'unvalidated', 'void'
+const dateRange = ref(null);
 const paymentData = ref([]);
 const paymentTotal = ref(0);
 const loading = ref(false);
@@ -104,7 +68,7 @@ const isDateInRange = (dateStr, startDate, endDate) => {
     // Set time to start/end of day for accurate comparison
     start.setHours(0, 0, 0, 0);
     end.setHours(23, 59, 59, 999);
-    date.setHours(12, 0, 0, 0); // Set to noon to avoid timezone issues
+    date.setHours(12, 0, 0, 0);
 
     return date >= start && date <= end;
 };
@@ -113,12 +77,17 @@ const isDateInRange = (dateStr, startDate, endDate) => {
 const filteredPaymentData = computed(() => {
     let data = paymentData.value;
 
+    // Filter by status
+    if (statusFilter.value !== 'all') {
+        data = data.filter((payment) => payment.status === statusFilter.value);
+    }
+
     // Filter date range
     if (dateRange.value && dateRange.value.length === 2) {
         const startDate = dateRange.value[0];
         const endDate = dateRange.value[1];
         data = data.filter((payment) => {
-            return isDateInRange(payment.payment_date, startDate, endDate);
+            return isDateInRange(payment.tanggal_pembayaran, startDate, endDate);
         });
     }
 
@@ -127,19 +96,29 @@ const filteredPaymentData = computed(() => {
         const search = filters.value.toLowerCase();
         data = data.filter(
             (payment) =>
-                (payment.transaction_no && payment.transaction_no.toLowerCase().includes(search)) ||
-                (payment.invoice_no && payment.invoice_no.toLowerCase().includes(search)) ||
-                (payment.customer?.name && payment.customer.name.toLowerCase().includes(search)) ||
-                (payment.customer?.code && payment.customer.code.toLowerCase().includes(search))
+                (payment.no_transaksi && payment.no_transaksi.toLowerCase().includes(search)) ||
+                (payment.invoice?.no_invoice && payment.invoice.no_invoice.toLowerCase().includes(search)) ||
+                (payment.client?.name && payment.client.name.toLowerCase().includes(search)) ||
+                (payment.client?.code && payment.client.code.toLowerCase().includes(search))
         );
     }
+
+    // Sort data by status priority
+    data.sort((a, b) => {
+        const statusPriority = {
+            unvalidated: 1,
+            validated: 2,
+            void: 3
+        };
+        return (statusPriority[a.status] || 999) - (statusPriority[b.status] || 999);
+    });
 
     return data;
 });
 
 // Grand total amount
 const grandTotalAmount = computed(() => {
-    return filteredPaymentData.value.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
+    return filteredPaymentData.value.reduce((sum, payment) => sum + (Number(payment.jumlah_pembayaran) || 0), 0);
 });
 
 const formatCurrency = (amount) => {
@@ -153,13 +132,58 @@ const formatCurrency = (amount) => {
 const getData = async () => {
     loading.value = true;
     try {
-        // Using dummy data for testing
-        const dummyData = PaymentService.getPaymentData();
-        paymentData.value = dummyData;
-        paymentTotal.value = dummyData.length;
+        const params = {
+            page: pagination.value.page,
+            per_page: pagination.value.rows,
+            search: filters.value || undefined
+        };
+
+        if (dateRange.value && dateRange.value.length === 2) {
+            params.start_date = formatDateForAPI(dateRange.value[0]);
+            params.end_date = formatDateForAPI(dateRange.value[1]);
+        }
+
+        if (sortField.value) {
+            params.sort_by = sortField.value;
+            params.sort_order = sortOrder.value === 1 ? 'asc' : 'desc';
+        }
+
+        console.log('API Request params:', params);
+
+        const response = await apiClient.get('/pembayaran', { params });
+
+        console.log('API Response:', response.data);
+
+        // Handle different response structures
+        if (response.data.data) {
+            // Paginated response
+            paymentData.value = response.data.data;
+            paymentTotal.value = response.data.total || response.data.data.length;
+        } else if (Array.isArray(response.data)) {
+            // Direct array response
+            paymentData.value = response.data;
+            paymentTotal.value = response.data.length;
+        } else {
+            // Single object or other structure
+            paymentData.value = [response.data];
+            paymentTotal.value = 1;
+        }
+
+        console.log('Payment Data:', paymentData.value);
+        console.log('Payment Total:', paymentTotal.value);
     } catch (error) {
-        console.error('Error:', error);
-        toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal memuat data pembayaran', life: 3000 });
+        console.error('Error fetching data:', error);
+        console.error('Error response:', error.response?.data);
+
+        paymentData.value = [];
+        paymentTotal.value = 0;
+
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: `Gagal memuat data pembayaran: ${error.response?.data?.message || error.message}`,
+            life: 5000
+        });
     } finally {
         loading.value = false;
     }
@@ -181,7 +205,7 @@ const onPage = (event) => {
 // debounce watch
 let searchTimeout = null;
 watch(
-    [filters, dateRange],
+    [filters, dateRange, statusFilter],
     () => {
         if (searchTimeout) clearTimeout(searchTimeout);
         searchTimeout = setTimeout(() => {
@@ -203,7 +227,7 @@ const paymentToDeactivate = ref(null);
 const confirmDeactivate = (payment) => {
     paymentToDeactivate.value = {
         id: payment.id,
-        transaction_no: payment.transaction_no,
+        no_transaksi: payment.no_transaksi,
         is_active: true
     };
     showConfirm.value = true;
@@ -212,40 +236,79 @@ const confirmDeactivate = (payment) => {
 const onDeactivate = async () => {
     if (!paymentToDeactivate.value?.id) return;
     try {
-        await apiClient.patch(`/payments/${paymentToDeactivate.value.id}/deactivate`);
-        toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Pembayaran dinonaktifkan', life: 2000 });
-        getData();
+        // Menggunakan method destroy untuk void payment
+        await apiClient.delete(`/pembayaran/${paymentToDeactivate.value.id}`);
+        toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Pembayaran berhasil di nonaktifkan', life: 2000 });
+        getData(); // Refresh data setelah berhasil
     } catch (error) {
-        toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal menonaktifkan pembayaran', life: 3000 });
+        console.error('Error voiding payment:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: error.response?.data?.message || 'Gagal menonaktifkan pembayaran',
+            life: 3000
+        });
     } finally {
         showConfirm.value = false;
         paymentToDeactivate.value = null;
     }
 };
 
-// Show payment proof modal
-const showProofModal = ref(false);
-const selectedProof = ref(null);
-
-const viewPaymentProof = (payment) => {
-    if (payment.payment_proof) {
-        selectedProof.value = {
-            url: payment.payment_proof,
-            transaction_no: payment.transaction_no
-        };
-        showProofModal.value = true;
+const validatePayment = async (payment) => {
+    try {
+        await apiClient.patch(`/pembayaran/${payment.id}/validate`);
+        toast.add({
+            severity: 'success',
+            summary: 'Berhasil',
+            detail: 'Pembayaran berhasil divalidasi',
+            life: 2000
+        });
+        getData(); // Refresh data setelah validasi berhasil
+    } catch (error) {
+        console.error('Error validating payment:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: error.response?.data?.message || 'Gagal memvalidasi pembayaran',
+            life: 3000
+        });
     }
 };
 
-const downloadPaymentProof = (payment) => {
-    if (payment.payment_proof) {
+const downloadPaymentProof = async (payment) => {
+    if (!payment.id) return;
+    try {
+        const response = await apiClient.get(`/pembayaran/${payment.id}/download-bukti`, {
+            responseType: 'blob'
+        });
+
+        // Get file extension from Content-Type header
+        const contentType = response.headers['content-type'];
+        let extension = '.pdf'; // default extension
+
+        if (contentType) {
+            if (contentType.includes('image/jpeg')) extension = '.jpg';
+            else if (contentType.includes('image/png')) extension = '.png';
+            else if (contentType.includes('image/gif')) extension = '.gif';
+            else if (contentType.includes('application/pdf')) extension = '.pdf';
+        }
+
+        const url = window.URL.createObjectURL(new Blob([response.data], { type: contentType }));
         const link = document.createElement('a');
-        link.href = payment.payment_proof;
-        link.download = `bukti-pembayaran-${payment.transaction_no}`;
-        link.target = '_blank';
+        link.href = url;
+        link.download = `bukti-pembayaran-${payment.no_transaksi}${extension}`;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+        window.URL.revokeObjectURL(url);
+    } catch (error) {
+        console.error('Error downloading file:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Gagal mengunduh file',
+            life: 3000
+        });
     }
 };
 </script>
@@ -280,18 +343,33 @@ const downloadPaymentProof = (payment) => {
                     <div class="flex flex-wrap gap-2 items-center justify-between">
                         <h4 class="m-0">Daftar Pembayaran</h4>
                         <div class="flex flex-wrap gap-2 items-center">
+                            <Dropdown
+                                v-model="statusFilter"
+                                :options="[
+                                    { label: 'Semua Status', value: 'all' },
+                                    { label: 'Unvalidated', value: 'unvalidated' },
+                                    { label: 'Validated', value: 'validated' },
+                                    { label: 'Void', value: 'void' }
+                                ]"
+                                optionLabel="label"
+                                optionValue="value"
+                                placeholder="Filter Status"
+                                class="w-48"
+                            />
                             <IconField>
                                 <InputIcon><i class="pi pi-search" /></InputIcon>
                                 <InputText v-model="filters" placeholder="Search..." />
                             </IconField>
-                            <Button label="Export PDF" icon="pi pi-file-pdf" class="p-button-danger" @click="exportPDF" :disabled="loading" />
-                            <Button label="Export Excel" icon="pi pi-file-excel" class="p-button-success" @click="exportExcel" :disabled="loading" />
                         </div>
                     </div>
                 </template>
 
                 <template #empty>
-                    <div class="text-center">Data pembayaran tidak ditemukan.</div>
+                    <div class="text-center py-4">
+                        <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
+                        <p class="text-gray-600">Data Pembayaran tidak ditemukan.</p>
+                        <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
+                    </div>
                 </template>
                 <template #loading>
                     <div class="text-center">Memuat Data Pembayaran. Mohon tunggu...</div>
@@ -303,128 +381,119 @@ const downloadPaymentProof = (payment) => {
                     </template>
                 </Column>
 
-                <Column field="payment_date" header="Tanggal" sortable style="min-width: 7rem; white-space: nowrap">
+                <Column field="tanggal_pembayaran" header="Tanggal" sortable style="min-width: 7rem; white-space: nowrap">
                     <template #body="slotProps">
-                        {{ slotProps.data.payment_date ? new Date(slotProps.data.payment_date).toLocaleDateString('id-ID') : '-' }}
-                    </template>
-                </Column>
-
-                <Column field="transaction_no" header="Nomor Transaksi" sortable style="min-width: 10rem; white-space: nowrap" />
-
-                <Column field="invoice_no" header="Invoice" sortable style="min-width: 10rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        <span class="font-medium text-blue-600 dark:text-blue-400">{{ slotProps.data.invoice_no || '-' }}</span>
-                    </template>
-                </Column>
-
-                <Column field="amount" header="Besaran" sortable style="min-width: 9rem; text-align: right; white-space: nowrap">
-                    <template #body="slotProps">
-                        <span class="font-semibold text-green-600 dark:text-green-400">
-                            {{ formatCurrency(slotProps.data.amount) }}
-                        </span>
-                    </template>
-                </Column>
-
-                <Column field="customer" header="Customer" sortable style="min-width: 12rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        <div v-if="slotProps.data.customer" class="flex flex-col">
-                            <span class="font-medium">{{ slotProps.data.customer.name }}</span>
-                            <span class="text-xs text-gray-500 dark:text-gray-400">{{ slotProps.data.customer.code }}</span>
+                        <div class="text-left">
+                            {{ slotProps.data.tanggal_pembayaran ? new Date(slotProps.data.tanggal_pembayaran).toLocaleDateString('id-ID') : '-' }}
                         </div>
-                        <span v-else>-</span>
                     </template>
                 </Column>
 
-                <Column field="payment_proof" header="Bukti Pembayaran" style="min-width: 10rem; text-align: center; white-space: nowrap">
+                <Column field="no_transaksi" header="Nomor Transaksi" sortable style="min-width: 10rem; white-space: nowrap">
                     <template #body="slotProps">
-                        <div v-if="slotProps.data.payment_proof" class="flex gap-1 justify-center">
-                            <Button icon="pi pi-eye" outlined rounded size="small" class="p-button-info p-button-sm" title="Lihat Bukti" @click="viewPaymentProof(slotProps.data)" />
-                            <Button icon="pi pi-download" outlined rounded size="small" class="p-button-success p-button-sm" title="Download" @click="downloadPaymentProof(slotProps.data)" />
+                        <div class="text-left">
+                            {{ slotProps.data.no_transaksi || '-' }}
                         </div>
-                        <span v-else class="text-xs text-gray-400">Tidak ada</span>
                     </template>
                 </Column>
 
-                <Column header="Status" style="min-width: 6rem; text-align: center; white-space: nowrap">
+                <Column field="invoice" header="Invoice" sortable style="min-width: 10rem; white-space: nowrap">
                     <template #body="slotProps">
-                        <Tag :value="slotProps.data.is_active ? 'Aktif' : 'Nonaktif'" :severity="slotProps.data.is_active ? 'success' : 'danger'" />
+                        <div class="text-left">
+                            <span class="font-medium text-blue-600 dark:text-blue-400">
+                                {{ slotProps.data.invoice?.no_invoice || '-' }}
+                            </span>
+                        </div>
                     </template>
                 </Column>
 
-                <Column header="Aksi" style="min-width: 8rem; text-align: center; white-space: nowrap">
+                <Column field="jumlah_pembayaran" header="Besaran" sortable style="min-width: 9rem; white-space: nowrap">
                     <template #body="slotProps">
-                        <Button
-                            icon="pi pi-pencil"
-                            outlined
-                            rounded
-                            severity="success"
-                            class="p-button-text p-button-sm mr-2"
-                            title="Edit"
-                            @click="router.push({ name: 'pembayaran_edit', params: { id: slotProps.data.id } })"
-                            v-if="hasPermission('pembayaran.edit') && slotProps.data.is_active"
-                        />
-                        <Button
-                            icon="pi pi-trash"
-                            outlined
-                            rounded
-                            severity="danger"
-                            class="p-button-text p-button-sm"
-                            title="Nonaktifkan"
-                            @click="confirmDeactivate(slotProps.data)"
-                            v-if="hasPermission('pembayaran.delete') && slotProps.data.is_active"
-                        />
+                        <div class="text-left">
+                            <span class="font-semibold text-green-600 dark:text-green-400">
+                                {{ formatCurrency(slotProps.data.jumlah_pembayaran) }}
+                            </span>
+                        </div>
+                    </template>
+                </Column>
+
+                <Column field="client" header="Customer" sortable style="min-width: 12rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="text-left">
+                            <div v-if="slotProps.data.client" class="flex flex-col">
+                                <span class="font-medium">{{ slotProps.data.client.name }}</span>
+                                <span class="text-xs text-gray-500 dark:text-gray-400">{{ slotProps.data.client.code }}</span>
+                            </div>
+                            <span v-else>-</span>
+                        </div>
+                    </template>
+                </Column>
+
+                <Column header="Status" style="min-width: 6rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="text-left">
+                            <Tag :value="statusLabels[slotProps.data.status] || slotProps.data.status" :severity="statusSeverity[slotProps.data.status] || 'info'" />
+                        </div>
+                    </template>
+                </Column>
+
+                <Column header="Aksi" style="min-width: 8rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="flex items-center gap-2">
+                            <Button
+                                icon="pi pi-eye"
+                                outlined
+                                rounded
+                                severity="info"
+                                class="p-button-sm"
+                                title="Lihat"
+                                @click="
+                                    () => {
+                                        console.log('Button clicked');
+                                        console.log('Route params:', { name: 'pembayaran_detail', params: { id: slotProps.data.id } });
+                                        router.push({ name: 'pembayaran_detail', params: { id: slotProps.data.id } });
+                                    }
+                                "
+                                v-if="hasPermission('pembayaran.detail')"
+                            />
+                            <!-- Buttons for unvalidated status -->
+                            <template v-if="slotProps.data.status === 'unvalidated'">
+                                <Button
+                                    icon="pi pi-pencil"
+                                    outlined
+                                    rounded
+                                    severity="success"
+                                    class="p-button-sm"
+                                    title="Edit"
+                                    @click="router.push({ name: 'pembayaran_edit', params: { id: slotProps.data.id } })"
+                                    v-if="hasPermission('pembayaran.edit')"
+                                />
+                                <Button icon="pi pi-check" outlined rounded severity="success" class="p-button-sm" title="Validasi" @click="validatePayment(slotProps.data)" v-if="hasPermission('pembayaran.edit')" />
+                                <Button icon="pi pi-trash" outlined rounded severity="danger" class="p-button-sm" title="Hapus" @click="confirmDeactivate(slotProps.data)" v-if="hasPermission('pembayaran.delete')" />
+                            </template>
+                            <!-- Buttons for validated status -->
+                            <template v-if="slotProps.data.status === 'validated'">
+                                <Button icon="pi pi-trash" outlined rounded severity="danger" class="p-button-sm" title="Nonaktifkan" @click="confirmDeactivate(slotProps.data)" v-if="hasPermission('pembayaran.delete')" />
+                            </template>
+                            <!-- No additional buttons for void status - only detail view is available -->
+                        </div>
                     </template>
                 </Column>
             </DataTable>
         </div>
 
         <!-- Modal Konfirmasi Nonaktif -->
-        <Dialog
-            :visible="showConfirm"
-            :style="{ width: '450px' }"
-            header="Konfirmasi Nonaktifkan"
-            :modal="true"
-            :closable="true"
-            @hide="
-                () => {
-                    showConfirm = false;
-                }
-            "
-        >
+        <Dialog v-model:visible="showConfirm" :style="{ width: '450px' }" header="Konfirmasi Nonaktifkan" :modal="true" :closable="true">
             <div class="flex items-center gap-4">
                 <i class="pi pi-exclamation-triangle !text-3xl" />
                 <span v-if="paymentToDeactivate">
-                    Apakah anda yakin ingin menonaktifkan pembayaran <b>{{ paymentToDeactivate.transaction_no }}</b
+                    Apakah anda yakin ingin menonaktifkan pembayaran <b>{{ paymentToDeactivate.no_transaksi }}</b
                     >?
                 </span>
             </div>
             <template #footer>
                 <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="showConfirm = false" />
                 <Button :label="'Ya, Nonaktifkan'" icon="pi pi-check" @click="onDeactivate" :disabled="loading" />
-            </template>
-        </Dialog>
-
-        <!-- Modal Bukti Pembayaran -->
-        <Dialog
-            :visible="showProofModal"
-            :style="{ width: '600px' }"
-            header="Bukti Pembayaran"
-            :modal="true"
-            :closable="true"
-            @hide="
-                () => {
-                    showProofModal = false;
-                    selectedProof = null;
-                }
-            "
-        >
-            <div v-if="selectedProof" class="text-center">
-                <h5 class="mb-4">{{ selectedProof.transaction_no }}</h5>
-                <img :src="selectedProof.url" :alt="`Bukti pembayaran ${selectedProof.transaction_no}`" class="max-w-full h-auto rounded-lg shadow-md" style="max-height: 400px" />
-            </div>
-            <template #footer>
-                <Button label="Tutup" icon="pi pi-times" text @click="showProofModal = false" />
-                <Button label="Download" icon="pi pi-download" @click="downloadPaymentProof({ payment_proof: selectedProof?.url, transaction_no: selectedProof?.transaction_no })" />
             </template>
         </Dialog>
     </div>

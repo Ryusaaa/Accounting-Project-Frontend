@@ -1,37 +1,59 @@
 <template>
     <div class="flex">
-        <div class="card w-full max-w-full">
-            <header class="mb-8">
-                <div class="font-semibold text-xl">{{ id ? 'Edit' : 'Create' }} Invoice</div>
+        <div class="card w-full max-w-7xl mx-auto">
+            <!-- Header dengan spacing yang lebih compact -->
+            <header class="mb-4 pb-3 border-b border-gray-200 dark:border-gray-700">
+                <div class="font-semibold text-xl text-gray-800 dark:text-gray-200">{{ id ? 'Edit' : 'Create' }} Invoice</div>
             </header>
 
-            <div v-if="errorMessage" class="bg-red-100 text-red-700 p-4 rounded-lg mb-6">
+            <!-- Error message dengan styling yang lebih halus -->
+            <div v-if="errorMessage" class="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 p-3 rounded-lg mb-4 border border-red-200 dark:border-red-800">
+                <i class="pi pi-exclamation-triangle mr-2"></i>
                 {{ errorMessage }}
             </div>
 
-            <div class="space-y-6">
-                <!-- Tanggal Terbit -->
-                <div class="flex flex-col space-y-2">
-                    <label class="required font-medium text-sm">Tanggal Terbit</label>
-                    <Calendar v-model="form.tanggal_terbit" dateFormat="dd-mm-yy" showIcon class="w-full max-w-xs" />
-                    <span v-if="fieldErrors.tanggal_terbit" class="text-red-500 text-xs">{{ fieldErrors.tanggal_terbit }}</span>
-                </div>
+            <div class="space-y-5">
+                <!-- Basic Information Card -->
+                <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+                    <h3 class="font-medium text-gray-900 dark:text-gray-100 mb-4">Informasi Dasar</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- Tanggal Terbit -->
+                        <div class="flex flex-col space-y-2">
+                            <label class="required font-medium text-sm">Tanggal Terbit</label>
+                            <Calendar v-model="form.tanggal_terbit" dateFormat="dd-mm-yy" showIcon class="w-full" />
+                            <span v-if="fieldErrors.tanggal_terbit" class="text-red-500 text-xs">{{ fieldErrors.tanggal_terbit }}</span>
+                        </div>
 
-                <!-- Penawaran -->
-                <div class="flex flex-col space-y-2">
-                    <label class="required font-medium text-sm">Penawaran</label>
-                    <div class="flex gap-2 items-center max-w-md">
-                        <InputText v-model="form.penawaran_number" placeholder="Pilih Penawaran" class="flex-1 bg-gray-100 text-sm" readonly />
-                        <Button icon="pi pi-search" size="small" @click="openPenawaranModal" />
-                        <Button v-if="form.penawaran_number" icon="pi pi-times" severity="danger" size="small" @click="resetPenawaran" />
+                        <!-- Penawaran -->
+                        <div class="flex flex-col space-y-2">
+                            <label class="font-medium text-sm">Penawaran</label>
+                            <div class="flex gap-2 items-center">
+                                <InputText v-model="form.penawaran_number" placeholder="Pilih Penawaran" class="flex-1 bg-gray-50 dark:bg-gray-700 text-sm" readonly />
+                                <Button icon="pi pi-search" @click="openPenawaranModal" />
+                                <Button v-if="form.penawaran_number" icon="pi pi-times" severity="danger" @click="resetPenawaran" />
+                            </div>
+                            <span v-if="fieldErrors.penawaran" class="text-red-500 text-xs">{{ fieldErrors.penawaran }}</span>
+                        </div>
+
+                        <!-- Termin Penawaran -->
+                        <div class="flex flex-col space-y-2">
+                            <label class="required font-medium text-sm">Termin Penawaran</label>
+                            <Dropdown v-model="form.termin" :options="selectedPenawaranTermins" optionLabel="nama_termin" placeholder="Pilih termin" class="w-full" :disabled="!form.penawaran_number || !selectedPenawaranTermins.length" />
+                            <span v-if="fieldErrors.termin" class="text-red-500 text-xs">{{ fieldErrors.termin }}</span>
+                            <small v-if="!selectedPenawaranTermins.length && form.penawaran_number" class="text-gray-500 dark:text-gray-400 text-xs"> Tidak ada termin tersedia pada penawaran ini </small>
+                        </div>
                     </div>
-                    <span v-if="fieldErrors.penawaran" class="text-red-500 text-xs">{{ fieldErrors.penawaran }}</span>
                 </div>
 
                 <!-- Modal Penawaran -->
                 <Dialog v-model:visible="showPenawaranModal" :style="{ width: '800px' }" header="Daftar Penawaran" :modal="true">
                     <div>
-                        <div class="flex justify-end mb-4">
+                        <div class="flex justify-between items-center mb-4">
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm">Show</span>
+                                <Dropdown v-model="penawaranRowsPerPage" :options="[5, 10, 20]" class="w-20" optionLabel="" @change="penawaranPage = 0" />
+                                <span class="text-sm">entries</span>
+                            </div>
                             <InputText v-model="penawaranSearch" placeholder="Search..." class="w-60" />
                         </div>
 
@@ -42,17 +64,17 @@
                             :totalRecords="filteredPenawaranList.length"
                             selectionMode="single"
                             v-model:selection="selectedPenawaran"
-                            @rowSelect="onPenawaranSelect"
                             class="p-datatable-sm"
                             tableStyle="min-width: 50rem"
                             style="margin-top: 0.5rem"
                             dataKey="id"
                             :metaKeySelection="false"
                             :rowHover="true"
+                            @page="(e) => (penawaranPage = e.page)"
                         >
                             <Column field="no" header="No." style="width: 4rem; text-align: center">
                                 <template #body="slotProps">
-                                    <div class="text-center">{{ slotProps.index + 1 }}</div>
+                                    <div class="text-center">{{ penawaranPage * penawaranRowsPerPage + slotProps.index + 1 }}</div>
                                 </template>
                             </Column>
 
@@ -85,181 +107,277 @@
 
                         <div class="flex justify-end gap-2 mt-4">
                             <Button label="Tutup" @click="showPenawaranModal = false" severity="secondary" size="small" />
-                            <Button label="Pilih" @click="confirmPenawaran" :disabled="!selectedPenawaran" size="small" />
+                            <Button label="Pilih Data" @click="confirmPenawaran" :disabled="!selectedPenawaran" size="small" />
                         </div>
                     </div>
                 </Dialog>
 
-                <!-- PIC & No HP -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div class="flex flex-col space-y-2">
-                        <label class="required font-medium text-sm">PIC</label>
-                        <InputText v-model="form.pic_name" placeholder="PIC" class="w-full text-sm" :readonly="!!form.penawaran_number" :style="form.penawaran_number ? 'background-color: #f3f4f6;' : ''" />
-                        <span v-if="fieldErrors.pic_name" class="text-red-500 text-xs">{{ fieldErrors.pic_name }}</span>
+                <!-- Client Information Card -->
+                <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-medium text-gray-900 dark:text-gray-100">Informasi Client</h3>
                     </div>
-                    <div class="flex flex-col space-y-2">
-                        <label class="required font-medium text-sm">No HP</label>
-                        <InputText v-model="form.pic_phone" placeholder="No HP" class="w-full text-sm" :readonly="!!form.penawaran_number" :style="form.penawaran_number ? 'background-color: #f3f4f6;' : ''" />
-                        <span v-if="fieldErrors.pic_phone" class="text-red-500 text-xs">{{ fieldErrors.pic_phone }}</span>
+
+                    <div class="space-y-4">
+                        <!-- Client Info Grid -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-4">
+                            <!-- PIC -->
+                            <div class="flex flex-col space-y-2">
+                                <label class="required font-medium text-sm">PIC</label>
+                                <InputText v-model="form.pic_name" placeholder="PIC" class="w-full text-sm bg-gray-50 dark:bg-gray-700" :readonly="!!form.penawaran_number" />
+                                <span v-if="fieldErrors.pic_name" class="text-red-500 text-xs">{{ fieldErrors.pic_name }}</span>
+                            </div>
+
+                            <!-- No HP -->
+                            <div class="flex flex-col space-y-2">
+                                <label class="required font-medium text-sm">No HP</label>
+                                <InputText v-model="form.pic_phone" placeholder="No HP" class="w-full text-sm bg-gray-50 dark:bg-gray-700" :readonly="!!form.penawaran_number" />
+                                <span v-if="fieldErrors.pic_phone" class="text-red-500 text-xs">{{ fieldErrors.pic_phone }}</span>
+                            </div>
+                        </div>
+
+                        <!-- Alamat Client (Full Width) -->
+                        <div class="flex flex-col space-y-2">
+                            <label class="required font-medium text-sm">Alamat Client</label>
+                            <Textarea v-model="form.client_address" placeholder="Alamat Client" class="w-full text-sm !cursor-not-allowed" :class="{ '!bg-gray-50 dark:!bg-gray-700': !!form.penawaran_number }" rows="3" readonly />
+                            <span v-if="fieldErrors.client_address" class="text-red-500 text-xs">{{ fieldErrors.client_address }}</span>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Alamat Client -->
-                <div class="flex flex-col space-y-2">
-                    <label class="required font-medium text-sm">Alamat Client</label>
-                    <Textarea v-model="form.client_address" placeholder="Alamat Client" class="w-full text-sm" rows="2" :readonly="false" />
-                    <span v-if="fieldErrors.client_address" class="text-red-500 text-xs">{{ fieldErrors.client_address }}</span>
-                </div>
+                <!-- Invoice Details Card -->
+                <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+                    <h3 class="font-medium text-gray-900 dark:text-gray-100 mb-4">Detail Invoice</h3>
 
-                <!-- No Invoice & Faktur Pajak -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div class="flex flex-col space-y-2">
-                        <label class="font-medium text-sm">No Invoice</label>
-                        <InputText v-model="form.invoice_number" placeholder="No Invoice" class="w-full text-sm" />
-                        <small class="text-red-500 text-xs">Generate otomatis jika dikosongkan.</small>
+                    <!-- No Invoice & Faktur Pajak -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+                        <div class="flex flex-col space-y-2">
+                            <label class="font-medium text-sm">No Invoice</label>
+                            <InputText v-model="form.invoice_number" placeholder="No Invoice" class="w-full text-sm bg-gray-50 dark:bg-gray-700" />
+                            <small class="text-gray-500 dark:text-gray-400 text-xs">Generate otomatis jika dikosongkan.</small>
+                        </div>
+                        <div class="flex flex-col space-y-2">
+                            <label class="font-medium text-sm">Faktur Pajak</label>
+                            <InputText v-model="form.faktur_pajak" placeholder="Faktur Pajak" class="w-full text-sm" />
+                            <span v-if="fieldErrors.faktur_pajak" class="text-red-500 text-xs">{{ fieldErrors.faktur_pajak }}</span>
+                        </div>
                     </div>
-                    <div class="flex flex-col space-y-2">
-                        <label class="required font-medium text-sm">Faktur Pajak</label>
-                        <InputText v-model="form.faktur_pajak" placeholder="Faktur Pajak" class="w-full text-sm" />
-                        <span v-if="fieldErrors.faktur_pajak" class="text-red-500 text-xs">{{ fieldErrors.faktur_pajak }}</span>
-                    </div>
-                </div>
 
-                <!-- Produk dan Layanan-->
-                <div class="flex flex-col space-y-4">
-                    <div class="border border-gray-300 rounded-lg overflow-x-auto bg-white">
-                        <table class="w-full" style="min-width: 700px">
-                            <thead>
-                                <tr class="bg-gray-50 border-b border-gray-300">
-                                    <th class="p-3 border-r border-gray-300 text-center font-medium text-gray-700 text-xs" style="width: 40px">No</th>
-                                    <th class="p-3 border-r border-gray-300 text-left font-medium text-gray-700 text-xs" style="min-width: 160px">Produk & Layanan</th>
-                                    <th class="p-3 border-r border-gray-300 text-center font-medium text-gray-700 text-xs" style="width: 40px">Qty</th>
-                                    <th class="p-3 border-r border-gray-300 text-center font-medium text-gray-700 text-xs" style="width: 70px">Satuan</th>
-                                    <th class="p-3 border-r border-gray-300 text-center font-medium text-gray-700 text-xs" style="min-width: 110px">Harga Satuan</th>
-                                    <th class="p-3 border-r border-gray-300 text-center font-medium text-gray-700 text-xs" style="min-width: 110px">Total</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr v-for="(item, idx) in form.faktur_kerja" :key="idx" class="border-b border-gray-200 hover:bg-gray-50">
-                                    <td class="p-3 border-r border-gray-300 text-center text-xs">{{ idx + 1 }}</td>
-                                    <td class="p-3 border-r border-gray-300">
+                    <!-- Produk dan Layanan-->
+                    <div class="flex flex-col space-y-4">
+                        <label class="font-medium text-sm">Produk dan Layanan</label>
+
+                        <!-- Table Container (using same structure as Detail Pekerjaan) -->
+                        <div class="border border-gray-300 dark:border-gray-600 rounded-lg overflow-hidden bg-white dark:bg-gray-800">
+                            <!-- Table Header -->
+                            <div class="grid grid-cols-12 bg-gray-50 dark:bg-gray-700 border-b border-gray-300 dark:border-gray-600">
+                                <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">No.</div>
+                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Jenis Produk</div>
+                                <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Qty.</div>
+                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Satuan</div>
+                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Produk & Layanan</div>
+                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Harga Satuan</div>
+                                <div class="col-span-2 p-3 text-center font-medium text-gray-700 dark:text-gray-300">Total</div>
+                            </div>
+
+                            <!-- Table Body -->
+                            <div v-for="(item, idx) in form.faktur_kerja" :key="idx" class="grid grid-cols-12 border-b border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+                                <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 text-center flex items-center justify-center">
+                                    {{ idx + 1 }}
+                                </div>
+                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
+                                    <div class="w-full">
                                         <InputText
                                             v-model="item.nama_produk"
                                             placeholder="Produk/Layanan"
-                                            class="w-full border border-gray-300 rounded px-2 py-2 text-xs text-center cursor-not-allowed"
+                                            class="!w-full !border !border-gray-300 dark:!border-gray-600 !rounded !px-3 !py-2 !text-sm !bg-gray-100 dark:!bg-gray-700 !cursor-not-allowed"
                                             readonly
-                                            style="background-color: #e5e7eb; font-weight: 500; color: #555"
                                         />
-                                    </td>
-                                    <td class="p-3 border-r border-gray-300" style="width: 40px">
-                                        <InputNumber v-model="item.qty" placeholder="Qty" class="w-full text-center text-xs" :min="1" />
-                                    </td>
-                                    <td class="p-3 border-r border-gray-300" style="min-width: 120px">
-                                        <InputText v-model="item.satuan" placeholder="Satuan" class="w-full border border-gray-300 rounded px-2 py-1 text-xs text-center" style="min-width: 100px; max-width: 180px" />
-                                    </td>
-                                    <td class="p-3 border-r border-gray-300">
-                                        <InputNumber v-model="item.harga_satuan" placeholder="0" class="w-full text-right text-xs" :min="0" mode="currency" currency="IDR" locale="id-ID" />
-                                    </td>
-                                    <td class="p-3 border-r border-gray-300">
-                                        <div class="bg-gray-100 border border-gray-300 rounded px-2 py-2 text-xs text-right text-gray-600 overflow-hidden" style="white-space: nowrap; text-overflow: ellipsis">
-                                            {{ formatCurrency((item.qty || 0) * (item.harga_satuan || 0)) }}
-                                        </div>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                        <div v-if="!form.faktur_kerja || form.faktur_kerja.length === 0" class="p-8 text-center text-gray-500">
-                            <i class="pi pi-inbox text-2xl mb-3 block"></i>
-                            <p class="text-sm mb-1">Belum ada produk/layanan ditambahkan</p>
-                            <p class="text-xs">Klik "Tambah Produk/Layanan" untuk menambah item</p>
+                                    </div>
+                                </div>
+                                <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600">
+                                    <div class="w-full">
+                                        <InputNumber
+                                            v-model="item.qty"
+                                            placeholder="Qty"
+                                            class="!w-full"
+                                            :min="1"
+                                            :step="1"
+                                            mode="decimal"
+                                            inputClass="!w-full !text-center !text-sm !border !border-gray-300 dark:!border-gray-600 !rounded !px-3 !py-2 !bg-white dark:!bg-gray-800"
+                                        />
+                                    </div>
+                                </div>
+                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
+                                    <div class="w-full">
+                                        <InputText v-model="item.satuan" placeholder="Satuan" class="!w-full !border !border-gray-300 dark:!border-gray-600 !rounded !px-3 !py-2 !text-sm !text-center !bg-white dark:!bg-gray-800" />
+                                    </div>
+                                </div>
+                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
+                                    <Dropdown v-model="item.jenis_produk_id" :options="jenisProdukList" optionLabel="nama" optionValue="id" placeholder="Pilih Jenis" class="w-full" />
+                                </div>
+                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
+                                    <div class="w-full">
+                                        <InputNumber
+                                            v-model="item.harga_satuan"
+                                            placeholder="0"
+                                            class="!w-full"
+                                            :min="0"
+                                            mode="decimal"
+                                            :step="1000"
+                                            inputClass="!w-full !text-right !text-sm !border !border-gray-300 dark:!border-gray-600 !rounded !px-3 !py-2 !bg-white dark:!bg-gray-800"
+                                        />
+                                    </div>
+                                </div>
+                                <div class="col-span-2 p-3">
+                                    <div class="w-full">
+                                        <InputNumber
+                                            v-model="item.total"
+                                            placeholder="0"
+                                            class="!w-full"
+                                            :min="0"
+                                            mode="decimal"
+                                            :step="1000"
+                                            inputClass="!w-full !text-right !text-sm !border !border-gray-300 dark:!border-gray-600 !rounded !px-3 !py-2 !bg-white dark:!bg-gray-800"
+                                            @input="item.manualTotal = true"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Empty State -->
+                            <div v-if="!form.faktur_kerja || form.faktur_kerja.length === 0" class="p-8 text-center text-gray-500 dark:text-gray-400">
+                                <i class="pi pi-inbox text-3xl mb-2 block"></i>
+                                <p>Belum ada produk/layanan ditambahkan</p>
+                                <p class="text-sm">Klik "Tambah Produk/Layanan" untuk menambah item</p>
+                            </div>
+                        </div>
+
+                        <span v-if="fieldErrors.faktur_kerja || fieldErrors.items" class="text-red-500 text-xs mt-2 block">
+                            {{ fieldErrors.faktur_kerja || fieldErrors.items }}
+                        </span>
+
+                        <!-- Summary Section (compact version) -->
+                        <div class="mt-4 bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-700 dark:to-gray-600 border border-gray-200 dark:border-gray-600 rounded-lg overflow-hidden">
+                            <!-- Total Row -->
+                            <div class="flex justify-between items-center border-b border-gray-300 dark:border-gray-500">
+                                <div class="p-3 text-center font-medium text-gray-700 dark:text-gray-300 w-full">Total</div>
+                                <div class="p-3 text-right font-medium text-gray-700 dark:text-gray-300 min-w-[204px] border-l border-gray-300 dark:border-gray-500">
+                                    {{ formatCurrency(totalFakturKerja) }}
+                                </div>
+                            </div>
+
+                            <!-- Discount Row -->
+                            <div class="flex justify-between items-center border-b border-gray-300 dark:border-gray-500 bg-white dark:bg-gray-800">
+                                <div class="p-3 flex items-center justify-center text-center font-medium text-gray-700 dark:text-gray-300 w-full">
+                                    <span>Diskon</span>
+                                    <div class="flex items-center gap-2 ml-3">
+                                        <Dropdown v-model="form.discount_type" :options="discountOptions" optionLabel="label" optionValue="value" placeholder="Tipe" class="w-28 text-xs" />
+                                        <InputNumber
+                                            v-model="form.discount_value"
+                                            :minFractionDigits="0"
+                                            :maxFractionDigits="2"
+                                            :suffix="form.discount_type === 'percentage' ? '%' : ''"
+                                            :min="0"
+                                            :max="form.discount_type === 'percentage' ? 100 : null"
+                                            class="w-24"
+                                        />
+                                    </div>
+                                </div>
+                                <div class="p-3 text-right font-medium text-gray-700 dark:text-gray-300 min-w-[204px] border-l border-gray-300 dark:border-gray-500">
+                                    {{ formatCurrency(discountAmount) }}
+                                </div>
+                            </div>
+
+                            <!-- Subtotal After Discount Row -->
+                            <div class="flex justify-between items-center border-b border-gray-300 dark:border-gray-500">
+                                <div class="p-3 text-center font-medium text-gray-700 dark:text-gray-300 w-full">Sub Total Setelah Diskon</div>
+                                <div class="p-3 text-right font-medium text-gray-700 dark:text-gray-300 min-w-[204px] border-l border-gray-300 dark:border-gray-500">
+                                    {{ formatCurrency(totalAfterDiscount) }}
+                                </div>
+                            </div>
+
+                            <!-- PPN Row -->
+                            <div class="flex justify-between items-center border-b border-gray-300 dark:border-gray-500 bg-white dark:bg-gray-800">
+                                <div class="p-3 flex items-center justify-center text-center font-medium text-gray-700 dark:text-gray-300 w-full">
+                                    <span>PPN</span>
+                                    <InputGroup class="w-28 ml-3">
+                                        <InputNumber v-model="form.ppn_percent" :min="0" :max="100" placeholder="11" class="text-center" />
+                                        <InputGroupAddon>%</InputGroupAddon>
+                                    </InputGroup>
+                                </div>
+                                <div class="p-3 text-right font-medium text-gray-700 dark:text-gray-300 min-w-[204px] border-l border-gray-300 dark:border-gray-500">
+                                    {{ formatCurrency(ppnAmount) }}
+                                </div>
+                            </div>
+
+                            <!-- Grand Total Row -->
+                            <div class="flex justify-between items-center bg-gradient-to-r from-green-500 to-green-600 text-white">
+                                <div class="p-4 text-center font-bold w-full">Grand Total</div>
+                                <div class="p-4 text-right font-bold text-lg min-w-[204px] border-l border-green-400">
+                                    {{ formatCurrency(grandTotalFakturKerja) }}
+                                </div>
+                            </div>
                         </div>
                     </div>
-                    <span v-if="fieldErrors.faktur_kerja || fieldErrors.items" class="text-red-500 text-xs">
-                        {{ fieldErrors.faktur_kerja || fieldErrors.items }}
-                    </span>
 
-                    <!-- Summary Section -->
-                    <div class="bg-white border border-gray-300 rounded-lg overflow-hidden">
-                        <div class="overflow-x-auto">
-                            <table class="w-full min-w-[400px]">
-                                <tbody>
-                                    <tr class="bg-gray-50 border-b border-gray-300">
-                                        <td class="px-4 py-3 text-center font-medium text-gray-700 min-w-[200px]">Total</td>
-                                        <td class="px-4 py-3 border-l border-gray-300 text-right font-medium text-gray-700 min-w-[120px]">
-                                            {{ formatCurrency(totalFakturKerja) }}
-                                        </td>
-                                    </tr>
-                                    <tr class="bg-gray-50 border-b border-gray-300">
-                                        <td class="px-4 py-3 text-center font-medium text-gray-700">
-                                            <div class="flex justify-center items-center gap-2">
-                                                <span>PPN</span>
-                                                <InputGroup class="w-20">
-                                                    <InputNumber v-model="form.ppn_percent" :min="0" :max="100" placeholder="11" class="text-center" />
-                                                    <InputGroupAddon>%</InputGroupAddon>
-                                                </InputGroup>
-                                            </div>
-                                        </td>
-                                        <td class="px-4 py-3 border-l border-gray-300 text-right font-medium text-gray-700">
-                                            {{ formatCurrency(ppnFakturKerja) }}
-                                        </td>
-                                    </tr>
-                                    <tr class="bg-gray-100 border-b border-gray-300">
-                                        <td class="px-4 py-3 text-center font-bold text-gray-800">Grand Total</td>
-                                        <td class="px-4 py-3 border-l border-gray-300 text-right font-bold text-gray-800">
-                                            {{ formatCurrency(grandTotalFakturKerja) }}
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                    <!-- Payment Terms Card -->
+                    <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4 mt-6">
+                        <h3 class="font-medium text-gray-900 dark:text-gray-100 mb-4">Ketentuan Pembayaran</h3>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- Tipe Jatuh Tempo -->
+                            <div class="flex flex-col space-y-2">
+                                <label class="required font-medium text-sm">Tipe Jatuh Tempo</label>
+                                <Dropdown
+                                    v-model="form.tipe_jatuh_tempo"
+                                    :options="[
+                                        { label: 'Hari', value: 'hari' },
+                                        { label: 'Tanggal', value: 'tanggal' }
+                                    ]"
+                                    optionLabel="label"
+                                    optionValue="value"
+                                    placeholder="Pilih tipe jatuh tempo"
+                                    class="w-full"
+                                    :disabled="!form.termin"
+                                />
+                                <span v-if="fieldErrors.tipe_jatuh_tempo" class="text-red-500 text-xs">{{ fieldErrors.tipe_jatuh_tempo }}</span>
+                            </div>
+
+                            <!-- Jatuh Tempo -->
+                            <div class="flex flex-col space-y-2">
+                                <label class="required font-medium text-sm">{{ form.tipe_jatuh_tempo === 'hari' ? 'Jumlah Hari' : 'Tanggal Jatuh Tempo' }}</label>
+                                <div v-if="form.tipe_jatuh_tempo === 'hari'">
+                                    <InputNumber v-model="form.jatuh_tempo" placeholder="Masukkan jumlah hari" class="w-full" :min="1" :disabled="!form.termin" />
+                                    <small class="text-gray-500 dark:text-gray-400 text-xs mt-1 block">Contoh: 30 (berarti 30 hari dari tanggal terbit)</small>
+                                </div>
+                                <div v-else>
+                                    <Calendar v-model="form.jatuh_tempo" :key="'calendar-jatuh-tempo-' + calendarKey" dateFormat="dd-mm-yy" placeholder="Pilih tanggal" showIcon class="w-full" :disabled="!form.termin" />
+                                    <small class="text-gray-500 dark:text-gray-400 text-xs mt-1 block">Pilih tanggal jatuh tempo invoice</small>
+                                </div>
+                                <span v-if="fieldErrors.jatuh_tempo" class="text-red-500 text-xs">
+                                    {{ fieldErrors.jatuh_tempo }}
+                                </span>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Tipe Jatuh Tempo -->
-                <div class="flex flex-col space-y-3">
-                    <label class="required font-medium text-sm">Tipe Jatuh Tempo</label>
-                    <div class="flex gap-4">
-                        <label class="flex items-center gap-2 text-sm">
-                            <input type="radio" value="hari" v-model="form.tipe_jatuh_tempo" />
-                            <span>Hari</span>
-                        </label>
-                        <label class="flex items-center gap-2 text-sm">
-                            <input type="radio" value="tanggal" v-model="form.tipe_jatuh_tempo" />
-                            <span>Tanggal</span>
-                        </label>
+                <!-- Sticky Form Actions -->
+                <div class="sticky bottom-0 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 p-4 mt-6 -mx-4">
+                    <div class="flex flex-col sm:flex-row justify-end gap-3">
+                        <Button type="button" label="Kembali" severity="secondary" @click="router.push({ name: 'invoice_list' })" />
+                        <Button type="button" :label="processing ? 'Menyimpan...' : 'Simpan'" :disabled="processing" @click="handleSubmit" />
                     </div>
-                    <span v-if="fieldErrors.tipe_jatuh_tempo" class="text-red-500 text-xs">{{ fieldErrors.tipe_jatuh_tempo }}</span>
-                </div>
-
-                <!-- Jatuh Tempo -->
-                <div class="flex flex-col space-y-2">
-                    <label class="required font-medium text-sm">Jatuh Tempo</label>
-                    <div v-if="form.tipe_jatuh_tempo === 'hari'" class="max-w-xs">
-                        <InputNumber v-model="form.jatuh_tempo" placeholder="Masukkan jumlah hari" class="w-full text-sm" :min="1" />
-                        <small class="text-gray-500 text-xs mt-1">Contoh: 30 (berarti 30 hari dari tanggal terbit)</small>
-                    </div>
-                    <div v-else class="max-w-xs">
-                        <Calendar v-model="form.jatuh_tempo" :key="'calendar-jatuh-tempo-' + calendarKey" dateFormat="dd-mm-yy" placeholder="Pilih tanggal" showIcon class="w-full text-sm" />
-                        <small class="text-gray-500 text-xs mt-1">Pilih tanggal jatuh tempo invoice</small>
-                    </div>
-                    <span v-if="fieldErrors.jatuh_tempo_days || fieldErrors.jatuh_tempo_date || fieldErrors.jatuh_tempo" class="text-red-500 text-xs">
-                        {{ fieldErrors.jatuh_tempo_days || fieldErrors.jatuh_tempo_date || fieldErrors.jatuh_tempo }}
-                    </span>
                 </div>
             </div>
-
-            <!-- Form Actions -->
-            <footer class="flex flex-col sm:flex-row justify-end gap-3 mt-8 pt-6 border-t border-gray-200">
-                <Button type="button" label="Kembali" severity="secondary" @click="router.push({ name: 'invoice_list' })" size="small" />
-                <Button type="button" :label="processing ? 'Menyimpan...' : 'Simpan'" :disabled="processing" @click="handleSubmit" size="small" />
-            </footer>
         </div>
     </div>
 </template>
 
 <script setup>
 import axios from '@/axios'; // pastikan path sesuai
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 // Import components
@@ -268,11 +386,24 @@ import Calendar from 'primevue/calendar';
 import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
 import Dialog from 'primevue/dialog';
+import Dropdown from 'primevue/dropdown';
 import InputGroup from 'primevue/inputgroup';
 import InputGroupAddon from 'primevue/inputgroupaddon';
 import InputNumber from 'primevue/inputnumber';
 import InputText from 'primevue/inputtext';
 import Textarea from 'primevue/textarea';
+
+// Jenis Produk data
+const jenisProdukList = ref([]);
+const fetchJenisProduk = async () => {
+    try {
+        const response = await axios.get('/jenis-produk');
+        jenisProdukList.value = response.data.data || [];
+    } catch (error) {
+        console.error('Error fetching jenis produk:', error);
+        jenisProdukList.value = [];
+    }
+};
 
 const route = useRoute();
 const router = useRouter();
@@ -285,8 +416,15 @@ const penawaranRowsPerPage = ref(5);
 const penawaranPage = ref(0);
 const calendarKey = ref(0); // Key untuk force re-render Calendar
 
+const selectedPenawaranTermins = ref([]);
+
+const discountOptions = [
+    { label: 'Persentase', value: 'percentage' },
+    { label: 'Nominal', value: 'fixed' }
+];
+
 const form = ref({
-    tanggal_terbit: null,
+    tanggal_terbit: new Date(), // Set default to today
     penawaran_number: '',
     termin: '',
     client_name: '',
@@ -297,6 +435,8 @@ const form = ref({
     faktur_pajak: '',
     faktur_kerja: [],
     ppn_percent: 11,
+    discount_type: 'percentage',
+    discount_value: 0,
     tipe_jatuh_tempo: 'hari',
     jatuh_tempo: null,
     client_id: null
@@ -311,6 +451,9 @@ const filteredPenawaranList = computed(() => {
 const penawaranIdFromQuery = route.query.penawaran_id;
 
 onMounted(async () => {
+    // Fetch jenis produk data
+    await fetchJenisProduk();
+
     // Ambil daftar penawaran yang sudah release
     try {
         const res = await axios.get('/penawarans');
@@ -339,7 +482,8 @@ onMounted(async () => {
                           nama_produk: d.modul || d.nama_produk || '',
                           qty: d.qty || 1,
                           satuan: d.satuan || '',
-                          harga_satuan: parseFloat(d.harga_satuan) || 0
+                          harga_satuan: parseFloat(d.harga_satuan) || 0,
+                          total: (d.qty || 1) * (parseFloat(d.harga_satuan) || 0)
                       }))
                     : [],
                 ppn_percent: penawaran.ppn_percent || 11,
@@ -373,28 +517,18 @@ onMounted(async () => {
             } else if (invoice.tipe_jatuh_tempo === 'tanggal') {
                 if (invoice.jatuh_tempo_date) {
                     jatuhTempoValue = parseDate(invoice.jatuh_tempo_date);
-                    if (!(jatuhTempoValue instanceof Date) || isNaN(jatuhTempoValue.getTime())) {
-                        console.warn('Failed to parse jatuh_tempo_date:', invoice.jatuh_tempo_date);
-                        jatuhTempoValue = null;
-                    }
-                } else {
-                    jatuhTempoValue = null;
                 }
             }
+
             let fakturKerjaArr = [];
-            if (Array.isArray(invoice.details) && invoice.details.length > 0) {
-                fakturKerjaArr = invoice.details.map((item) => ({
-                    nama_produk: item.nama || item.nama_produk || item.product_name || '',
-                    qty: parseFloat(item.qty) || item.quantity || 1,
-                    satuan: item.satuan || item.unit || '',
-                    harga_satuan: parseFloat(item.harga_satuan) || item.price || 0
-                }));
-            } else if (Array.isArray(invoice.items) && invoice.items.length > 0) {
+            if (Array.isArray(invoice.items) && invoice.items.length > 0) {
                 fakturKerjaArr = invoice.items.map((item) => ({
                     nama_produk: item.nama || item.nama_produk || item.product_name || '',
                     qty: parseFloat(item.qty) || item.quantity || 1,
                     satuan: item.satuan || item.unit || '',
-                    harga_satuan: parseFloat(item.harga_satuan) || item.price || 0
+                    harga_satuan: parseFloat(item.harga_satuan) || item.price || 0,
+                    total: parseFloat(item.total) || (parseFloat(item.qty) || 1) * (parseFloat(item.harga_satuan) || 0),
+                    manualTotal: false
                 }));
             }
             if (invoice.penawaran) {
@@ -468,10 +602,6 @@ function validateForm() {
         errors.client_address = 'Alamat client harus diisi';
     }
 
-    if (!form.value.faktur_pajak) {
-        errors.faktur_pajak = 'Faktur pajak harus diisi';
-    }
-
     // Faktur kerja validation
     if (!form.value.faktur_kerja || form.value.faktur_kerja.length === 0) {
         errors.items = 'Minimal harus ada 1 produk/layanan';
@@ -532,23 +662,64 @@ function openPenawaranModal() {
 }
 
 function addFakturKerja() {
-    form.value.faktur_kerja.push({ nama_produk: '', qty: 1, satuan: '', harga_satuan: 0 });
+    form.value.faktur_kerja.push({ nama_produk: '', qty: 1, satuan: '', harga_satuan: 0, total: 0, manualTotal: false });
 }
+
+// Function to update total when qty or harga_satuan changes
+function updateItemTotal(item) {
+    if (!item.manualTotal) {
+        const qty = Number(item.qty) || 0;
+        const harga = Number(item.harga_satuan) || 0;
+        item.total = qty * harga;
+    }
+}
+
+// Watch for changes in qty and harga_satuan
+watch(
+    () => form.value.faktur_kerja,
+    (items) => {
+        items.forEach((item) => {
+            if (!item.manualTotal) {
+                updateItemTotal(item);
+            }
+        });
+    },
+    { deep: true }
+);
 
 function removeFakturKerja(idx) {
     form.value.faktur_kerja.splice(idx, 1);
 }
 
 const totalFakturKerja = computed(() => {
-    return form.value.faktur_kerja.reduce((sum, item) => sum + Number(item.qty) * Number(item.harga_satuan), 0);
+    // Gunakan nilai total yang sudah diinput manual
+    return form.value.faktur_kerja.reduce((sum, item) => {
+        return sum + (Number(item.total) || 0);
+    }, 0);
 });
 
 const ppnFakturKerja = computed(() => {
-    return (totalFakturKerja.value * (form.value.ppn_percent || 0)) / 100;
+    return (totalFakturKerja.value * (Number(form.value.ppn_percent) || 0)) / 100;
+});
+
+const discountAmount = computed(() => {
+    if (!form.value.discount_value || form.value.discount_value <= 0) return 0;
+    if (form.value.discount_type === 'percentage') {
+        return (totalFakturKerja.value * form.value.discount_value) / 100;
+    }
+    return form.value.discount_value;
+});
+
+const totalAfterDiscount = computed(() => {
+    return totalFakturKerja.value - discountAmount.value;
+});
+
+const ppnAmount = computed(() => {
+    return (totalAfterDiscount.value * (form.value.ppn_percent || 0)) / 100;
 });
 
 const grandTotalFakturKerja = computed(() => {
-    return totalFakturKerja.value + ppnFakturKerja.value;
+    return totalAfterDiscount.value + ppnAmount.value;
 });
 
 async function onPenawaranSelect(e) {
@@ -557,7 +728,44 @@ async function onPenawaranSelect(e) {
         const response = await axios.get(`/penawarans/${e.data.id}`);
         const detailPenawaran = response.data;
 
-        // Hanya simpan data penawaran yang dipilih, tapi belum mengisi form
+        // Get client details if client_id exists
+        let clientAddress = '';
+        if (detailPenawaran.client?.id) {
+            try {
+                const clientResponse = await axios.get(`/clients/${detailPenawaran.client.id}`);
+                clientAddress = clientResponse.data.domisili || '';
+            } catch (clientErr) {
+                console.error('Error fetching client details:', clientErr);
+            }
+        }
+
+        // Update termins list
+        selectedPenawaranTermins.value = Array.isArray(detailPenawaran.termins) ? detailPenawaran.termins : [];
+
+        // Update form dengan data penawaran
+        form.value = {
+            ...form.value,
+            penawaran_number: detailPenawaran.no_surat || '',
+            client_name: detailPenawaran.client?.name || '',
+            client_address: clientAddress || detailPenawaran.client_address || '',
+            pic_name: detailPenawaran.pic_name || '',
+            pic_phone: detailPenawaran.pic_phone || '',
+            ppn_percent: detailPenawaran.ppn_percent || 11,
+            tipe_jatuh_tempo: detailPenawaran.tipe_jatuh_tempo || 'hari',
+            jatuh_tempo: detailPenawaran.jatuh_tempo_days || detailPenawaran.jatuh_tempo_date || null,
+            client_id: detailPenawaran.client?.id || null,
+            faktur_kerja: Array.isArray(detailPenawaran.details)
+                ? detailPenawaran.details.map((d) => ({
+                      nama_produk: d.modul || d.nama_produk || '',
+                      qty: d.qty || 1,
+                      satuan: d.satuan || '',
+                      harga_satuan: parseFloat(d.harga_satuan) || 0,
+                      total: (d.qty || 1) * (parseFloat(d.harga_satuan) || 0)
+                  }))
+                : []
+        };
+
+        // Simpan referensi penawaran yang dipilih
         selectedPenawaran.value = {
             id: detailPenawaran.id,
             number: detailPenawaran.no_surat,
@@ -565,47 +773,94 @@ async function onPenawaranSelect(e) {
             client_name: detailPenawaran.client?.name || '',
             pic_name: detailPenawaran.pic_name || '',
             pic_phone: detailPenawaran.pic_phone || '',
-            termin: e.data.nama_termin || e.data.termin || '',
-            termin_id: e.data.termin_id,
-            // Simpan detail lengkap untuk digunakan nanti saat konfirmasi
-            details: detailPenawaran
+            termin: detailPenawaran.termins?.[0]?.nama_termin || '',
+            termin_id: detailPenawaran.termins?.[0]?.id || null
         };
+
+        // Set termin default jika ada
+        if (selectedPenawaranTermins.value.length > 0) {
+            form.value.termin = selectedPenawaranTermins.value[0].nama_termin;
+        }
+
+        // Tutup modal setelah pemilihan
+        showPenawaranModal.value = false;
+        // Clear validation errors
+        fieldErrors.value = {};
     } catch (err) {
         console.error('Error fetching penawaran detail:', err);
         errorMessage.value = 'Gagal mengambil detail penawaran';
     }
 }
 
-function confirmPenawaran() {
-    if (selectedPenawaran.value) {
-        const detailPenawaran = selectedPenawaran.value.details;
+// Fungsi baru: fetch detail penawaran dan isi form saat klik "Pilih Data"
+async function confirmPenawaran() {
+    if (!selectedPenawaran.value) return;
+    try {
+        // Fetch detail penawaran termasuk termins
+        const response = await axios.get(`/penawarans/${selectedPenawaran.value.id}`);
+        const detailPenawaran = response.data;
 
-        // Mengisi form hanya ketika tombol Pilih ditekan
+        // Get client details if client_id exists
+        let clientAddress = '';
+        if (detailPenawaran.client?.id) {
+            try {
+                const clientResponse = await axios.get(`/clients/${detailPenawaran.client.id}`);
+                clientAddress = clientResponse.data.domisili || '';
+            } catch (clientErr) {
+                console.error('Error fetching client details:', clientErr);
+            }
+        }
+
+        // Update termins list
+        selectedPenawaranTermins.value = Array.isArray(detailPenawaran.termins) ? detailPenawaran.termins : [];
+
+        // Update form dengan data penawaran
         form.value = {
             ...form.value,
-            penawaran_number: selectedPenawaran.value.number,
-            termin: selectedPenawaran.value.termin,
-            client_name: selectedPenawaran.value.client_name,
-            client_address: detailPenawaran.client_address || detailPenawaran.client?.address || '',
-            pic_name: selectedPenawaran.value.pic_name,
-            pic_phone: selectedPenawaran.value.pic_phone,
+            penawaran_number: detailPenawaran.no_surat || '',
+            client_name: detailPenawaran.client?.name || '',
+            client_address: clientAddress || detailPenawaran.client_address || '',
+            pic_name: detailPenawaran.pic_name || '',
+            pic_phone: detailPenawaran.pic_phone || '',
             ppn_percent: detailPenawaran.ppn_percent || 11,
             tipe_jatuh_tempo: detailPenawaran.tipe_jatuh_tempo || 'hari',
             jatuh_tempo: detailPenawaran.jatuh_tempo_days || detailPenawaran.jatuh_tempo_date || null,
-            client_id: selectedPenawaran.value.client_id,
+            client_id: detailPenawaran.client?.id || null,
             faktur_kerja: Array.isArray(detailPenawaran.details)
                 ? detailPenawaran.details.map((d) => ({
                       nama_produk: d.modul || d.nama_produk || '',
                       qty: d.qty || 1,
                       satuan: d.satuan || '',
-                      harga_satuan: parseFloat(d.harga_satuan) || 0
+                      harga_satuan: parseFloat(d.harga_satuan) || 0,
+                      total: (d.qty || 1) * (parseFloat(d.harga_satuan) || 0)
                   }))
                 : []
         };
 
+        // Simpan referensi penawaran yang dipilih
+        selectedPenawaran.value = {
+            id: detailPenawaran.id,
+            number: detailPenawaran.no_surat,
+            client_id: detailPenawaran.client?.id,
+            client_name: detailPenawaran.client?.name || '',
+            pic_name: detailPenawaran.pic_name || '',
+            pic_phone: detailPenawaran.pic_phone || '',
+            termin: detailPenawaran.termins?.[0]?.nama_termin || '',
+            termin_id: detailPenawaran.termins?.[0]?.id || null
+        };
+
+        // Set termin default jika ada
+        if (selectedPenawaranTermins.value.length > 0) {
+            form.value.termin = selectedPenawaranTermins.value[0].nama_termin;
+        }
+
+        // Tutup modal setelah pemilihan
         showPenawaranModal.value = false;
-        // Clear validation errors when penawaran is selected
+        // Clear validation errors
         fieldErrors.value = {};
+    } catch (err) {
+        console.error('Error fetching penawaran detail:', err);
+        errorMessage.value = 'Gagal mengambil detail penawaran';
     }
 }
 
@@ -617,6 +872,7 @@ function resetPenawaran() {
     form.value.pic_name = '';
     form.value.pic_phone = '';
     selectedPenawaran.value = null;
+    selectedPenawaranTermins.value = [];
 }
 
 // Improved parseDate function untuk parsing ISO dates
@@ -699,6 +955,7 @@ async function handleSubmit() {
             return;
         }
         const clientId = id ? selectedPenawaran.value?.client_id || form.value.client_id : selectedPenawaran.value?.client_id;
+        // Only send discount_type and discount_value, do NOT send diskon_percent or diskon_value
         const payload = {
             tanggal_terbit: formatDateYMD(form.value.tanggal_terbit),
             no_invoice: form.value.invoice_number || undefined,
@@ -712,11 +969,15 @@ async function handleSubmit() {
             tipe_jatuh_tempo: form.value.tipe_jatuh_tempo,
             jatuh_tempo_days: form.value.tipe_jatuh_tempo === 'hari' ? parseInt(form.value.jatuh_tempo) : null,
             jatuh_tempo_date: form.value.tipe_jatuh_tempo === 'tanggal' && form.value.jatuh_tempo ? formatDateYMD(form.value.jatuh_tempo) : null,
+            discount_type: form.value.discount_type,
+            discount_value: form.value.discount_value,
             items: form.value.faktur_kerja.map((item) => ({
                 nama: item.nama_produk,
                 qty: Number(item.qty),
                 satuan: item.satuan,
-                harga_satuan: Number(item.harga_satuan)
+                harga_satuan: Number(item.harga_satuan),
+                total: Number(item.total),
+                jenis_produk_id: item.jenis_produk_id
             }))
         };
         if (selectedPenawaran.value) {
@@ -748,91 +1009,101 @@ async function handleSubmit() {
         processing.value = false;
     }
 }
-
-onMounted(async () => {
-    if (id) {
-        try {
-            const res = await axios.get(`/invoices/${id}`);
-            const invoice = res.data;
-            console.log('Invoice API response:', invoice);
-
-            // Konversi jatuh_tempo_date ke Date object jika tipe tanggal
-            let jatuhTempoValue = null;
-            if (invoice.tipe_jatuh_tempo === 'hari') {
-                jatuhTempoValue = invoice.jatuh_tempo_days;
-            } else if (invoice.tipe_jatuh_tempo === 'tanggal') {
-                if (invoice.jatuh_tempo_date) {
-                    jatuhTempoValue = parseDate(invoice.jatuh_tempo_date);
-                    if (!(jatuhTempoValue instanceof Date) || isNaN(jatuhTempoValue.getTime())) {
-                        console.warn('Failed to parse jatuh_tempo_date:', invoice.jatuh_tempo_date);
-                        jatuhTempoValue = null;
-                    }
-                } else {
-                    jatuhTempoValue = null;
-                }
-            }
-
-            // Fallback: cari items atau details
-            let fakturKerjaArr = [];
-            if (Array.isArray(invoice.details) && invoice.details.length > 0) {
-                fakturKerjaArr = invoice.details.map((item) => ({
-                    nama_produk: item.nama || item.nama_produk || item.product_name || '',
-                    qty: parseFloat(item.qty) || item.quantity || 1,
-                    satuan: item.satuan || item.unit || '',
-                    harga_satuan: parseFloat(item.harga_satuan) || item.price || 0
-                }));
-            } else if (Array.isArray(invoice.items) && invoice.items.length > 0) {
-                fakturKerjaArr = invoice.items.map((item) => ({
-                    nama_produk: item.nama || item.nama_produk || item.product_name || '',
-                    qty: parseFloat(item.qty) || item.quantity || 1,
-                    satuan: item.satuan || item.unit || '',
-                    harga_satuan: parseFloat(item.harga_satuan) || item.price || 0
-                }));
-            }
-
-            // Simpan referensi selectedPenawaran untuk edit mode
-            if (invoice.penawaran) {
-                selectedPenawaran.value = {
-                    id: invoice.penawaran.id,
-                    number: invoice.penawaran.no_surat,
-                    client_id: invoice.client_id,
-                    client_name: invoice.client_name,
-                    pic_name: invoice.client_pic,
-                    pic_phone: invoice.client_phone,
-                    termin: invoice.termin?.nama_termin || '',
-                    termin_id: invoice.penawaran_termin_id
-                };
-            }
-
-            // Set form value DENGAN jatuh_tempo langsung
-            form.value = {
-                ...form.value,
-                tanggal_terbit: parseDate(invoice.tanggal_terbit),
-                penawaran_number: invoice.penawaran?.no_surat || '',
-                termin: invoice.termin?.nama_termin || invoice.termin || '',
-                client_name: invoice.client_name,
-                client_address: invoice.client_address,
-                pic_name: invoice.client_pic,
-                pic_phone: invoice.client_phone,
-                invoice_number: invoice.no_invoice,
-                faktur_pajak: invoice.faktur_pajak,
-                faktur_kerja: fakturKerjaArr,
-                ppn_percent: invoice.ppn_percent || 11,
-                tipe_jatuh_tempo: invoice.tipe_jatuh_tempo,
-                client_id: invoice.client_id,
-                jatuh_tempo: jatuhTempoValue // LANGSUNG SET DI SINI
-            };
-
-            console.log('Form after mapping:', form.value);
-            console.log('Parsed jatuh_tempo:', jatuhTempoValue);
-
-            // Force update calendar setelah semua data di-set
-            await new Promise((resolve) => setTimeout(resolve, 50));
-            calendarKey.value++;
-        } catch (err) {
-            console.error('Gagal fetch invoice:', err);
-            errorMessage.value = 'Gagal mengambil data invoice';
-        }
-    }
-});
 </script>
+
+<style scoped>
+.required {
+    position: relative;
+}
+.required::after {
+    content: ' *';
+    color: #ef4444;
+    font-weight: bold;
+}
+
+/* Custom styling untuk input dalam table */
+.p-inputtext.border-0 {
+    box-shadow: none !important;
+    padding: 8px;
+}
+
+.p-inputtext.border-0:focus {
+    border: 1px solid #22c55e !important;
+    box-shadow: 0 0 0 1px #22c55e !important;
+}
+
+/* Styling untuk penawaran modal input readonly */
+.p-inputtext[readonly] {
+    background-color: #f9fafb !important;
+    cursor: pointer;
+}
+
+/* Dark mode untuk readonly inputs */
+.dark .p-inputtext[readonly] {
+    background-color: #374151 !important;
+    color: #d1d5db !important;
+}
+
+/* Force dark mode styling untuk PrimeVue components */
+:global(.dark) .p-inputtext {
+    background-color: #1f2937 !important;
+    border-color: #4b5563 !important;
+    color: #f9fafb !important;
+}
+
+:global(.dark) .p-inputtext[readonly] {
+    background-color: #374151 !important;
+    color: #d1d5db !important;
+}
+
+:global(.dark) .p-inputtext:focus {
+    background-color: #1f2937 !important;
+    border-color: #10b981 !important;
+    box-shadow: 0 0 0 1px #10b981 !important;
+}
+
+/* Card hover effects */
+.bg-white.dark\\:bg-gray-800 {
+    transition: all 0.3s ease;
+}
+
+.bg-white.dark\\:bg-gray-800:hover {
+    box-shadow:
+        0 4px 6px -1px rgba(0, 0, 0, 0.1),
+        0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+/* Smooth transitions */
+* {
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+/* Custom hijau muda for info buttons (PrimeVue .p-button-info) */
+.p-button-info,
+.p-button.p-button-info,
+.p-button.p-button-info:enabled {
+    background: #4ade80 !important;
+    border-color: #4ade80 !important;
+    color: #fff !important;
+}
+.p-button-info:hover,
+.p-button.p-button-info:hover:enabled {
+    background: #22c55e !important;
+    border-color: #22c55e !important;
+}
+
+/* Custom hijau muda for icon-only buttons */
+.p-button-icon-only,
+.p-button.p-button-icon-only {
+    background: #4ade80 !important;
+    border-color: #4ade80 !important;
+    color: #fff !important;
+}
+.p-button-icon-only:hover,
+.p-button.p-button-icon-only:hover:enabled {
+    background: #22c55e !important;
+    border-color: #22c55e !important;
+}
+</style>
