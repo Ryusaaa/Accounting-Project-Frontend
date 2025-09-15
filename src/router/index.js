@@ -182,12 +182,6 @@ const routes = [
                         name: 'invoice_detail',
                         component: () => import('@/views/pages/invoice/Detail.vue'),
                         meta: { permission: 'invoice.detail' }
-                    },
-                    {
-                        path: ':id/verifikasi',
-                        name: 'invoice_verifikasi',
-                        component: () => import('@/views/pages/invoice/Verifikasi.vue'),
-                        meta: { permission: 'invoice.verifikasi' }
                     }
                 ]
             },
