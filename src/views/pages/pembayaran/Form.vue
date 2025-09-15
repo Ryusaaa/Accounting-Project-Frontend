@@ -48,10 +48,12 @@
                                 v-model="formData.tanggal_pembayaran"
                                 dateFormat="dd/mm/yy"
                                 :showIcon="true"
-                                :maxDate="selectedInvoice?.jatuh_tempo_date ? new Date(selectedInvoice.jatuh_tempo_date) : new Date()"
+                                :maxDate="maxDate"
                                 :minDate="selectedInvoice?.tanggal_terbit ? new Date(selectedInvoice.tanggal_terbit) : undefined"
                                 class="w-full"
                                 :disabled="submitting"
+                                showButtonBar
+                                :manualInput="false"
                             />
                             <small class="text-gray-500 dark:text-gray-400 mt-1 text-xs">
                                 Tanggal pembayaran harus di antara tanggal terbit ({{ selectedInvoice?.tanggal_terbit ? formatDate(selectedInvoice.tanggal_terbit) : '-' }}) dan jatuh tempo ({{
@@ -350,10 +352,23 @@ const isEdit = ref(false);
 const formData = ref({
     invoice_id: null,
     coa_id: null,
-    tanggal_pembayaran: new Date(),
+    tanggal_pembayaran: null,
     jumlah_pembayaran: 0,
     bukti_pembayaran: null,
     keterangan: ''
+});
+
+// Menggunakan tanggal jatuh tempo invoice sebagai batas maksimum
+const maxDate = computed(() => {
+    if (!selectedInvoice.value?.jatuh_tempo_date) {
+        // Jika tidak ada tanggal jatuh tempo, beri kelonggaran wajar (1 bulan ke depan)
+        const futureDate = new Date();
+        futureDate.setMonth(futureDate.getMonth() + 1);
+        return futureDate;
+    }
+
+    // Gunakan tanggal jatuh tempo sebagai batas maksimum
+    return new Date(selectedInvoice.value.jatuh_tempo_date);
 });
 
 // File preview states
@@ -669,20 +684,29 @@ const getPaymentDetails = async (id) => {
 
         formData.value = {
             invoice_id: payment.invoice_id,
+            coa_id: payment.coa_id || payment.account_id,
             tanggal_pembayaran: payment.tanggal_pembayaran ? new Date(payment.tanggal_pembayaran) : null,
             jumlah_pembayaran: payment.jumlah_pembayaran || 0,
             bukti_pembayaran: null,
             keterangan: payment.keterangan || ''
         };
 
+        // Load invoice details
         if (formData.value.invoice_id) {
             const invoiceResponse = await apiClient.get(`/invoices/${formData.value.invoice_id}`);
-            const invoice = invoiceResponse.data;
+            const invoice = invoiceResponse.data.data || invoiceResponse.data;
             const clientName = invoice.client_name || 'Unknown Client';
             const totalAmount = invoice.grand_total || 0;
             invoiceName.value = `${invoice.no_invoice} - ${clientName} (${formatCurrency(totalAmount)})`;
 
             await onInvoiceChange();
+        }
+
+        // Load COA details
+        if (formData.value.coa_id) {
+            const coaResponse = await apiClient.get(`/accounts/${formData.value.coa_id}`);
+            const coa = coaResponse.data.data || coaResponse.data;
+            coaName.value = `${coa.code} - ${coa.name}`;
         }
     } catch (error) {
         console.error('Error fetching payment:', error);
@@ -719,6 +743,33 @@ const submitForm = async () => {
         if (!formData.value.jumlah_pembayaran || formData.value.jumlah_pembayaran <= 0) {
             toast.add({ severity: 'warn', summary: 'Peringatan', detail: 'Jumlah pembayaran harus lebih dari 0', life: 3000 });
             return;
+        }
+
+        // Validate payment date range
+        if (selectedInvoice.value) {
+            const paymentDate = new Date(formData.value.tanggal_pembayaran);
+            const invoiceDate = new Date(selectedInvoice.value.tanggal_terbit);
+            const dueDate = selectedInvoice.value.jatuh_tempo_date ? new Date(selectedInvoice.value.jatuh_tempo_date) : null;
+
+            if (paymentDate < invoiceDate) {
+                toast.add({
+                    severity: 'warn',
+                    summary: 'Peringatan',
+                    detail: 'Tanggal pembayaran tidak boleh lebih awal dari tanggal terbit invoice',
+                    life: 3000
+                });
+                return;
+            }
+
+            if (dueDate && paymentDate > dueDate) {
+                toast.add({
+                    severity: 'warn',
+                    summary: 'Peringatan',
+                    detail: 'Tanggal pembayaran tidak boleh melewati tanggal jatuh tempo',
+                    life: 3000
+                });
+                return;
+            }
         }
 
         if (!isEdit.value && selectedInvoice.value) {

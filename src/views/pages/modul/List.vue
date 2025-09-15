@@ -147,7 +147,7 @@ onMounted(() => {
                     </template>
                 </Column>
             </DataTable>
-            <Dialog v-model:visible="deleteModulDialog" :style="{ width: '450px' }" header="Confirm" :modal="true">
+            <Dialog v-model:visible="deleteModulDialog" :style="{ width: '450px' }" header="Confirm" :modal="true" :closable="true" @hide="deleteModulDialog = false">
                 <div class="flex items-center gap-4">
                     <i class="pi pi-exclamation-triangle !text-3xl" />
                     <span v-if="modul"
