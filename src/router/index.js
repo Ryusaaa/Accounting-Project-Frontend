@@ -265,6 +265,52 @@ const routes = [
                         meta: { permission: 'pembayaran.detail' }
                     }
                 ]
+            },
+            {
+                path: '/golongan-asset',
+                children: [
+                    {
+                        path: '',
+                        name: 'golongan-asset_list',
+                        component: () => import('@/views/pages/golongan-asset/List.vue'),
+                        meta: { permission: 'golongan-asset.view' }
+                    },
+                    {
+                        path: 'add',
+                        name: 'golongan-asset_add',
+                        component: () => import('@/views/pages/golongan-asset/Form.vue'),
+                        meta: { permission: 'golongan-asset.add' }
+                    },
+                    {
+                        path: ':id/edit',
+                        name: 'golongan-asset_edit',
+                        component: () => import('@/views/pages/golongan-asset/Form.vue'),
+                        meta: { permission: 'golongan-asset.edit' }
+                    }
+                ]
+            },
+            {
+                path: '/asset',
+                children: [
+                    {
+                        path: '',
+                        name: 'asset_list',
+                        component: () => import('@/views/pages/asset/List.vue'),
+                        meta: { permission: 'asset.view' }
+                    },
+                    {
+                        path: 'add',
+                        name: 'asset_add',
+                        component: () => import('@/views/pages/asset/Form.vue'),
+                        meta: { permission: 'asset.add' }
+                    },
+                    {
+                        path: ':id/edit',
+                        name: 'asset_edit',
+                        component: () => import('@/views/pages/asset/Form.vue'),
+                        meta: { permission: 'asset.edit' }
+                    }
+                ]
             }
         ],
         meta: { requiresAuth: true }

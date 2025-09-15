@@ -1,3 +1,96 @@
+<template>
+    <div>
+        <div class="card">
+            <Toolbar class="mb-6">
+                <template #end>
+                    <Button label="Tambah Baru" icon="pi pi-plus" class="mr-2" @click="router.push({ name: 'coa_add' })" v-if="hasPermission('coa.add')" />
+                </template>
+            </Toolbar>
+            <DataTable
+                :value="coaData"
+                :totalRecords="coaTotal"
+                :lazy="true"
+                :loading="loading"
+                dataKey="id"
+                :paginator="true"
+                :rows="pagination.rows"
+                :first="(pagination.page - 1) * pagination.rows"
+                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
+                :rowsPerPageOptions="[10, 20, 50]"
+                currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} akun"
+                :sortField="sortField"
+                :sortOrder="sortOrder"
+                @sort="onSort"
+                @page="onPage"
+            >
+                <template #header>
+                    <div class="flex flex-wrap gap-2 items-center justify-between">
+                        <h4 class="m-0">Daftar COA</h4>
+                        <div class="flex gap-2 items-center">
+                            <IconField>
+                                <InputIcon><i class="pi pi-search" /></InputIcon>
+                                <InputText v-model="filters" placeholder="Cari kode/nama COA..." />
+                            </IconField>
+                        </div>
+                    </div>
+                </template>
+                <template #empty>
+                    <div class="text-center py-4">
+                        <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
+                        <p class="text-gray-600">Data COA tidak ditemukan.</p>
+                        <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
+                    </div>
+                </template>
+                <template #loading>
+                    <div class="text-center">Memuat Data COA. Mohon tunggu...</div>
+                </template>
+                <Column header="No." style="min-width: 4rem">
+                    <template #body="slotProps">
+                        {{ slotProps.index + 1 + (pagination.page - 1) * pagination.rows }}
+                    </template>
+                </Column>
+                <Column field="parent_name" header="Parent" sortable style="min-width: 10rem" />
+                <Column field="code" header="Kode" sortable style="min-width: 8rem" />
+                <Column field="name" header="Nama" sortable style="min-width: 16rem" />
+                <Column field="saldo" header="Saldo" sortable style="min-width: 8rem">
+                    <template #body="slotProps">
+                        <span class="whitespace-nowrap">
+                            {{
+                                slotProps.data.saldo !== undefined && slotProps.data.saldo !== null
+                                    ? 'Rp. ' +
+                                      Number(slotProps.data.saldo).toLocaleString('id-ID', {
+                                          minimumFractionDigits: 2,
+                                          maximumFractionDigits: 2
+                                      })
+                                    : 'Rp. 0,00'
+                            }}
+                        </span>
+                    </template>
+                </Column>
+                <Column header="Aksi" style="min-width: 10rem">
+                    <template #body="slotProps">
+                        <Button v-if="hasPermission('coa.edit')" icon="pi pi-pencil" outlined rounded severity="success" class="mr-2" @click="router.push({ name: 'coa_edit', params: { id: slotProps.data.id } })" />
+                        <Button v-if="hasPermission('coa.delete')" icon="pi pi-trash" outlined rounded severity="danger" @click="confirmDelete(slotProps.data)" />
+                    </template>
+                </Column>
+            </DataTable>
+            <Dialog v-model:visible="deleteCoaDialog" :style="{ width: '450px' }" header="Konfirmasi Nonaktifkan" :modal="true">
+                <div class="flex items-center gap-4">
+                    <i class="pi pi-exclamation-triangle !text-3xl" />
+                    <span v-if="coa">
+                        Apakah anda yakin ingin menonaktifkan COA <b>{{ coa.name }}</b
+                        >?
+                    </span>
+                </div>
+                <template #footer>
+                    <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="deleteCoaDialog = false" />
+                    <Button :label="deleting ? 'Mohon Tunggu...' : 'Ya, Nonaktifkan'" icon="pi pi-check" @click="deleteCoa(coa.id)" :disabled="deleting" />
+                </template>
+            </Dialog>
+        </div>
+    </div>
+</template>
+
 <script setup>
 import apiClient from '@/axios';
 import { hasPermission } from '@/store/permission';
@@ -95,96 +188,3 @@ onMounted(() => {
     getData();
 });
 </script>
-
-<template>
-    <div>
-        <div class="card">
-            <Toolbar class="mb-6">
-                <template #end>
-                    <Button label="Tambah Baru" icon="pi pi-plus" class="mr-2" @click="router.push({ name: 'coa_add' })" v-if="hasPermission('coa.add')" />
-                </template>
-            </Toolbar>
-            <DataTable
-                :value="coaData"
-                :totalRecords="coaTotal"
-                :lazy="true"
-                :loading="loading"
-                dataKey="id"
-                :paginator="true"
-                :rows="pagination.rows"
-                :first="(pagination.page - 1) * pagination.rows"
-                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
-                :rowsPerPageOptions="[10, 20, 50]"
-                currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} akun"
-                :sortField="sortField"
-                :sortOrder="sortOrder"
-                @sort="onSort"
-                @page="onPage"
-            >
-                <template #header>
-                    <div class="flex flex-wrap gap-2 items-center justify-between">
-                        <h4 class="m-0">Daftar COA</h4>
-                        <div class="flex gap-2 items-center">
-                            <IconField>
-                                <InputIcon><i class="pi pi-search" /></InputIcon>
-                                <InputText v-model="filters" placeholder="Cari kode/nama COA..." />
-                            </IconField>
-                        </div>
-                    </div>
-                </template>
-                <template #empty>
-                    <div class="text-center py-4">
-                        <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
-                        <p class="text-gray-600">Data COA tidak ditemukan.</p>
-                        <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
-                    </div>
-                </template>
-                <template #loading>
-                    <div class="text-center">Memuat Data COA. Mohon tunggu...</div>
-                </template>
-                <Column header="No." style="min-width: 4rem">
-                    <template #body="slotProps">
-                        {{ slotProps.index + 1 + (pagination.page - 1) * pagination.rows }}
-                    </template>
-                </Column>
-                <Column field="parent_name" header="Parent" sortable style="min-width: 10rem" />
-                <Column field="code" header="Kode" sortable style="min-width: 8rem" />
-                <Column field="name" header="Nama" sortable style="min-width: 16rem" />
-                <Column field="saldo" header="Saldo" sortable style="min-width: 8rem">
-                    <template #body="slotProps">
-                        <span class="whitespace-nowrap">
-                            {{
-                                slotProps.data.saldo !== undefined && slotProps.data.saldo !== null
-                                    ? 'Rp. ' +
-                                      Number(slotProps.data.saldo).toLocaleString('id-ID', {
-                                          minimumFractionDigits: 2,
-                                          maximumFractionDigits: 2
-                                      })
-                                    : 'Rp. 0,00'
-                            }}
-                        </span>
-                    </template>
-                </Column>
-                <Column header="Aksi" style="min-width: 10rem">
-                    <template #body="slotProps">
-                        <Button v-if="hasPermission('coa.edit')" icon="pi pi-pencil" outlined rounded severity="success" class="mr-2" @click="router.push({ name: 'coa_edit', params: { id: slotProps.data.id } })" />
-                        <Button v-if="hasPermission('coa.delete')" icon="pi pi-trash" outlined rounded severity="danger" @click="confirmDelete(slotProps.data)" />
-                    </template>
-                </Column>
-            </DataTable>
-            <Dialog v-model:visible="deleteCoaDialog" :style="{ width: '450px' }" header="Konfirmasi Nonaktifkan" :modal="true">
-                <div class="flex items-center gap-4">
-                    <i class="pi pi-exclamation-triangle !text-3xl" />
-                    <span v-if="coa">
-                        Apakah anda yakin ingin menonaktifkan COA <b>{{ coa.name }}</b
-                        >?
-                    </span>
-                </div>
-                <template #footer>
-                    <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="deleteCoaDialog = false" />
-                    <Button :label="deleting ? 'Mohon Tunggu...' : 'Ya, Nonaktifkan'" icon="pi pi-check" @click="deleteCoa(coa.id)" :disabled="deleting" />
-                </template>
-            </Dialog>
-        </div>
-    </div>
-</template>

@@ -1,3 +1,151 @@
+<template>
+    <div>
+        <div class="card">
+            <Toolbar class="mb-6">
+                <template #end>
+                    <Button label="Tambah Penawaran" icon="pi pi-plus" class="mr-2" @click="router.push({ name: 'penawaran_add' })" v-if="hasPermission('penawaran.add')" />
+                </template>
+            </Toolbar>
+
+            <DataTable
+                :value="displayedData"
+                :totalRecords="actualTotal"
+                :lazy="false"
+                :loading="loading"
+                dataKey="id"
+                :paginator="true"
+                :rows="pagination.rows"
+                :first="(pagination.page - 1) * pagination.rows"
+                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
+                :rowsPerPageOptions="[10, 20, 50]"
+                currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} penawaran"
+                :sortField="sortField"
+                :sortOrder="sortOrder"
+                @sort="onSort"
+                @page="onPage"
+            >
+                <template #header>
+                    <div class="flex flex-wrap gap-2 items-center justify-between">
+                        <h4 class="m-0">Daftar Penawaran</h4>
+                        <div class="flex gap-2 items-center">
+                            <Dropdown v-model="statusFilter" :options="statusOptions" optionLabel="label" optionValue="value" placeholder="Filter Status" class="w-40" showClear />
+                            <IconField>
+                                <InputIcon><i class="pi pi-search" /></InputIcon>
+                                <InputText v-model="filters" placeholder="Search..." />
+                            </IconField>
+                        </div>
+                    </div>
+                </template>
+
+                <template #empty>
+                    <div class="text-center py-4">
+                        <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
+                        <p class="text-gray-600">Data Penawaran tidak ditemukan.</p>
+                        <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
+                    </div>
+                </template>
+                <template #loading>
+                    <div class="text-center">Memuat Data Penawaran. Mohon tunggu...</div>
+                </template>
+
+                <Column header="No." style="min-width: 3rem; text-align: center; white-space: nowrap">
+                    <template #body="slotProps">
+                        {{ slotProps.index + 1 + (pagination.page - 1) * pagination.rows }}
+                    </template>
+                </Column>
+
+                <Column field="tanggal" header="Tanggal" sortable style="min-width: 7rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        {{ formatDate(slotProps.data.tanggal) }}
+                    </template>
+                </Column>
+
+                <Column field="no_surat" header="No. Surat" sortable style="min-width: 10rem; white-space: nowrap" />
+
+                <Column field="perihal" header="Perihal" sortable style="min-width: 12rem; white-space: nowrap" />
+
+                <Column field="client" header="Client" sortable style="min-width: 10rem; white-space: nowrap" />
+
+                <Column field="pic" header="PIC" sortable style="min-width: 8rem; white-space: nowrap" />
+
+                <Column field="status" header="Status" sortable style="min-width: 7rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <Tag :value="formatStatus(slotProps.data.status)" :severity="getStatusSeverity(slotProps.data.status)" class="text-xs" />
+                    </template>
+                </Column>
+
+                <Column header="Aksi" style="min-width: 10rem; text-align: left; white-space: nowrap">
+                    <template #body="slotProps">
+                        <Button icon="pi pi-eye" outlined rounded severity="info" class="p-button-sm mr-2" title="Lihat" @click="router.push({ name: 'penawaran_detail', params: { id: slotProps.data.id } })" v-if="hasPermission('penawaran.detail')" />
+                        <Button
+                            icon="pi pi-pencil"
+                            outlined
+                            rounded
+                            severity="success"
+                            class="p-button-sm mr-2"
+                            title="Edit"
+                            @click="router.push({ name: 'penawaran_edit', params: { id: slotProps.data.id } })"
+                            v-if="hasPermission('penawaran.edit') && slotProps.data.is_active && slotProps.data.status !== 'release'"
+                        />
+                        <Button
+                            icon="pi pi-check"
+                            outlined
+                            rounded
+                            severity="help"
+                            class="p-button-sm mr-2"
+                            title="Release"
+                            @click="confirmRelease(slotProps.data)"
+                            v-if="hasPermission('penawaran.release') && slotProps.data.status === 'draft' && slotProps.data.is_active"
+                        />
+                        <Button icon="pi pi-file-pdf" outlined rounded severity="secondary" size="small" title="Export PDF" @click="exportPDF(slotProps.data.id)" v-if="hasPermission('penawaran.print') && slotProps.data.status === 'release'" />
+                        <Button
+                            icon="pi pi-trash"
+                            outlined
+                            rounded
+                            severity="danger"
+                            class="p-button-sm"
+                            title="Hapus"
+                            @click="confirmDelete(slotProps.data)"
+                            v-if="hasPermission('penawaran.delete') && slotProps.data.is_active && slotProps.data.status !== 'release'"
+                        />
+                        <span v-if="!slotProps.data.is_active" class="text-xs text-red-500">Nonaktif</span>
+                    </template>
+                </Column>
+            </DataTable>
+        </div>
+
+        <!-- Modal Konfirmasi Hapus -->
+        <Dialog v-model:visible="showConfirm" :style="{ width: '450px' }" header="Konfirmasi Hapus" :modal="true" :closable="true">
+            <div class="flex items-center gap-4">
+                <i class="pi pi-exclamation-triangle !text-3xl" />
+                <span v-if="penawaranToDelete">
+                    Apakah anda yakin ingin menghapus penawaran <b>{{ penawaranToDelete.no_surat }}</b
+                    >?
+                </span>
+            </div>
+            <template #footer>
+                <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="showConfirm = false" />
+                <Button label="Ya, Hapus" icon="pi pi-check" @click="onDelete" :disabled="loading" />
+            </template>
+        </Dialog>
+
+        <!-- Modal Konfirmasi Release -->
+        <Dialog v-model:visible="showConfirmRelease" :style="{ width: '450px' }" header="Konfirmasi Release" :modal="true" :closable="true">
+            <div class="flex items-center gap-4">
+                <i class="pi pi-check-circle !text-3xl text-green-500" />
+                <span v-if="penawaranToRelease">
+                    Apakah anda yakin ingin merelease penawaran <b>{{ penawaranToRelease.no_surat }}</b
+                    >?
+                </span>
+            </div>
+            <template #footer>
+                <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="showConfirmRelease = false" />
+                <Button label="Ya, Release" icon="pi pi-check" @click="onRelease" :disabled="loading" />
+            </template>
+        </Dialog>
+    </div>
+</template>
+
 <script setup>
 import { hasPermission } from '@/store/permission';
 import Column from 'primevue/column';
@@ -353,151 +501,3 @@ async function releasePenawaran(id) {
     }
 }
 </script>
-
-<template>
-    <div>
-        <div class="card">
-            <Toolbar class="mb-6">
-                <template #end>
-                    <Button label="Tambah Penawaran" icon="pi pi-plus" class="mr-2" @click="router.push({ name: 'penawaran_add' })" v-if="hasPermission('penawaran.add')" />
-                </template>
-            </Toolbar>
-
-            <DataTable
-                :value="displayedData"
-                :totalRecords="actualTotal"
-                :lazy="false"
-                :loading="loading"
-                dataKey="id"
-                :paginator="true"
-                :rows="pagination.rows"
-                :first="(pagination.page - 1) * pagination.rows"
-                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
-                :rowsPerPageOptions="[10, 20, 50]"
-                currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} penawaran"
-                :sortField="sortField"
-                :sortOrder="sortOrder"
-                @sort="onSort"
-                @page="onPage"
-            >
-                <template #header>
-                    <div class="flex flex-wrap gap-2 items-center justify-between">
-                        <h4 class="m-0">Daftar Penawaran</h4>
-                        <div class="flex gap-2 items-center">
-                            <Dropdown v-model="statusFilter" :options="statusOptions" optionLabel="label" optionValue="value" placeholder="Filter Status" class="w-40" showClear />
-                            <IconField>
-                                <InputIcon><i class="pi pi-search" /></InputIcon>
-                                <InputText v-model="filters" placeholder="Search..." />
-                            </IconField>
-                        </div>
-                    </div>
-                </template>
-
-                <template #empty>
-                    <div class="text-center py-4">
-                        <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
-                        <p class="text-gray-600">Data Penawaran tidak ditemukan.</p>
-                        <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
-                    </div>
-                </template>
-                <template #loading>
-                    <div class="text-center">Memuat Data Penawaran. Mohon tunggu...</div>
-                </template>
-
-                <Column header="No." style="min-width: 3rem; text-align: center; white-space: nowrap">
-                    <template #body="slotProps">
-                        {{ slotProps.index + 1 + (pagination.page - 1) * pagination.rows }}
-                    </template>
-                </Column>
-
-                <Column field="tanggal" header="Tanggal" sortable style="min-width: 7rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        {{ formatDate(slotProps.data.tanggal) }}
-                    </template>
-                </Column>
-
-                <Column field="no_surat" header="No. Surat" sortable style="min-width: 10rem; white-space: nowrap" />
-
-                <Column field="perihal" header="Perihal" sortable style="min-width: 12rem; white-space: nowrap" />
-
-                <Column field="client" header="Client" sortable style="min-width: 10rem; white-space: nowrap" />
-
-                <Column field="pic" header="PIC" sortable style="min-width: 8rem; white-space: nowrap" />
-
-                <Column field="status" header="Status" sortable style="min-width: 7rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        <Tag :value="formatStatus(slotProps.data.status)" :severity="getStatusSeverity(slotProps.data.status)" class="text-xs" />
-                    </template>
-                </Column>
-
-                <Column header="Aksi" style="min-width: 10rem; text-align: left; white-space: nowrap">
-                    <template #body="slotProps">
-                        <Button icon="pi pi-eye" outlined rounded severity="info" class="p-button-sm mr-2" title="Lihat" @click="router.push({ name: 'penawaran_detail', params: { id: slotProps.data.id } })" v-if="hasPermission('penawaran.detail')" />
-                        <Button
-                            icon="pi pi-pencil"
-                            outlined
-                            rounded
-                            severity="success"
-                            class="p-button-sm mr-2"
-                            title="Edit"
-                            @click="router.push({ name: 'penawaran_edit', params: { id: slotProps.data.id } })"
-                            v-if="hasPermission('penawaran.edit') && slotProps.data.is_active && slotProps.data.status !== 'release'"
-                        />
-                        <Button
-                            icon="pi pi-check"
-                            outlined
-                            rounded
-                            severity="help"
-                            class="p-button-sm mr-2"
-                            title="Release"
-                            @click="confirmRelease(slotProps.data)"
-                            v-if="hasPermission('penawaran.release') && slotProps.data.status === 'draft' && slotProps.data.is_active"
-                        />
-                        <Button icon="pi pi-file-pdf" outlined rounded severity="secondary" size="small" title="Export PDF" @click="exportPDF(slotProps.data.id)" v-if="hasPermission('penawaran.print') && slotProps.data.status === 'release'" />
-                        <Button
-                            icon="pi pi-trash"
-                            outlined
-                            rounded
-                            severity="danger"
-                            class="p-button-sm"
-                            title="Hapus"
-                            @click="confirmDelete(slotProps.data)"
-                            v-if="hasPermission('penawaran.delete') && slotProps.data.is_active && slotProps.data.status !== 'release'"
-                        />
-                        <span v-if="!slotProps.data.is_active" class="text-xs text-red-500">Nonaktif</span>
-                    </template>
-                </Column>
-            </DataTable>
-        </div>
-
-        <!-- Modal Konfirmasi Hapus -->
-        <Dialog v-model:visible="showConfirm" :style="{ width: '450px' }" header="Konfirmasi Hapus" :modal="true" :closable="true">
-            <div class="flex items-center gap-4">
-                <i class="pi pi-exclamation-triangle !text-3xl" />
-                <span v-if="penawaranToDelete">
-                    Apakah anda yakin ingin menghapus penawaran <b>{{ penawaranToDelete.no_surat }}</b
-                    >?
-                </span>
-            </div>
-            <template #footer>
-                <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="showConfirm = false" />
-                <Button label="Ya, Hapus" icon="pi pi-check" @click="onDelete" :disabled="loading" />
-            </template>
-        </Dialog>
-
-        <!-- Modal Konfirmasi Release -->
-        <Dialog v-model:visible="showConfirmRelease" :style="{ width: '450px' }" header="Konfirmasi Release" :modal="true" :closable="true">
-            <div class="flex items-center gap-4">
-                <i class="pi pi-check-circle !text-3xl text-green-500" />
-                <span v-if="penawaranToRelease">
-                    Apakah anda yakin ingin merelease penawaran <b>{{ penawaranToRelease.no_surat }}</b
-                    >?
-                </span>
-            </div>
-            <template #footer>
-                <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="showConfirmRelease = false" />
-                <Button label="Ya, Release" icon="pi pi-check" @click="onRelease" :disabled="loading" />
-            </template>
-        </Dialog>
-    </div>
-</template>

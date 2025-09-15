@@ -1,3 +1,198 @@
+<template>
+    <div>
+        <div class="card">
+            <Toolbar class="mb-6">
+                <template #end>
+                    <Button label="Tambah Invoice" icon="pi pi-plus" class="mr-2" @click="router.push({ name: 'invoice_add' })" v-if="hasPermission('invoice.add')" />
+                </template>
+            </Toolbar>
+
+            <DataTable
+                :value="displayedData"
+                :totalRecords="actualTotal"
+                :lazy="false"
+                :loading="loading"
+                dataKey="id"
+                :paginator="true"
+                :rows="pagination.rows"
+                :first="(pagination.page - 1) * pagination.rows"
+                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
+                :rowsPerPageOptions="[10, 20, 50]"
+                currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} invoice"
+                :sortField="sortField"
+                :sortOrder="sortOrder"
+                @sort="onSort"
+                @page="onPage"
+            >
+                <template #header>
+                    <div class="flex flex-wrap gap-2 items-center justify-between">
+                        <h4 class="m-0">Daftar Invoice</h4>
+                        <div class="flex gap-2 items-center">
+                            <Dropdown v-model="statusFilter" :options="statusOptions" optionLabel="label" optionValue="value" placeholder="Filter Status" class="w-40" showClear />
+                            <IconField>
+                                <InputIcon><i class="pi pi-search" /></InputIcon>
+                                <InputText v-model="filters" placeholder="Search..." />
+                            </IconField>
+                        </div>
+                    </div>
+                </template>
+
+                <template #empty>
+                    <div class="text-center py-4">
+                        <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
+                        <p class="text-gray-600">Data invoice tidak ditemukan.</p>
+                        <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
+                    </div>
+                </template>
+
+                <Column header="No." style="min-width: 3rem; text-align: center; white-space: nowrap">
+                    <template #body="slotProps">
+                        {{ slotProps.index + 1 + (pagination.page - 1) * pagination.rows }}
+                    </template>
+                </Column>
+
+                <Column field="tanggal" header="Tanggal" sortable style="min-width: 7rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        {{ formatDate(slotProps.data.tanggal) }}
+                    </template>
+                </Column>
+
+                <Column field="no_invoice" header="No. Invoice" sortable style="min-width: 10rem; white-space: nowrap" />
+
+                <Column field="penawaran" header="Penawaran" sortable style="min-width: 12rem; white-space: nowrap" />
+
+                <Column field="client" header="Client" sortable style="min-width: 10rem; white-space: nowrap" />
+
+                <Column field="pic" header="PIC" sortable style="min-width: 8rem; white-space: nowrap" />
+
+                <Column field="status" header="Status" sortable style="min-width: 7rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <Tag
+                            :value="slotProps.data.status.toUpperCase()"
+                            :severity="slotProps.data.status === 'unpaid' ? null : getStatusSeverity(slotProps.data.status)"
+                            :style="slotProps.data.status === 'unpaid' ? 'background-color: #fff1a1 ; color: #c2b151; border-color: #eab308;' : ''"
+                            class="text-xs font-semibold"
+                        />
+                    </template>
+                </Column>
+
+                <Column header="Aksi" style="min-width: 14rem; text-align: left; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="flex gap-2">
+                            <!-- Tombol Detail -->
+                            <Button icon="pi pi-eye" outlined rounded severity="info" size="small" title="Lihat Detail" @click="router.push({ name: 'invoice_detail', params: { id: slotProps.data.id } })" v-if="hasPermission('invoice.detail')" />
+
+                            <!-- Tombol Edit - hanya untuk draft dan unpaid -->
+                            <Button
+                                icon="pi pi-pencil"
+                                outlined
+                                rounded
+                                severity="success"
+                                size="small"
+                                title="Edit Invoice"
+                                @click="router.push({ name: 'invoice_edit', params: { id: slotProps.data.id } })"
+                                v-if="hasPermission('invoice.edit') && slotProps.data.is_active && slotProps.data.status !== 'paid'"
+                            />
+
+                            <!-- Tombol Release - hanya untuk draft -->
+                            <Button
+                                icon="pi pi-check"
+                                outlined
+                                rounded
+                                severity="help"
+                                size="small"
+                                title="Release Invoice"
+                                @click="confirmRelease(slotProps.data)"
+                                v-if="hasPermission('invoice.release') && slotProps.data.is_active && slotProps.data.status === 'draft'"
+                            />
+
+                            <!-- Tombol Export PDF - hanya untuk yang sudah direlease -->
+                            <Button
+                                icon="pi pi-file-pdf"
+                                outlined
+                                rounded
+                                severity="secondary"
+                                size="small"
+                                title="Export PDF"
+                                @click="exportPDF(slotProps.data.id)"
+                                v-if="hasPermission('invoice.print') && ['unpaid', 'paid', 'overdue'].includes(slotProps.data.status)"
+                            />
+
+                            <!-- Tombol Delete - hanya untuk draft dan unpaid -->
+                            <Button
+                                icon="pi pi-trash"
+                                outlined
+                                rounded
+                                severity="danger"
+                                size="small"
+                                title="Hapus Invoice"
+                                @click="confirmDelete(slotProps.data)"
+                                v-if="hasPermission('invoice.delete') && slotProps.data.is_active && slotProps.data.status !== 'paid'"
+                            />
+                        </div>
+
+                        <!-- Status Nonaktif -->
+                        <span v-if="!slotProps.data.is_active" class="text-xs text-red-500 block mt-1"> Nonaktif </span>
+                    </template>
+                </Column>
+            </DataTable>
+        </div>
+
+        <!-- Modal Konfirmasi Hapus -->
+        <Dialog v-model:visible="showConfirm" :style="{ width: '450px' }" header="Konfirmasi Hapus" :modal="true" :closable="true">
+            <div class="flex items-center gap-4">
+                <i class="pi pi-exclamation-triangle text-3xl text-orange-500" />
+                <span v-if="invoiceToDelete">
+                    Apakah anda yakin ingin menghapus invoice
+                    <b>{{ invoiceToDelete.no_invoice }}</b
+                    >?
+                    <br />
+                    <small class="text-gray-500">Aksi ini tidak dapat dibatalkan.</small>
+                </span>
+            </div>
+            <template #footer>
+                <Button label="Batal" icon="pi pi-times" text @click="showConfirm = false" />
+                <Button label="Ya, Hapus" icon="pi pi-trash" severity="danger" @click="onDelete" :disabled="loading" />
+            </template>
+        </Dialog>
+
+        <!-- Modal Konfirmasi Mark as Paid -->
+        <Dialog v-model:visible="showConfirmPaid" :style="{ width: '450px' }" header="Konfirmasi Pembayaran" :modal="true" :closable="true">
+            <div class="flex items-center gap-4">
+                <i class="pi pi-check-circle text-3xl text-green-500" />
+                <span v-if="invoiceToPaid">
+                    Apakah anda yakin ingin menandai invoice
+                    <b>{{ invoiceToPaid.no_invoice }}</b> sebagai sudah dibayar?
+                    <br />
+                    <small class="text-gray-500">Status akan berubah menjadi PAID.</small>
+                </span>
+            </div>
+            <template #footer>
+                <Button label="Batal" icon="pi pi-times" text @click="showConfirmPaid = false" />
+                <Button label="Ya, Tandai Sudah Dibayar" icon="pi pi-check" severity="success" @click="onPaid" :disabled="loading" />
+            </template>
+        </Dialog>
+
+        <!-- Modal Konfirmasi Release -->
+        <Dialog v-model:visible="showConfirmRelease" :style="{ width: '450px' }" header="Konfirmasi Release" :modal="true" :closable="true" @hide="showConfirmRelease = false">
+            <div class="flex items-center gap-4">
+                <i class="pi pi-check-circle text-3xl text-green-500" />
+                <span v-if="invoiceToRelease">
+                    Apakah anda yakin ingin merelease invoice
+                    <b>{{ invoiceToRelease.no_invoice }}</b
+                    >?
+                    <br />
+                    <small class="text-gray-500">Status akan berubah menjadi UNPAID setelah direlease dan invoice dapat dicetak.</small>
+                </span>
+            </div>
+            <template #footer>
+                <Button label="Batal" icon="pi pi-times" text @click="showConfirmRelease = false" />
+                <Button label="Ya, Release" icon="pi pi-check" severity="success" @click="onRelease" :disabled="loading" />
+            </template>
+        </Dialog>
+    </div>
+</template>
+
 <script setup>
 import axios from '@/axios';
 import { hasPermission } from '@/store/permission';
@@ -48,19 +243,24 @@ const displayedData = computed(() => {
 
     // Update status overdue jika sudah melewati jatuh tempo dan status masih unpaid
     const now = new Date();
+    now.setHours(0, 0, 0, 0); // Reset time to start of day for fair comparison
     filtered = filtered.map((item) => {
         // Cek status unpaid dan ada jatuh tempo (baik tipe hari atau date)
         if (item.status === 'unpaid') {
             let dueDate = null;
             if (item.jatuh_tempo_date) {
                 dueDate = new Date(item.jatuh_tempo_date);
-            } else if (item.tanggal && item.jatuh_tempo_days) {
-                // tanggal = tanggal terbit, jatuh_tempo_days = integer
-                const tgl = new Date(item.tanggal);
-                dueDate = new Date(tgl.getTime() + (parseInt(item.jatuh_tempo_days, 10) || 0) * 24 * 60 * 60 * 1000);
+            } else if (item.tanggal_terbit && item.jatuh_tempo_days) {
+                // Calculate due date from tanggal_terbit + jatuh_tempo_days
+                dueDate = new Date(item.tanggal_terbit);
+                dueDate.setDate(dueDate.getDate() + parseInt(item.jatuh_tempo_days, 10));
             }
-            if (dueDate && now > dueDate) {
-                return { ...item, status: 'overdue' };
+
+            if (dueDate) {
+                dueDate.setHours(0, 0, 0, 0); // Reset time for accurate date comparison
+                if (now > dueDate) {
+                    return { ...item, status: 'overdue' };
+                }
             }
         }
         return item;
@@ -400,198 +600,3 @@ const exportPDF = async (id) => {
     }
 };
 </script>
-
-<template>
-    <div>
-        <div class="card">
-            <Toolbar class="mb-6">
-                <template #end>
-                    <Button label="Tambah Invoice" icon="pi pi-plus" class="mr-2" @click="router.push({ name: 'invoice_add' })" v-if="hasPermission('invoice.add')" />
-                </template>
-            </Toolbar>
-
-            <DataTable
-                :value="displayedData"
-                :totalRecords="actualTotal"
-                :lazy="false"
-                :loading="loading"
-                dataKey="id"
-                :paginator="true"
-                :rows="pagination.rows"
-                :first="(pagination.page - 1) * pagination.rows"
-                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
-                :rowsPerPageOptions="[10, 20, 50]"
-                currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} invoice"
-                :sortField="sortField"
-                :sortOrder="sortOrder"
-                @sort="onSort"
-                @page="onPage"
-            >
-                <template #header>
-                    <div class="flex flex-wrap gap-2 items-center justify-between">
-                        <h4 class="m-0">Daftar Invoice</h4>
-                        <div class="flex gap-2 items-center">
-                            <Dropdown v-model="statusFilter" :options="statusOptions" optionLabel="label" optionValue="value" placeholder="Filter Status" class="w-40" showClear />
-                            <IconField>
-                                <InputIcon><i class="pi pi-search" /></InputIcon>
-                                <InputText v-model="filters" placeholder="Search..." />
-                            </IconField>
-                        </div>
-                    </div>
-                </template>
-
-                <template #empty>
-                    <div class="text-center py-4">
-                        <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
-                        <p class="text-gray-600">Data invoice tidak ditemukan.</p>
-                        <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
-                    </div>
-                </template>
-
-                <Column header="No." style="min-width: 3rem; text-align: center; white-space: nowrap">
-                    <template #body="slotProps">
-                        {{ slotProps.index + 1 + (pagination.page - 1) * pagination.rows }}
-                    </template>
-                </Column>
-
-                <Column field="tanggal" header="Tanggal" sortable style="min-width: 7rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        {{ formatDate(slotProps.data.tanggal) }}
-                    </template>
-                </Column>
-
-                <Column field="no_invoice" header="No. Invoice" sortable style="min-width: 10rem; white-space: nowrap" />
-
-                <Column field="penawaran" header="Penawaran" sortable style="min-width: 12rem; white-space: nowrap" />
-
-                <Column field="client" header="Client" sortable style="min-width: 10rem; white-space: nowrap" />
-
-                <Column field="pic" header="PIC" sortable style="min-width: 8rem; white-space: nowrap" />
-
-                <Column field="status" header="Status" sortable style="min-width: 7rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        <Tag
-                            :value="slotProps.data.status.toUpperCase()"
-                            :severity="slotProps.data.status === 'unpaid' ? null : getStatusSeverity(slotProps.data.status)"
-                            :style="slotProps.data.status === 'unpaid' ? 'background-color: #fff1a1 ; color: #c2b151; border-color: #eab308;' : ''"
-                            class="text-xs font-semibold"
-                        />
-                    </template>
-                </Column>
-
-                <Column header="Aksi" style="min-width: 14rem; text-align: left; white-space: nowrap">
-                    <template #body="slotProps">
-                        <div class="flex gap-2">
-                            <!-- Tombol Detail -->
-                            <Button icon="pi pi-eye" outlined rounded severity="info" size="small" title="Lihat Detail" @click="router.push({ name: 'invoice_detail', params: { id: slotProps.data.id } })" v-if="hasPermission('invoice.detail')" />
-
-                            <!-- Tombol Edit - hanya untuk draft dan unpaid -->
-                            <Button
-                                icon="pi pi-pencil"
-                                outlined
-                                rounded
-                                severity="success"
-                                size="small"
-                                title="Edit Invoice"
-                                @click="router.push({ name: 'invoice_edit', params: { id: slotProps.data.id } })"
-                                v-if="hasPermission('invoice.edit') && slotProps.data.is_active && slotProps.data.status !== 'paid'"
-                            />
-
-                            <!-- Tombol Release - hanya untuk draft -->
-                            <Button
-                                icon="pi pi-check"
-                                outlined
-                                rounded
-                                severity="help"
-                                size="small"
-                                title="Release Invoice"
-                                @click="confirmRelease(slotProps.data)"
-                                v-if="hasPermission('invoice.release') && slotProps.data.is_active && slotProps.data.status === 'draft'"
-                            />
-
-                            <!-- Tombol Export PDF - hanya untuk yang sudah direlease -->
-                            <Button
-                                icon="pi pi-file-pdf"
-                                outlined
-                                rounded
-                                severity="secondary"
-                                size="small"
-                                title="Export PDF"
-                                @click="exportPDF(slotProps.data.id)"
-                                v-if="hasPermission('invoice.print') && ['unpaid', 'paid', 'overdue'].includes(slotProps.data.status)"
-                            />
-
-                            <!-- Tombol Delete - hanya untuk draft dan unpaid -->
-                            <Button
-                                icon="pi pi-trash"
-                                outlined
-                                rounded
-                                severity="danger"
-                                size="small"
-                                title="Hapus Invoice"
-                                @click="confirmDelete(slotProps.data)"
-                                v-if="hasPermission('invoice.delete') && slotProps.data.is_active && slotProps.data.status !== 'paid'"
-                            />
-                        </div>
-
-                        <!-- Status Nonaktif -->
-                        <span v-if="!slotProps.data.is_active" class="text-xs text-red-500 block mt-1"> Nonaktif </span>
-                    </template>
-                </Column>
-            </DataTable>
-        </div>
-
-        <!-- Modal Konfirmasi Hapus -->
-        <Dialog v-model:visible="showConfirm" :style="{ width: '450px' }" header="Konfirmasi Hapus" :modal="true" :closable="true">
-            <div class="flex items-center gap-4">
-                <i class="pi pi-exclamation-triangle text-3xl text-orange-500" />
-                <span v-if="invoiceToDelete">
-                    Apakah anda yakin ingin menghapus invoice
-                    <b>{{ invoiceToDelete.no_invoice }}</b
-                    >?
-                    <br />
-                    <small class="text-gray-500">Aksi ini tidak dapat dibatalkan.</small>
-                </span>
-            </div>
-            <template #footer>
-                <Button label="Batal" icon="pi pi-times" text @click="showConfirm = false" />
-                <Button label="Ya, Hapus" icon="pi pi-trash" severity="danger" @click="onDelete" :disabled="loading" />
-            </template>
-        </Dialog>
-
-        <!-- Modal Konfirmasi Mark as Paid -->
-        <Dialog v-model:visible="showConfirmPaid" :style="{ width: '450px' }" header="Konfirmasi Pembayaran" :modal="true" :closable="true">
-            <div class="flex items-center gap-4">
-                <i class="pi pi-check-circle text-3xl text-green-500" />
-                <span v-if="invoiceToPaid">
-                    Apakah anda yakin ingin menandai invoice
-                    <b>{{ invoiceToPaid.no_invoice }}</b> sebagai sudah dibayar?
-                    <br />
-                    <small class="text-gray-500">Status akan berubah menjadi PAID.</small>
-                </span>
-            </div>
-            <template #footer>
-                <Button label="Batal" icon="pi pi-times" text @click="showConfirmPaid = false" />
-                <Button label="Ya, Tandai Sudah Dibayar" icon="pi pi-check" severity="success" @click="onPaid" :disabled="loading" />
-            </template>
-        </Dialog>
-
-        <!-- Modal Konfirmasi Release -->
-        <Dialog v-model:visible="showConfirmRelease" :style="{ width: '450px' }" header="Konfirmasi Release" :modal="true" :closable="true" @hide="showConfirmRelease = false">
-            <div class="flex items-center gap-4">
-                <i class="pi pi-check-circle text-3xl text-green-500" />
-                <span v-if="invoiceToRelease">
-                    Apakah anda yakin ingin merelease invoice
-                    <b>{{ invoiceToRelease.no_invoice }}</b
-                    >?
-                    <br />
-                    <small class="text-gray-500">Status akan berubah menjadi UNPAID setelah direlease dan invoice dapat dicetak.</small>
-                </span>
-            </div>
-            <template #footer>
-                <Button label="Batal" icon="pi pi-times" text @click="showConfirmRelease = false" />
-                <Button label="Ya, Release" icon="pi pi-check" severity="success" @click="onRelease" :disabled="loading" />
-            </template>
-        </Dialog>
-    </div>
-</template>

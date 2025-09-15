@@ -38,7 +38,15 @@
                         <!-- Termin Penawaran -->
                         <div class="flex flex-col space-y-2">
                             <label class="required font-medium text-sm">Termin Penawaran</label>
-                            <Dropdown v-model="form.termin" :options="selectedPenawaranTermins" optionLabel="nama_termin" placeholder="Pilih termin" class="w-full" :disabled="!form.penawaran_number || !selectedPenawaranTermins.length" />
+                            <Dropdown
+                                v-model="form.termin"
+                                :options="selectedPenawaranTermins"
+                                optionLabel="nama_termin"
+                                optionValue="id"
+                                placeholder="Pilih termin"
+                                class="w-full"
+                                :disabled="!form.penawaran_number || !selectedPenawaranTermins.length"
+                            />
                             <span v-if="fieldErrors.termin" class="text-red-500 text-xs">{{ fieldErrors.termin }}</span>
                             <small v-if="!selectedPenawaranTermins.length && form.penawaran_number" class="text-gray-500 dark:text-gray-400 text-xs"> Tidak ada termin tersedia pada penawaran ini </small>
                         </div>
@@ -377,6 +385,7 @@
 
 <script setup>
 import axios from '@/axios'; // pastikan path sesuai
+import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -407,6 +416,7 @@ const fetchJenisProduk = async () => {
 
 const route = useRoute();
 const router = useRouter();
+const toast = useToast();
 const id = route.params.id;
 const showPenawaranModal = ref(false);
 const penawaranList = ref([]); // Isi dari API penawaran
@@ -511,6 +521,7 @@ onMounted(async () => {
         try {
             const res = await axios.get(`/invoices/${id}`);
             const invoice = res.data;
+            console.log('Invoice data received:', invoice); // Tambah logging
             let jatuhTempoValue = null;
             if (invoice.tipe_jatuh_tempo === 'hari') {
                 jatuhTempoValue = invoice.jatuh_tempo_days;
@@ -521,45 +532,82 @@ onMounted(async () => {
             }
 
             let fakturKerjaArr = [];
-            if (Array.isArray(invoice.items) && invoice.items.length > 0) {
-                fakturKerjaArr = invoice.items.map((item) => ({
-                    nama_produk: item.nama || item.nama_produk || item.product_name || '',
-                    qty: parseFloat(item.qty) || item.quantity || 1,
-                    satuan: item.satuan || item.unit || '',
-                    harga_satuan: parseFloat(item.harga_satuan) || item.price || 0,
-                    total: parseFloat(item.total) || (parseFloat(item.qty) || 1) * (parseFloat(item.harga_satuan) || 0),
+            if (Array.isArray(invoice.details) && invoice.details.length > 0) {
+                console.log('Processing invoice details:', invoice.details);
+                fakturKerjaArr = invoice.details.map((item) => ({
+                    nama_produk: item.nama_produk || item.modul || '',
+                    qty: parseFloat(item.qty || 1),
+                    satuan: item.satuan || '',
+                    harga_satuan: parseFloat(item.harga_satuan || 0),
+                    total: parseFloat(item.total || 0) || parseFloat(item.qty || 1) * parseFloat(item.harga_satuan || 0),
+                    jenis_produk_id: item.jenis_produk_id || null,
                     manualTotal: false
                 }));
+                console.log('Processed faktur kerja:', fakturKerjaArr); // Tambah logging
             }
-            if (invoice.penawaran) {
-                selectedPenawaran.value = {
-                    id: invoice.penawaran.id,
-                    number: invoice.penawaran.no_surat,
-                    client_id: invoice.client_id,
-                    client_name: invoice.client_name,
-                    pic_name: invoice.client_pic,
-                    pic_phone: invoice.client_phone,
-                    termin: invoice.termin?.nama_termin || '',
-                    termin_id: invoice.penawaran_termin_id
-                };
+            // Jika ada data penawaran, fetch detail penawaran untuk mendapatkan termin
+            if (invoice.penawaran?.id) {
+                try {
+                    const penawaranRes = await axios.get(`/penawarans/${invoice.penawaran.id}`);
+                    const detailPenawaran = penawaranRes.data;
+                    console.log('Penawaran detail:', detailPenawaran);
+
+                    // Update termins list dari penawaran
+                    if (Array.isArray(detailPenawaran.termins)) {
+                        selectedPenawaranTermins.value = detailPenawaran.termins;
+                    } else if (invoice.termin) {
+                        // Jika tidak ada termins dari penawaran tapi ada termin di invoice
+                        selectedPenawaranTermins.value = [
+                            {
+                                id: invoice.termin.id,
+                                nama_termin: invoice.termin.nama_termin,
+                                penawaran_id: invoice.penawaran.id
+                            }
+                        ];
+                    }
+                    console.log('Selected termin list:', selectedPenawaranTermins.value);
+
+                    // Update selectedPenawaran
+                    selectedPenawaran.value = {
+                        id: invoice.penawaran.id,
+                        number: invoice.penawaran.no_surat,
+                        client_id: invoice.client_id,
+                        client_name: invoice.client_name,
+                        pic_name: invoice.client_pic,
+                        pic_phone: invoice.client_phone,
+                        termin: invoice.termin?.nama_termin || '',
+                        termin_id: invoice.penawaran_termin_id
+                    };
+                } catch (err) {
+                    console.error('Error fetching penawaran details:', err);
+                }
             }
+
+            // Update form dengan data invoice
             form.value = {
                 ...form.value,
                 tanggal_terbit: parseDate(invoice.tanggal_terbit),
                 penawaran_number: invoice.penawaran?.no_surat || '',
-                termin: invoice.termin?.nama_termin || invoice.termin || '',
-                client_name: invoice.client_name,
-                client_address: invoice.client_address,
-                pic_name: invoice.client_pic,
-                pic_phone: invoice.client_phone,
-                invoice_number: invoice.no_invoice,
-                faktur_pajak: invoice.faktur_pajak,
+                termin: invoice.termin?.id || '', // Menggunakan id termin sebagai nilai
+                client_name: invoice.client_name || invoice.client?.name || '',
+                client_address: invoice.client_address || invoice.client?.address || '',
+                pic_name: invoice.client_pic || invoice.pic_name || '',
+                pic_phone: invoice.client_phone || invoice.pic_phone || '',
+                invoice_number: invoice.no_invoice || '',
+                faktur_pajak: invoice.faktur_pajak || '',
                 faktur_kerja: fakturKerjaArr,
                 ppn_percent: invoice.ppn_percent || 11,
-                tipe_jatuh_tempo: invoice.tipe_jatuh_tempo,
-                client_id: invoice.client_id,
-                jatuh_tempo: jatuhTempoValue
+                tipe_jatuh_tempo: invoice.tipe_jatuh_tempo || 'hari',
+                client_id: invoice.client_id || invoice.client?.id,
+                jatuh_tempo: jatuhTempoValue,
+                discount_type: invoice.discount_type || 'percentage',
+                discount_value: parseFloat(invoice.discount_value) || 0
             };
+
+            console.log('Faktur kerja array:', fakturKerjaArr);
+            console.log('Final form value:', form.value);
+
+            console.log('Form updated:', form.value); // Tambah logging
             await new Promise((resolve) => setTimeout(resolve, 50));
             calendarKey.value++;
         } catch (err) {
@@ -982,8 +1030,9 @@ async function handleSubmit() {
         };
         if (selectedPenawaran.value) {
             payload.penawaran_id = selectedPenawaran.value.id;
-            if (selectedPenawaran.value.termin_id) {
-                payload.penawaran_termin_id = selectedPenawaran.value.termin_id;
+            if (form.value.termin) {
+                // Menggunakan termin yang dipilih dari form
+                payload.penawaran_termin_id = form.value.termin;
             }
         }
         let response;
@@ -992,6 +1041,12 @@ async function handleSubmit() {
         } else {
             response = await axios.post('/invoices', payload);
         }
+        toast.add({
+            severity: 'success',
+            summary: 'Berhasil',
+            detail: id ? 'Invoice berhasil diperbarui' : 'Invoice berhasil dibuat',
+            life: 3000
+        });
         router.push({
             name: 'invoice_list',
             query: { success: 'true' }
@@ -1001,7 +1056,14 @@ async function handleSubmit() {
         if (err.response?.data?.errors) {
             fieldErrors.value = err.response.data.errors;
         } else {
-            errorMessage.value = err.response?.data?.message || 'Terjadi kesalahan saat menyimpan data';
+            const errorMsg = err.response?.data?.message || 'Terjadi kesalahan saat menyimpan data';
+            errorMessage.value = errorMsg;
+            toast.add({
+                severity: 'error',
+                summary: 'Error',
+                detail: errorMsg,
+                life: 5000
+            });
         }
         const firstError = document.querySelector('.text-red-500');
         if (firstError) firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
