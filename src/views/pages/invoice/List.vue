@@ -232,6 +232,16 @@ const displayedData = computed(() => {
     // Tampilkan semua invoice yang is_active !== 0 atau status void
     let filtered = invoiceData.value.filter((item) => item.is_active !== 0 || item.status === 'void');
 
+    // Update status PAID jika remaining_payment === 0
+    filtered = filtered.map((item) => {
+        let updated = { ...item };
+        const remaining = Number(updated.remaining_payment);
+        if (!isNaN(remaining) && remaining === 0) {
+            updated.status = 'paid';
+        }
+        return updated;
+    });
+
     // Update status overdue jika sudah melewati jatuh tempo dan status masih unpaid
     const now = new Date();
     now.setHours(0, 0, 0, 0); // Reset time to start of day for fair comparison
@@ -270,13 +280,14 @@ const displayedData = computed(() => {
         );
     }
 
-    // Custom sort: draft first, then unpaid, then overdue, then others, then paid at the end
+    // Custom sort: draft first, then unpaid, then overdue, then others, then paid, then void at the end
     const statusOrder = {
         draft: 0,
         unpaid: 1,
         overdue: 2,
         // other statuses (not explicitly listed) will be 3
-        paid: 4
+        paid: 4,
+        void: 5
     };
     filtered.sort((a, b) => {
         const getOrder = (status) => (statusOrder[status] !== undefined ? statusOrder[status] : 3);

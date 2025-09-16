@@ -326,6 +326,19 @@
                                     {{ formatCurrency(grandTotalFakturKerja) }}
                                 </div>
                             </div>
+                            <!-- Total Termin Row (jika ada termin dan persentase) -->
+                            <div
+                                v-if="form.termin && selectedPenawaranTermins && selectedPenawaranTermins.length > 0"
+                                class="flex justify-between items-center bg-gradient-to-r from-blue-100 to-blue-200 dark:from-blue-900 dark:to-blue-800 border-t border-blue-200 dark:border-blue-700"
+                            >
+                                <div class="p-4 text-center font-semibold text-blue-700 dark:text-blue-200 w-full">
+                                    Total Termin
+                                    <span v-if="currentTerminPercent !== null">({{ currentTerminPercent }}%)</span>
+                                </div>
+                                <div class="p-4 text-right font-semibold text-blue-700 dark:text-blue-200 min-w-[204px] border-l border-blue-200 dark:border-blue-700">
+                                    {{ formatCurrency(totalTerminAmount) }}
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -413,6 +426,28 @@ const fetchJenisProduk = async () => {
         jenisProdukList.value = [];
     }
 };
+// Komputasi persentase termin yang dipilih
+const currentTerminPercent = computed(() => {
+    if (!form.value.termin || !selectedPenawaranTermins.value || !selectedPenawaranTermins.value.length) return null;
+    // Cari termin yang dipilih berdasarkan id atau nama_termin
+    let selected = null;
+    // Cek apakah termin di form adalah id atau nama
+    if (typeof form.value.termin === 'string' || typeof form.value.termin === 'number') {
+        selected = selectedPenawaranTermins.value.find((t) => t.id == form.value.termin || t.nama_termin == form.value.termin);
+    }
+    if (selected && selected.persentase) {
+        return parseFloat(selected.persentase);
+    }
+    // Fallback: jika tidak ada persentase, return null
+    return null;
+});
+
+const totalTerminAmount = computed(() => {
+    if (currentTerminPercent.value !== null) {
+        return (grandTotalFakturKerja.value * currentTerminPercent.value) / 100;
+    }
+    return 0;
+});
 
 const route = useRoute();
 const router = useRouter();

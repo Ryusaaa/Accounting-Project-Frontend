@@ -741,47 +741,61 @@ const fieldErrors = ref({});
 const handleSubmit = async () => {
     fieldErrors.value = {};
     let valid = true;
+    const missingFields = [];
 
     // Validasi manual per field
     if (!form.value.type) {
         fieldErrors.value.type = 'Tipe penawaran wajib diisi.';
+        missingFields.push('Tipe Penawaran');
         valid = false;
     }
     if (!form.value.perihal) {
         fieldErrors.value.perihal = 'Perihal wajib diisi.';
+        missingFields.push('Perihal');
         valid = false;
     }
     if (!form.value.tanggal_terbit) {
         fieldErrors.value.tanggal_terbit = 'Tanggal terbit wajib diisi.';
+        missingFields.push('Tanggal Terbit');
         valid = false;
     }
     if (!form.value.client_id) {
         fieldErrors.value.client_id = 'Client wajib dipilih.';
+        missingFields.push('Client');
         valid = false;
     }
     if (!form.value.project_name) {
         fieldErrors.value.project_name = 'Nama project wajib diisi.';
+        missingFields.push('Nama Project');
         valid = false;
     }
     if (!form.value.biaya || form.value.biaya <= 0) {
         fieldErrors.value.biaya = 'Besaran biaya wajib diisi dan lebih dari 0.';
+        missingFields.push('Besaran Biaya');
         valid = false;
     }
     if (!form.value.tasks.some((task) => task.task && task.task.trim())) {
         fieldErrors.value.tasks = 'Minimal satu task wajib diisi.';
+        missingFields.push('Task');
         valid = false;
     }
     if (!form.value.details.some((job) => job.modul && job.modul.trim())) {
         fieldErrors.value.details = 'Minimal satu detail pekerjaan wajib diisi.';
+        missingFields.push('Detail Pekerjaan');
         valid = false;
     }
     if (!form.value.termins.some((term) => term.persentase > 0)) {
         fieldErrors.value.termins = 'Minimal satu termin dengan persentase > 0 wajib diisi.';
+        missingFields.push('Termin Pembayaran');
         valid = false;
     }
 
     if (!valid) {
         errorMessage.value = 'Mohon lengkapi data yang wajib diisi.';
+        // Tampilkan toast untuk setiap field yang belum diisi
+        missingFields.forEach((field) => {
+            toast.add({ severity: 'warn', summary: 'Field Belum Diisi', detail: `${field} wajib diisi.`, life: 4000 });
+        });
         return;
     }
 

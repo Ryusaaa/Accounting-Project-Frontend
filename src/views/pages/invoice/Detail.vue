@@ -123,7 +123,7 @@
                     <!-- Summary Section -->
                     <div class="mt-6 bg-gray-50 rounded-md border border-gray-200 overflow-hidden">
                         <div class="grid grid-cols-12 p-4 border-b border-gray-200">
-                            <div class="col-span-9 text-right font-medium">Subtotal</div>
+                            <div class="col-span-9 text-right font-medium">Total</div>
                             <div class="col-span-3 text-right">{{ formatCurrency(data.subtotal) }}</div>
                         </div>
 
@@ -133,8 +133,31 @@
                         </div>
 
                         <div class="grid grid-cols-12 p-4 bg-primary-600 text-white">
-                            <div class="col-span-9 text-right font-medium">Total</div>
+                            <div class="col-span-9 text-right font-medium">Grand Total</div>
                             <div class="col-span-3 text-right font-medium">{{ formatCurrency(data.grand_total) }}</div>
+                        </div>
+                        <div class="grid grid-cols-12 p-4 bg-blue-50 text-blue-900 border-t border-blue-100">
+                            <div class="col-span-9 text-right font-medium">Total per Termin</div>
+                            <div class="col-span-3 text-right font-semibold">
+                                {{
+                                    (() => {
+                                        const grandTotal = Number(data.grand_total) || 0;
+                                        let percent = 100;
+                                        let termin = data.termin;
+                                        if (typeof termin === 'string') {
+                                            try {
+                                                termin = JSON.parse(termin);
+                                            } catch (e) {
+                                                termin = null;
+                                            }
+                                        }
+                                        if (termin && termin.persentase) {
+                                            percent = Number(termin.persentase) || 100;
+                                        }
+                                        return formatCurrency((grandTotal * percent) / 100);
+                                    })()
+                                }}
+                            </div>
                         </div>
                     </div>
                 </div>

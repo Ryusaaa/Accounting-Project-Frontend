@@ -103,10 +103,20 @@
                             outlined
                             rounded
                             severity="danger"
-                            class="p-button-sm"
+                            class="p-button-sm mr-2"
                             title="Hapus"
                             @click="confirmDelete(slotProps.data)"
                             v-if="hasPermission('penawaran.delete') && slotProps.data.is_active && slotProps.data.status !== 'release'"
+                        />
+                        <Button
+                            icon="pi pi-times-circle"
+                            outlined
+                            rounded
+                            severity="danger"
+                            class="p-button-sm"
+                            title="Void"
+                            @click="confirmVoid(slotProps.data)"
+                            v-if="hasPermission('penawaran.void') && slotProps.data.status === 'release' && !slotProps.data.has_invoice"
                         />
                         <span v-if="!slotProps.data.is_active" class="text-xs text-red-500">Nonaktif</span>
                     </template>
@@ -141,6 +151,21 @@
             <template #footer>
                 <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="showConfirmRelease = false" />
                 <Button label="Ya, Release" icon="pi pi-check" @click="onRelease" :disabled="loading" />
+            </template>
+        </Dialog>
+
+        <!-- Modal Konfirmasi Void -->
+        <Dialog v-model:visible="showConfirmVoid" :style="{ width: '450px' }" header="Konfirmasi Void" :modal="true" :closable="true">
+            <div class="flex items-center gap-4">
+                <i class="pi pi-exclamation-circle !text-3xl text-red-500" />
+                <span v-if="penawaranToVoid">
+                    Apakah anda yakin ingin void penawaran <b>{{ penawaranToVoid.no_surat }}</b
+                    >?
+                </span>
+            </div>
+            <template #footer>
+                <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="showConfirmVoid = false" />
+                <Button label="Ya, Void" icon="pi pi-check" severity="danger" @click="onVoid" :disabled="loading" />
             </template>
         </Dialog>
     </div>
@@ -247,7 +272,8 @@ const loadData = async () => {
             client: item.client?.name || '-',
             pic: item.pic_name,
             status: item.status,
-            is_active: item.status !== 'void' ? 1 : 0 // Pastikan is_active adalah number
+            is_active: item.status !== 'void' ? 1 : 0, // Pastikan is_active adalah number
+            has_invoice: item.has_invoice || false // Add flag for invoice existence
         }));
 
         // Debug: Log mapped data
@@ -303,9 +329,18 @@ const penawaranToDelete = ref(null);
 const showConfirmRelease = ref(false);
 const penawaranToRelease = ref(null);
 
+// State modal confirm void
+const showConfirmVoid = ref(false);
+const penawaranToVoid = ref(null);
+
 const confirmDelete = (item) => {
     penawaranToDelete.value = item;
     showConfirm.value = true;
+};
+
+const confirmVoid = (item) => {
+    penawaranToVoid.value = item;
+    showConfirmVoid.value = true;
 };
 
 const confirmRelease = (item) => {
@@ -500,4 +535,31 @@ async function releasePenawaran(id) {
         confirmRelease(penawaran);
     }
 }
+
+const onVoid = async () => {
+    if (!penawaranToVoid.value?.id) return;
+    loading.value = true;
+    try {
+        await axios.patch(`/penawarans/${penawaranToVoid.value.id}/void`);
+        toast.add({
+            severity: 'success',
+            summary: 'Berhasil',
+            detail: 'Penawaran berhasil divoid',
+            life: 2000
+        });
+        loadData();
+    } catch (error) {
+        console.error('Error voiding:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: error?.response?.data?.message || 'Gagal void penawaran',
+            life: 3000
+        });
+    } finally {
+        showConfirmVoid.value = false;
+        penawaranToVoid.value = null;
+        loading.value = false;
+    }
+};
 </script>
