@@ -1,3 +1,470 @@
+<script setup>
+import apiClient from '@/axios';
+import Button from 'primevue/button';
+import Calendar from 'primevue/calendar';
+import Column from 'primevue/column';
+import DataTable from 'primevue/datatable';
+import Dialog from 'primevue/dialog';
+import Dropdown from 'primevue/dropdown';
+import InputGroup from 'primevue/inputgroup';
+import InputGroupAddon from 'primevue/inputgroupaddon';
+import InputNumber from 'primevue/inputnumber';
+import InputText from 'primevue/inputtext';
+import { useToast } from 'primevue/usetoast';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+
+const router = useRouter();
+const route = useRoute();
+const id = route.params?.id;
+const processing = ref(false);
+const toast = useToast();
+const errorMessage = ref('');
+
+const clientOptions = ref([]);
+
+const fetchClientDetail = async (id) => {
+    try {
+        const response = await apiClient.get(`/clients/${id}`);
+        if (response.data) {
+            form.value.client_name = response.data.name;
+        }
+    } catch (e) {
+        console.error(e);
+    }
+};
+
+// Jenis Produk data
+const jenisProdukList = ref([]);
+const fetchJenisProduk = async () => {
+    try {
+        const response = await apiClient.get('/jenis-produk');
+        jenisProdukList.value = response.data.data || [];
+    } catch (error) {
+        console.error('Error fetching jenis produk:', error);
+        jenisProdukList.value = [];
+    }
+};
+
+const form = ref({
+    type: 'DIM',
+    no_surat: '',
+    number: '',
+    perihal: '',
+    lampiran: '',
+    tanggal_terbit: new Date(),
+    client_id: '',
+    pic_name: '',
+    pic_phone: '',
+    project_name: '',
+    tasks: [{ task: '', estimasi_waktu: '' }],
+    details: [{ modul: '', qty: 1, satuan: '', harga_satuan: null, jenis_produk_id: null }],
+    discount_type: null,
+    discount_value: 0,
+    ppn_percent: 11,
+    termins: [{ termin_no: 1, nama_termin: '', persentase: null, keterangan: '' }],
+    biaya: null
+});
+
+// Client Modal Variables
+const showClientModal = ref(false);
+const clientSearch = ref('');
+const clientList = ref([]);
+const clientTotal = ref(0);
+const clientLoading = ref(false);
+const clientPage = ref(0);
+const selectedClient = ref(null);
+const clientRowsPerPage = ref(5);
+
+// Client Sorting variables
+const clientSortField = ref('name');
+const clientSortOrder = ref(1);
+
+/* =======================
+   DETAIL PEKERJAAN LOGIC
+=========================*/
+// Calculate row total, but if manual total is set, use it
+const calculateRowTotal = (detail) => {
+    if (detail.total_manual !== undefined && detail.total_manual !== null && detail.total_manual !== '') {
+        return parseFloat(detail.total_manual) || 0;
+    }
+    const qty = parseFloat(detail.qty) || 0;
+    const harga = parseFloat(detail.harga_satuan) || 0;
+    return qty * harga;
+};
+
+// Ketika input total manual, parsing angka dari format rupiah
+const handleTotalInput = (idx, value) => {
+    // Hapus karakter non-digit
+    const numeric = value.replace(/[^\d]/g, '');
+    if (!numeric) {
+        form.value.details[idx].total_manual = '';
+        form.value.details[idx].harga_satuan = '';
+    } else {
+        const val = parseInt(numeric, 10);
+        form.value.details[idx].total_manual = val;
+        form.value.details[idx].harga_satuan = val;
+    }
+    updateTotals();
+};
+
+const updateTotals = () => {
+    const subTotal = form.value.details.reduce((sum, detail) => {
+        return sum + calculateRowTotal(detail);
+    }, 0);
+    form.value.biaya = subTotal;
+};
+
+/* =======================
+   CLIENT MODAL LOGIC
+=========================*/
+
+const fetchClientList = async (page = 0, search = '') => {
+    clientLoading.value = true;
+    try {
+        const response = await apiClient.get('/clients', {
+            params: {
+                search: search,
+                page: page + 1,
+                per_page: clientRowsPerPage.value,
+                sortBy: clientSortField.value,
+                sortDesc: clientSortOrder.value === -1,
+                status: 'active' // Only get active clients
+            }
+        });
+
+        console.log('Client API response:', response.data);
+
+        clientList.value = response.data.data || [];
+        clientTotal.value = response.data.total || clientList.value.length;
+    } catch (e) {
+        clientList.value = [];
+        clientTotal.value = 0;
+    } finally {
+        clientLoading.value = false;
+    }
+};
+
+const onClientPage = (event) => {
+    clientPage.value = event.page;
+    fetchClientList(clientPage.value, clientSearch.value);
+};
+
+const onClientRowsPerPageChange = (newRows) => {
+    clientRowsPerPage.value = newRows;
+    clientPage.value = 0;
+    fetchClientList(clientPage.value, clientSearch.value);
+};
+
+const onClientSort = (event) => {
+    clientSortField.value = event.sortField;
+    clientSortOrder.value = event.sortOrder;
+    fetchClientList(clientPage.value, clientSearch.value);
+};
+
+const onClientRowSelect = (event) => {
+    selectedClient.value = event.data;
+};
+
+const getClientRowClass = (data) => {
+    return selectedClient.value && selectedClient.value.id === data.id ? 'p-highlight' : '';
+};
+
+const openClientModal = () => {
+    selectedClient.value = null;
+    showClientModal.value = true;
+    fetchClientList();
+};
+
+const closeClientModal = () => {
+    showClientModal.value = false;
+    selectedClient.value = null;
+};
+
+const confirmClient = () => {
+    if (selectedClient.value) {
+        form.value.client_id = selectedClient.value.id;
+        form.value.client_name = selectedClient.value.name; // simpan nama
+        form.value.pic_name = selectedClient.value.pic_name || selectedClient.value.pic || '';
+        form.value.pic_phone = selectedClient.value.pic_phone || selectedClient.value.no_hp || '';
+        showClientModal.value = false;
+        selectedClient.value = null;
+    }
+};
+
+// Watch untuk search Client
+watch(clientSearch, (val) => {
+    clientPage.value = 0;
+    fetchClientList(clientPage.value, val);
+});
+
+// Helper function untuk mendapatkan nama client
+const getClientName = (clientId) => {
+    const client = clientOptions.value.find((c) => c.id === clientId);
+    return client ? client.name : '';
+};
+
+const formatCurrency = (amount) => {
+    if (!amount || amount === 0) return 'Rp 0';
+    return new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        minimumFractionDigits: 0
+    }).format(amount);
+};
+
+const addTask = () => {
+    form.value.tasks.push({ task: '', estimasi_waktu: '' });
+};
+
+const removeTask = (idx) => {
+    if (form.value.tasks.length > 1) {
+        form.value.tasks.splice(idx, 1);
+    }
+};
+
+const addDetail = () => {
+    form.value.details.push({ modul: '', qty: 1, satuan: '', harga_satuan: null, jenis_produk_id: null });
+};
+
+// Fetch initial data
+onMounted(() => {
+    fetchJenisProduk();
+});
+
+const removeDetail = (idx) => {
+    if (form.value.details.length > 1) {
+        form.value.details.splice(idx, 1);
+    }
+};
+
+const addTermin = () => {
+    form.value.termins.push({ termin_no: form.value.termins.length + 1, nama_termin: '', persentase: null, keterangan: '' });
+};
+
+const removeTermin = (idx) => {
+    if (form.value.termins.length > 1) {
+        form.value.termins.splice(idx, 1);
+    }
+};
+
+const discountOptions = ref([
+    { label: 'Persentase', value: 'percentage' },
+    { label: 'Nominal', value: 'nominal' }
+]);
+
+const totalJob = computed({
+    get: () => {
+        return form.value.details.reduce((sum, job) => {
+            return sum + calculateRowTotal(job);
+        }, 0);
+    },
+    set: (value) => {
+        form.value.biaya = value;
+    }
+});
+
+const discountAmount = computed(() => {
+    if (!form.value.discount_type || !form.value.discount_value) return 0;
+
+    if (form.value.discount_type === 'percentage') {
+        return Math.round((totalJob.value * form.value.discount_value) / 100);
+    } else {
+        return parseFloat(form.value.discount_value) || 0;
+    }
+});
+
+const handleTotalChange = (value) => {
+    form.value.biaya = value;
+};
+
+const subtotalAfterDiscount = computed(() => {
+    return totalJob.value - discountAmount.value;
+});
+
+const ppnValue = computed(() => {
+    return Math.round((subtotalAfterDiscount.value * (form.value.ppn_percent || 0)) / 100);
+});
+
+const grandTotal = computed(() => {
+    return subtotalAfterDiscount.value + ppnValue.value;
+});
+
+const isFormValid = computed(() => {
+    return (
+        form.value.type &&
+        form.value.perihal &&
+        form.value.tanggal_terbit &&
+        form.value.client_id &&
+        form.value.project_name &&
+        form.value.tasks.some((task) => task.task && task.task.trim()) &&
+        form.value.details.some((job) => job.modul && job.modul.trim()) &&
+        form.value.termins.some((term) => term.persentase > 0) &&
+        form.value.biaya &&
+        form.value.biaya > 0
+    );
+});
+
+const loadClients = async () => {
+    try {
+        const response = await apiClient.get('/clients');
+        clientOptions.value = (response.data.data || []).map((c) => ({
+            id: c.id,
+            name: c.name,
+            pic_name: c.pic_name || c.pic || '',
+            pic_phone: c.pic_phone || c.no_hp || ''
+        }));
+    } catch (error) {
+        console.error('Error loading clients:', error);
+        clientOptions.value = [];
+    }
+};
+
+const formatDate = (date) => {
+    if (!date) return '';
+    if (typeof date === 'string') return date;
+    const d = new Date(date);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const fieldErrors = ref({});
+
+const handleSubmit = async () => {
+    fieldErrors.value = {};
+    let valid = true;
+
+    // Validasi manual per field
+    if (!form.value.type) {
+        fieldErrors.value.type = 'Tipe penawaran wajib diisi.';
+        valid = false;
+    }
+    if (!form.value.perihal) {
+        fieldErrors.value.perihal = 'Perihal wajib diisi.';
+        valid = false;
+    }
+    if (!form.value.tanggal_terbit) {
+        fieldErrors.value.tanggal_terbit = 'Tanggal terbit wajib diisi.';
+        valid = false;
+    }
+    if (!form.value.client_id) {
+        fieldErrors.value.client_id = 'Client wajib dipilih.';
+        valid = false;
+    }
+    if (!form.value.project_name) {
+        fieldErrors.value.project_name = 'Nama project wajib diisi.';
+        valid = false;
+    }
+    if (!form.value.biaya || form.value.biaya <= 0) {
+        fieldErrors.value.biaya = 'Besaran biaya wajib diisi dan lebih dari 0.';
+        valid = false;
+    }
+    if (!form.value.tasks.some((task) => task.task && task.task.trim())) {
+        fieldErrors.value.tasks = 'Minimal satu task wajib diisi.';
+        valid = false;
+    }
+    if (!form.value.details.some((job) => job.modul && job.modul.trim())) {
+        fieldErrors.value.details = 'Minimal satu detail pekerjaan wajib diisi.';
+        valid = false;
+    }
+    if (!form.value.termins.some((term) => term.persentase > 0)) {
+        fieldErrors.value.termins = 'Minimal satu termin dengan persentase > 0 wajib diisi.';
+        valid = false;
+    }
+
+    if (!valid) {
+        errorMessage.value = 'Mohon lengkapi data yang wajib diisi.';
+        return;
+    }
+
+    processing.value = true;
+    errorMessage.value = '';
+
+    try {
+        const payload = {
+            type: form.value.type,
+            number: form.value.number,
+            perihal: form.value.perihal,
+            lampiran: form.value.lampiran,
+            tanggal_terbit: formatDate(form.value.tanggal_terbit),
+            client_id: form.value.client_id,
+            pic_name: form.value.pic_name,
+            pic_phone: form.value.pic_phone,
+            project_name: form.value.project_name,
+            tasks: form.value.tasks.map((task) => ({
+                task: task.task,
+                estimasi_waktu: task.estimasi_waktu
+            })),
+            details: form.value.details.map((job) => ({
+                modul: job.modul,
+                qty: job.qty,
+                satuan: job.satuan,
+                harga_satuan: parseFloat(job.harga_satuan) || 0
+            })),
+            discount_type: form.value.discount_type,
+            discount_value: parseFloat(form.value.discount_value) || 0,
+            ppn_percent: form.value.ppn_percent,
+            termins: form.value.termins.map((term) => ({
+                termin_no: term.termin_no,
+                nama_termin: term.nama_termin,
+                persentase: term.persentase,
+                keterangan: term.keterangan
+            })),
+            besaran_biaya: form.value.biaya
+        };
+
+        if (id) {
+            await apiClient.put(`/penawarans/${id}`, payload);
+            toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Penawaran berhasil diperbarui!', life: 3000 });
+        } else {
+            await apiClient.post('/penawarans', payload);
+            toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Penawaran berhasil disimpan!', life: 3000 });
+        }
+        router.push({ name: 'penawaran_list' });
+    } catch (error) {
+        const message = error.response?.data?.message || 'Terjadi kesalahan saat menyimpan!';
+        errorMessage.value = message;
+        toast.add({ severity: 'error', summary: 'Gagal', detail: message, life: 5000 });
+    } finally {
+        processing.value = false;
+    }
+};
+
+const loadData = async () => {
+    if (!id) return;
+
+    try {
+        const response = await apiClient.get(`/penawarans/${id}`);
+        const data = response.data;
+
+        form.value = {
+            ...form.value,
+            ...data,
+            tanggal_terbit: data.tanggal_terbit ? new Date(data.tanggal_terbit) : '',
+            client_name: data.client?.name || '',
+            pic_name: data.pic_name || '',
+            pic_phone: data.pic_phone || '',
+            project_name: data.project_name || '',
+            discount_type: data.discount_type || null,
+            discount_value: data.discount_value || 0,
+            tasks: data.tasks?.length ? data.tasks.map((t) => ({ task: t.task, estimasi_waktu: t.estimasi_waktu })) : [{ task: '', estimasi_waktu: '' }],
+            details: data.details?.length ? data.details.map((d) => ({ modul: d.modul, qty: d.qty, satuan: d.satuan, harga_satuan: d.harga_satuan })) : [{ modul: '', qty: 1, satuan: '', harga_satuan: null }],
+            termins: data.termins?.length ? data.termins.map((t) => ({ termin_no: t.termin_no, nama_termin: t.nama_termin, persentase: t.persentase, keterangan: t.keterangan })) : [{ termin_no: 1, nama_termin: '', persentase: null, keterangan: '' }],
+            terbilang: data.terbilang || '',
+            biaya: data.biaya ?? data.besaran_biaya ?? null
+        };
+    } catch (error) {
+        errorMessage.value = 'Gagal memuat data penawaran';
+        toast.add({ severity: 'error', summary: 'Gagal', detail: 'Gagal memuat data penawaran', life: 5000 });
+        router.push({ name: 'penawaran_list' });
+    }
+};
+
+onMounted(async () => {
+    await loadClients();
+    await loadData();
+});
+</script>
+
 <template>
     <div class="flex">
         <div class="card w-full max-w-7xl mx-auto">
@@ -405,474 +872,6 @@
         </div>
     </Dialog>
 </template>
-
-<script setup>
-import apiClient from '@/axios';
-import Button from 'primevue/button';
-import Calendar from 'primevue/calendar';
-import Column from 'primevue/column';
-import DataTable from 'primevue/datatable';
-import Dialog from 'primevue/dialog';
-import Dropdown from 'primevue/dropdown';
-import InputGroup from 'primevue/inputgroup';
-import InputGroupAddon from 'primevue/inputgroupaddon';
-import InputNumber from 'primevue/inputnumber';
-import InputText from 'primevue/inputtext';
-import { useToast } from 'primevue/usetoast';
-import { computed, onMounted, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
-
-const router = useRouter();
-const route = useRoute();
-const id = route.params?.id;
-const processing = ref(false);
-const toast = useToast();
-const errorMessage = ref('');
-
-const clientOptions = ref([]);
-
-const fetchClientDetail = async (id) => {
-    try {
-        const response = await apiClient.get(`/clients/${id}`);
-        if (response.data) {
-            form.value.client_name = response.data.name;
-        }
-    } catch (e) {
-        console.error(e);
-    }
-};
-
-// Jenis Produk data
-const jenisProdukList = ref([]);
-const fetchJenisProduk = async () => {
-    try {
-        const response = await apiClient.get('/jenis-produk');
-        jenisProdukList.value = response.data.data || [];
-    } catch (error) {
-        console.error('Error fetching jenis produk:', error);
-        jenisProdukList.value = [];
-    }
-};
-
-const form = ref({
-    type: 'DIM',
-    no_surat: '',
-    number: '',
-    perihal: '',
-    lampiran: '',
-    tanggal_terbit: new Date(),
-    client_id: '',
-    pic_name: '',
-    pic_phone: '',
-    project_name: '',
-    tasks: [{ task: '', estimasi_waktu: '' }],
-    details: [{ modul: '', qty: 1, satuan: '', harga_satuan: null, jenis_produk_id: null }],
-    discount_type: null,
-    discount_value: 0,
-    ppn_percent: 11,
-    termins: [{ termin_no: 1, nama_termin: '', persentase: null, keterangan: '' }],
-    biaya: null
-});
-
-// Client Modal Variables
-const showClientModal = ref(false);
-const clientSearch = ref('');
-const clientList = ref([]);
-const clientTotal = ref(0);
-const clientLoading = ref(false);
-const clientPage = ref(0);
-const selectedClient = ref(null);
-const clientRowsPerPage = ref(5);
-
-// Client Sorting variables
-const clientSortField = ref('name');
-const clientSortOrder = ref(1);
-
-/* =======================
-   DETAIL PEKERJAAN LOGIC
-=========================*/
-// Calculate row total, but if manual total is set, use it
-const calculateRowTotal = (detail) => {
-    if (detail.total_manual !== undefined && detail.total_manual !== null && detail.total_manual !== '') {
-        return parseFloat(detail.total_manual) || 0;
-    }
-    const qty = parseFloat(detail.qty) || 0;
-    const harga = parseFloat(detail.harga_satuan) || 0;
-    return qty * harga;
-};
-
-// Ketika input total manual, parsing angka dari format rupiah
-const handleTotalInput = (idx, value) => {
-    // Hapus karakter non-digit
-    const numeric = value.replace(/[^\d]/g, '');
-    if (!numeric) {
-        form.value.details[idx].total_manual = '';
-        form.value.details[idx].harga_satuan = '';
-    } else {
-        const val = parseInt(numeric, 10);
-        form.value.details[idx].total_manual = val;
-        form.value.details[idx].harga_satuan = val;
-    }
-    updateTotals();
-};
-
-const updateTotals = () => {
-    const subTotal = form.value.details.reduce((sum, detail) => {
-        return sum + calculateRowTotal(detail);
-    }, 0);
-    form.value.biaya = subTotal;
-};
-
-/* =======================
-   CLIENT MODAL LOGIC
-=========================*/
-
-const fetchClientList = async (page = 0, search = '') => {
-    clientLoading.value = true;
-    try {
-        const response = await apiClient.get('/clients', {
-            params: {
-                search: search,
-                page: page + 1,
-                per_page: clientRowsPerPage.value,
-                sortBy: clientSortField.value,
-                sortDesc: clientSortOrder.value === -1
-            }
-        });
-
-        console.log('Client API response:', response.data);
-
-        // Filter hanya client yang active
-        const activeClients = (response.data.data || []).filter((client) => client.status === 'active');
-        clientList.value = activeClients;
-        clientTotal.value = activeClients.length;
-    } catch (e) {
-        clientList.value = [];
-        clientTotal.value = 0;
-    } finally {
-        clientLoading.value = false;
-    }
-};
-
-const onClientPage = (event) => {
-    clientPage.value = event.page;
-    fetchClientList(clientPage.value, clientSearch.value);
-};
-
-const onClientRowsPerPageChange = (newRows) => {
-    clientRowsPerPage.value = newRows;
-    clientPage.value = 0;
-    fetchClientList(clientPage.value, clientSearch.value);
-};
-
-const onClientSort = (event) => {
-    clientSortField.value = event.sortField;
-    clientSortOrder.value = event.sortOrder;
-    fetchClientList(clientPage.value, clientSearch.value);
-};
-
-const onClientRowSelect = (event) => {
-    selectedClient.value = event.data;
-};
-
-const getClientRowClass = (data) => {
-    return selectedClient.value && selectedClient.value.id === data.id ? 'p-highlight' : '';
-};
-
-const openClientModal = () => {
-    selectedClient.value = null;
-    showClientModal.value = true;
-    fetchClientList();
-};
-
-const closeClientModal = () => {
-    showClientModal.value = false;
-    selectedClient.value = null;
-};
-
-const confirmClient = () => {
-    if (selectedClient.value) {
-        form.value.client_id = selectedClient.value.id;
-        form.value.client_name = selectedClient.value.name; // simpan nama
-        form.value.pic_name = selectedClient.value.pic_name || selectedClient.value.pic || '';
-        form.value.pic_phone = selectedClient.value.pic_phone || selectedClient.value.no_hp || '';
-        showClientModal.value = false;
-        selectedClient.value = null;
-    }
-};
-
-// Watch untuk search Client
-watch(clientSearch, (val) => {
-    clientPage.value = 0;
-    fetchClientList(clientPage.value, val);
-});
-
-// Helper function untuk mendapatkan nama client
-const getClientName = (clientId) => {
-    const client = clientOptions.value.find((c) => c.id === clientId);
-    return client ? client.name : '';
-};
-
-const formatCurrency = (amount) => {
-    if (!amount || amount === 0) return 'Rp 0';
-    return new Intl.NumberFormat('id-ID', {
-        style: 'currency',
-        currency: 'IDR',
-        minimumFractionDigits: 0
-    }).format(amount);
-};
-
-const addTask = () => {
-    form.value.tasks.push({ task: '', estimasi_waktu: '' });
-};
-
-const removeTask = (idx) => {
-    if (form.value.tasks.length > 1) {
-        form.value.tasks.splice(idx, 1);
-    }
-};
-
-const addDetail = () => {
-    form.value.details.push({ modul: '', qty: 1, satuan: '', harga_satuan: null, jenis_produk_id: null });
-};
-
-// Fetch initial data
-onMounted(() => {
-    fetchJenisProduk();
-});
-
-const removeDetail = (idx) => {
-    if (form.value.details.length > 1) {
-        form.value.details.splice(idx, 1);
-    }
-};
-
-const addTermin = () => {
-    form.value.termins.push({ termin_no: form.value.termins.length + 1, nama_termin: '', persentase: null, keterangan: '' });
-};
-
-const removeTermin = (idx) => {
-    if (form.value.termins.length > 1) {
-        form.value.termins.splice(idx, 1);
-    }
-};
-
-const discountOptions = ref([
-    { label: 'Persentase', value: 'percentage' },
-    { label: 'Nominal', value: 'nominal' }
-]);
-
-const totalJob = computed({
-    get: () => {
-        return form.value.details.reduce((sum, job) => {
-            return sum + calculateRowTotal(job);
-        }, 0);
-    },
-    set: (value) => {
-        form.value.biaya = value;
-    }
-});
-
-const discountAmount = computed(() => {
-    if (!form.value.discount_type || !form.value.discount_value) return 0;
-
-    if (form.value.discount_type === 'percentage') {
-        return Math.round((totalJob.value * form.value.discount_value) / 100);
-    } else {
-        return parseFloat(form.value.discount_value) || 0;
-    }
-});
-
-const handleTotalChange = (value) => {
-    form.value.biaya = value;
-};
-
-const subtotalAfterDiscount = computed(() => {
-    return totalJob.value - discountAmount.value;
-});
-
-const ppnValue = computed(() => {
-    return Math.round((subtotalAfterDiscount.value * (form.value.ppn_percent || 0)) / 100);
-});
-
-const grandTotal = computed(() => {
-    return subtotalAfterDiscount.value + ppnValue.value;
-});
-
-const isFormValid = computed(() => {
-    return (
-        form.value.type &&
-        form.value.perihal &&
-        form.value.tanggal_terbit &&
-        form.value.client_id &&
-        form.value.project_name &&
-        form.value.tasks.some((task) => task.task && task.task.trim()) &&
-        form.value.details.some((job) => job.modul && job.modul.trim()) &&
-        form.value.termins.some((term) => term.persentase > 0) &&
-        form.value.biaya &&
-        form.value.biaya > 0
-    );
-});
-
-const loadClients = async () => {
-    try {
-        const response = await apiClient.get('/clients');
-        clientOptions.value = (response.data.data || []).map((c) => ({
-            id: c.id,
-            name: c.name,
-            pic_name: c.pic_name || c.pic || '',
-            pic_phone: c.pic_phone || c.no_hp || ''
-        }));
-    } catch (error) {
-        console.error('Error loading clients:', error);
-        clientOptions.value = [];
-    }
-};
-
-const formatDate = (date) => {
-    if (!date) return '';
-    if (typeof date === 'string') return date;
-    const d = new Date(date);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
-
-const fieldErrors = ref({});
-
-const handleSubmit = async () => {
-    fieldErrors.value = {};
-    let valid = true;
-
-    // Validasi manual per field
-    if (!form.value.type) {
-        fieldErrors.value.type = 'Tipe penawaran wajib diisi.';
-        valid = false;
-    }
-    if (!form.value.perihal) {
-        fieldErrors.value.perihal = 'Perihal wajib diisi.';
-        valid = false;
-    }
-    if (!form.value.tanggal_terbit) {
-        fieldErrors.value.tanggal_terbit = 'Tanggal terbit wajib diisi.';
-        valid = false;
-    }
-    if (!form.value.client_id) {
-        fieldErrors.value.client_id = 'Client wajib dipilih.';
-        valid = false;
-    }
-    if (!form.value.project_name) {
-        fieldErrors.value.project_name = 'Nama project wajib diisi.';
-        valid = false;
-    }
-    if (!form.value.biaya || form.value.biaya <= 0) {
-        fieldErrors.value.biaya = 'Besaran biaya wajib diisi dan lebih dari 0.';
-        valid = false;
-    }
-    if (!form.value.tasks.some((task) => task.task && task.task.trim())) {
-        fieldErrors.value.tasks = 'Minimal satu task wajib diisi.';
-        valid = false;
-    }
-    if (!form.value.details.some((job) => job.modul && job.modul.trim())) {
-        fieldErrors.value.details = 'Minimal satu detail pekerjaan wajib diisi.';
-        valid = false;
-    }
-    if (!form.value.termins.some((term) => term.persentase > 0)) {
-        fieldErrors.value.termins = 'Minimal satu termin dengan persentase > 0 wajib diisi.';
-        valid = false;
-    }
-
-    if (!valid) {
-        errorMessage.value = 'Mohon lengkapi data yang wajib diisi.';
-        return;
-    }
-
-    processing.value = true;
-    errorMessage.value = '';
-
-    try {
-        const payload = {
-            type: form.value.type,
-            number: form.value.number,
-            perihal: form.value.perihal,
-            lampiran: form.value.lampiran,
-            tanggal_terbit: formatDate(form.value.tanggal_terbit),
-            client_id: form.value.client_id,
-            pic_name: form.value.pic_name,
-            pic_phone: form.value.pic_phone,
-            project_name: form.value.project_name,
-            tasks: form.value.tasks.map((task) => ({
-                task: task.task,
-                estimasi_waktu: task.estimasi_waktu
-            })),
-            details: form.value.details.map((job) => ({
-                modul: job.modul,
-                qty: job.qty,
-                satuan: job.satuan,
-                harga_satuan: parseFloat(job.harga_satuan) || 0
-            })),
-            discount_type: form.value.discount_type,
-            discount_value: parseFloat(form.value.discount_value) || 0,
-            ppn_percent: form.value.ppn_percent,
-            termins: form.value.termins.map((term) => ({
-                termin_no: term.termin_no,
-                nama_termin: term.nama_termin,
-                persentase: term.persentase,
-                keterangan: term.keterangan
-            })),
-            besaran_biaya: form.value.biaya
-        };
-
-        if (id) {
-            await apiClient.put(`/penawarans/${id}`, payload);
-            toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Penawaran berhasil diperbarui!', life: 3000 });
-        } else {
-            await apiClient.post('/penawarans', payload);
-            toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Penawaran berhasil disimpan!', life: 3000 });
-        }
-        router.push({ name: 'penawaran_list' });
-    } catch (error) {
-        const message = error.response?.data?.message || 'Terjadi kesalahan saat menyimpan!';
-        errorMessage.value = message;
-        toast.add({ severity: 'error', summary: 'Gagal', detail: message, life: 5000 });
-    } finally {
-        processing.value = false;
-    }
-};
-
-const loadData = async () => {
-    if (!id) return;
-
-    try {
-        const response = await apiClient.get(`/penawarans/${id}`);
-        const data = response.data;
-
-        form.value = {
-            ...form.value,
-            ...data,
-            tanggal_terbit: data.tanggal_terbit ? new Date(data.tanggal_terbit) : '',
-            client_name: data.client?.name || '',
-            pic_name: data.pic_name || '',
-            pic_phone: data.pic_phone || '',
-            project_name: data.project_name || '',
-            discount_type: data.discount_type || null,
-            discount_value: data.discount_value || 0,
-            tasks: data.tasks?.length ? data.tasks.map((t) => ({ task: t.task, estimasi_waktu: t.estimasi_waktu })) : [{ task: '', estimasi_waktu: '' }],
-            details: data.details?.length ? data.details.map((d) => ({ modul: d.modul, qty: d.qty, satuan: d.satuan, harga_satuan: d.harga_satuan })) : [{ modul: '', qty: 1, satuan: '', harga_satuan: null }],
-            termins: data.termins?.length ? data.termins.map((t) => ({ termin_no: t.termin_no, nama_termin: t.nama_termin, persentase: t.persentase, keterangan: t.keterangan })) : [{ termin_no: 1, nama_termin: '', persentase: null, keterangan: '' }],
-            terbilang: data.terbilang || '',
-            biaya: data.biaya ?? data.besaran_biaya ?? null
-        };
-    } catch (error) {
-        errorMessage.value = 'Gagal memuat data penawaran';
-        toast.add({ severity: 'error', summary: 'Gagal', detail: 'Gagal memuat data penawaran', life: 5000 });
-        router.push({ name: 'penawaran_list' });
-    }
-};
-
-onMounted(async () => {
-    await loadClients();
-    await loadData();
-});
-</script>
 
 <style scoped>
 .required {
