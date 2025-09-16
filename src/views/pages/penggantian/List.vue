@@ -24,6 +24,10 @@ const getData = async () => {
             sortDesc: sortOrder.value === -1
         });
         dataList.value = response?.data?.data || response?.data || [];
+        // debug: print sample item keys to help map fields
+        if (Array.isArray(dataList.value) && dataList.value.length > 0) {
+            console.log('Penggantian sample item keys:', Object.keys(dataList.value[0]), dataList.value[0]);
+        }
         total.value = response?.data?.total ?? (Array.isArray(response?.data) ? response.data.length : 0);
     } catch (error) {
         console.error(error);
@@ -63,6 +67,18 @@ const reject = async (row) => {
     }
 };
 
+const approveConfirm = (row) => {
+    if (!row || !row.id) return;
+    const ok = window.confirm(`Setujui penggantian nomor: ${row.nomor_penggantian || row.no_penggantian || row.nomor || row.no || row.id}?`);
+    if (ok) approve(row);
+};
+
+const rejectConfirm = (row) => {
+    if (!row || !row.id) return;
+    const ok = window.confirm(`Tolak penggantian nomor: ${row.nomor_penggantian || row.no_penggantian || row.nomor || row.no || row.id}?`);
+    if (ok) reject(row);
+};
+
 const onPageChange = (event) => {
     pagination.value.page = event.page;
     pagination.value.rows = event.rows;
@@ -72,6 +88,45 @@ const onSort = (event) => {
     sortField.value = event.sortField;
     sortOrder.value = event.sortOrder;
     getData();
+};
+
+const formatDate = (val) => {
+    if (!val) return '-';
+    try {
+        const d = new Date(val);
+        return d.toLocaleDateString();
+    } catch (e) {
+        return val;
+    }
+};
+
+const resolvePath = (obj, path) => {
+    if (!obj || !path) return undefined;
+    const parts = path.split('.');
+    let cur = obj;
+    for (const p of parts) {
+        if (cur == null) return undefined;
+        cur = cur[p];
+    }
+    return cur;
+};
+
+const getValue = (row, keys) => {
+    if (!row) return '-';
+    for (const k of keys) {
+        if (typeof k === 'function') {
+            try {
+                const v = k(row);
+                if (v !== null && v !== undefined && v !== '') return v;
+            } catch (e) {
+                // ignore
+            }
+        } else if (typeof k === 'string') {
+            const v = resolvePath(row, k);
+            if (v !== null && v !== undefined && v !== '') return v;
+        }
+    }
+    return '-';
 };
 
 watch([pagination, filters], () => getData(), { deep: true });
@@ -110,24 +165,45 @@ onMounted(() => {
                     <div class="text-center">Data tidak ditemukan.</div>
                 </template>
 
-                <Column field="id" header="No." style="width: 4rem">
+                <Column header="No." style="width: 4rem">
                     <template #body="slotProps">
-                        <span>{{ slotProps.index + 1 }}</span>
+                        <span>{{ pagination.page * pagination.rows + slotProps.index + 1 }}</span>
                     </template>
                 </Column>
-                <Column field="no_penggantian" header="No Penggantian" sortable />
-                <Column field="tanggal" header="Tanggal" sortable />
-                <Column field="keterangan" header="Keterangan" />
-                <Column field="jumlah" header="Jumlah" />
+                <Column field="tanggal" header="Tanggal" sortable>
+                    <template #body="slotProps">
+                        <span>{{ formatDate(slotProps.data.tanggal) }}</span>
+                    </template>
+                </Column>
+                <Column header="Nomor Penggantian" sortable>
+                    <template #body="slotProps">
+                        <span>{{ getValue(slotProps.data, ['nomor_penggantian', 'no_penggantian', 'nomor', 'document_no', 'no']) }}</span>
+                    </template>
+                </Column>
+                <Column header="Pemohon">
+                    <template #body="slotProps">
+                        <span>{{ getValue(slotProps.data, ['pemohon', 'requester', 'applicant', 'user', 'user.name']) }}</span>
+                    </template>
+                </Column>
+                <Column header="Departemen">
+                    <template #body="slotProps">
+                        <span>{{ getValue(slotProps.data, ['departemen_nama', 'departemen', 'department', 'dept', 'department.name']) }}</span>
+                    </template>
+                </Column>
                 <Column header="Status" style="min-width: 10rem">
                     <template #body="slotProps">
                         <Tag :value="slotProps.data.status || '-'" class="text-sm" />
                     </template>
                 </Column>
-                <Column header="Action" style="min-width: 12rem">
+                <Column header="Tujuan Utama Penggantian">
                     <template #body="slotProps">
-                        <Button label="Approve" icon="pi pi-check" class="mr-2" :loading="processingId === slotProps.data.id" @click="approve(slotProps.data)" />
-                        <Button label="Reject" icon="pi pi-times" severity="danger" :loading="processingId === slotProps.data.id" @click="reject(slotProps.data)" />
+                        <span>{{ getValue(slotProps.data, ['tujuan_pengadaan_name', 'tujuan', 'purpose', 'tujuan_penggantian', 'tujuan.name']) }}</span>
+                    </template>
+                </Column>
+                <Column header="Action" style="min-width: 10rem; text-align: center">
+                    <template #body="slotProps">
+                        <Button icon="pi pi-check" class="p-button-rounded p-button-sm mr-2" :class="{ 'p-button-success': true }" :loading="processingId === slotProps.data.id" :title="'Approve'" @click="approveConfirm(slotProps.data)" />
+                        <Button icon="pi pi-times" class="p-button-rounded p-button-sm" severity="danger" :loading="processingId === slotProps.data.id" :title="'Reject'" @click="rejectConfirm(slotProps.data)" />
                     </template>
                 </Column>
             </DataTable>
