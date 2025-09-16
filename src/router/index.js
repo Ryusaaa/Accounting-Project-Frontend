@@ -186,6 +186,28 @@ const routes = [
                 ]
             },
             {
+                path: '/pengadaan-barang',
+                children: [
+                    {
+                        path: '',
+                        name: 'pengadaan-barang-list',
+                        component: () => import('@/views/pages/pengadaan-barang/List.vue'),
+                        meta: { permission: 'pengadaan-barang.view' }
+                    }
+                ]
+            },
+            {
+                path: '/penggantian',
+                children: [
+                    {
+                        path: '',
+                        name: 'penggantian-list',
+                        component: () => import('@/views/pages/penggantian/List.vue'),
+                        meta: { permission: 'penggantian.view' }
+                    }
+                ]
+            },
+            {
                 path: '/penawaran',
                 children: [
                     {
