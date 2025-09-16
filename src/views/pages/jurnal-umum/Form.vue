@@ -6,19 +6,23 @@
             </header>
 
             <!-- Form Fields -->
-            <div class="grid gap-6 w-8/12">
-                <div class="flex flex-col">
-                    <label for="entry_date" class="required mb-2 font-medium">Tanggal</label>
-                    <Calendar id="entry_date" v-model="form.entry_date" dateFormat="dd/mm/yy" showIcon class="w-full" />
-                    <div v-if="fieldErrors.entry_date" class="text-red-600 text-sm mt-1">{{ fieldErrors.entry_date }}</div>
+            <div class="flex flex-col gap-6">
+                <!-- Row 1: Tanggal and Nomor Referal -->
+                <div class="flex gap-6">
+                    <div class="flex flex-col w-1/2">
+                        <label for="entry_date" class="required mb-2 font-medium">Tanggal</label>
+                        <Calendar id="entry_date" v-model="form.entry_date" dateFormat="dd/mm/yy" showIcon class="w-full" />
+                        <div v-if="fieldErrors.entry_date" class="text-red-600 text-sm mt-1">{{ fieldErrors.entry_date }}</div>
+                    </div>
+
+                    <div class="flex flex-col w-1/2">
+                        <label for="entry_no" class="required mb-2 font-medium">Nomor Referal</label>
+                        <InputText id="entry_no" v-model="form.entry_no" type="text" placeholder="Masukkan nomor referal" class="w-full" />
+                        <div v-if="fieldErrors.entry_no" class="text-red-600 text-sm mt-1">{{ fieldErrors.entry_no }}</div>
+                    </div>
                 </div>
 
-                <div class="flex flex-col">
-                    <label for="entry_no" class="required mb-2 font-medium">Nomor Referal</label>
-                    <InputText id="entry_no" v-model="form.entry_no" type="text" placeholder="Masukkan nomor referal" class="w-full" />
-                    <div v-if="fieldErrors.entry_no" class="text-red-600 text-sm mt-1">{{ fieldErrors.entry_no }}</div>
-                </div>
-
+                <!-- Row 2: Keterangan (Full Width) -->
                 <div class="flex flex-col">
                     <label for="reference" class="mb-2 font-medium">Keterangan</label>
                     <InputText id="reference" v-model="form.reference" type="text" placeholder="Masukkan keterangan (opsional)" class="w-full" />

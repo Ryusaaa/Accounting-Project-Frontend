@@ -1,9 +1,9 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue';
-import { useRouter, useRoute } from 'vue-router';
 import apiClient from '@/axios';
-import * as yup from 'yup';
 import { useToast } from 'primevue/usetoast';
+import { onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import * as yup from 'yup';
 
 const form = ref({
     user_group_id: '',
@@ -239,7 +239,7 @@ onMounted(() => {
             <div class="flex flex-col gap-4 mb-5">
                 <div class="flex flex-row gap-1">
                     <div class="flex flex-col gap-2 w-8/12 sm:w-4/12">
-                        <label for="user_group">User Group</label>
+                        <label for="user_group" class="required">User Group</label>
                         <InputText id="user_group" v-model="form.nama_user_group" type="text" placeholder="User Group" readonly />
                         <InputText id="user_group_id" v-model="form.user_group_id" type="hidden" placeholder="User Group" />
                         <p v-if="formErrors.user_group_id" class="text-red-500 text-sm mb-4">{{ formErrors.user_group_id }}</p>
@@ -260,12 +260,12 @@ onMounted(() => {
                     <p v-if="formErrors.email" class="text-red-500 text-sm mb-4">{{ formErrors.email }}</p>
                 </div>
                 <div class="flex flex-col gap-2 w-8/12">
-                    <label for="password" class="{id ? '' : 'required'}">Password</label>
+                    <label for="password" class="{id ? '' : 'required'} required">Password</label>
                     <InputText id="password" v-model="form.password" type="password" placeholder="Password" autocomplete="false" />
                     <p v-if="formErrors.password" class="text-red-500 text-sm mb-4">{{ formErrors.password }}</p>
                 </div>
                 <div class="flex flex-col gap-2 w-8/12">
-                    <label for="password_confirmation" class="{id ? '' : 'required'}">Password Confirmation</label>
+                    <label for="password_confirmation" class="required {id ? '' : 'required'}">Password Confirmation</label>
                     <InputText id="password_confirmation" v-model="form.password_confirmation" type="password" placeholder="Password Confirmation" />
                     <p v-if="formErrors.password_confirmation" class="text-red-500 text-sm mb-4">{{ formErrors.password_confirmation }}</p>
                 </div>

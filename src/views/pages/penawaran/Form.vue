@@ -335,7 +335,7 @@
                 <div class="sticky bottom-0 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 p-4 -mx-4 -mb-4">
                     <div class="flex justify-end gap-3">
                         <Button type="button" label="Kembali" severity="secondary" icon="pi pi-arrow-left" @click="router.push({ name: 'penawaran_list' })" />
-                        <Button type="button" :label="processing ? 'Menyimpan...' : 'Simpan'" :disabled="processing" icon="pi pi-save" :loading="processing" @click="handleSubmit" />
+                        <Button type="button" :label="processing ? 'Menyimpan...' : 'Simpan'" :disabled="processing" icon="pi pi-check" :loading="processing" @click="handleSubmit" />
                     </div>
                 </div>
             </div>
@@ -534,7 +534,7 @@ const fetchClientList = async (page = 0, search = '') => {
             params: {
                 search: search,
                 page: page + 1,
-                per_page: clientRowsPerPage.value, // ✅ ganti rows -> per_page
+                per_page: clientRowsPerPage.value,
                 sortBy: clientSortField.value,
                 sortDesc: clientSortOrder.value === -1
             }
@@ -542,8 +542,10 @@ const fetchClientList = async (page = 0, search = '') => {
 
         console.log('Client API response:', response.data);
 
-        clientList.value = response.data.data || [];
-        clientTotal.value = response.data.total || clientList.value.length;
+        // Filter hanya client yang active
+        const activeClients = (response.data.data || []).filter((client) => client.status === 'active');
+        clientList.value = activeClients;
+        clientTotal.value = activeClients.length;
     } catch (e) {
         clientList.value = [];
         clientTotal.value = 0;

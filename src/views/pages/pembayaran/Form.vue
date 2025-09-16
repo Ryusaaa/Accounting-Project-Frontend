@@ -109,15 +109,14 @@
 
                 <!-- Bukti Pembayaran Card -->
                 <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-                    <h3 class="text-lg font-medium text-gray-800 dark:text-gray-200 mb-4 flex items-center">Bukti Pembayaran</h3>
-
                     <div class="space-y-4">
                         <!-- File Upload -->
                         <div class="flex flex-col">
-                            <label class="mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">Bukti Pembayaran</label>
+                            <label class="mb-2 font-medium text-sm text-gray-700 dark:text-gray-300 required">Bukti Pembayaran</label>
                             <FileUpload mode="basic" accept="image/*,.pdf" :maxFileSize="2000000" @select="handleFileUpload" chooseLabel="Pilih File" class="w-full" :disabled="submitting" />
                             <small class="text-gray-500 dark:text-gray-400 mt-1 text-xs">Format: JPG, JPEG, PNG, PDF. Maksimal 2MB</small>
                             <small v-if="isEdit" class="text-orange-500 dark:text-orange-400 mt-1 text-xs">Upload file baru jika ingin mengganti bukti pembayaran</small>
+                            <small v-if="!formData.bukti_pembayaran && !isEdit" class="text-red-500 dark:text-red-400 mt-1 text-xs">* Bukti pembayaran wajib diupload</small>
                         </div>
 
                         <!-- Preview Area - Full Width -->
@@ -159,7 +158,7 @@
                 <!-- Sticky Form Actions -->
                 <div class="sticky bottom-0 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 p-4 -mx-4 -mb-4">
                     <div class="flex justify-end gap-3">
-                        <Button type="button" label="Batal" severity="secondary" icon="pi pi-times" @click="router.push('/pembayaran')" :disabled="submitting || loading" />
+                        <Button type="button" label="Kembali" severity="secondary" icon="pi pi-arrow-left" @click="router.push('/pembayaran')" :disabled="submitting || loading" />
                         <Button type="button" :label="submitting ? 'Menyimpan...' : 'Simpan'" icon="pi pi-check" :disabled="submitting || loading" :loading="submitting" @click="submitForm" />
                     </div>
                 </div>
@@ -219,6 +218,12 @@
                 <Column field="grand_total" header="Total Invoice" :sortable="true" style="width: 120px; white-space: nowrap">
                     <template #body="slotProps">
                         {{ formatCurrency(slotProps.data.grand_total) }}
+                    </template>
+                </Column>
+
+                <Column field="termin" header="Termin" :sortable="true" style="width: 100px; white-space: nowrap">
+                    <template #body="slotProps">
+                        {{ typeof slotProps.data.termin === 'string' ? JSON.parse(slotProps.data.termin).nama_termin : slotProps.data.termin?.nama_termin || '-' }}
                     </template>
                 </Column>
 
@@ -560,8 +565,11 @@ const confirmInvoice = async () => {
     if (selectedInvoiceModal.value) {
         formData.value.invoice_id = selectedInvoiceModal.value.id;
         const clientName = selectedInvoiceModal.value.client_name || 'Unknown Client';
-        const totalAmount = selectedInvoiceModal.value.grand_total || 0;
-        invoiceName.value = `${selectedInvoiceModal.value.no_invoice} - ${clientName} (${formatCurrency(totalAmount)})`;
+
+        // Set the payment amount to the remaining_payment from the invoice
+        formData.value.jumlah_pembayaran = Number(selectedInvoiceModal.value.remaining_payment) || 0;
+
+        invoiceName.value = `${selectedInvoiceModal.value.no_invoice} - ${clientName} (${formatCurrency(selectedInvoiceModal.value.grand_total || 0)})`;
 
         showInvoiceModal.value = false;
         selectedInvoiceModal.value = null;
@@ -618,9 +626,10 @@ const onInvoiceChange = async () => {
             total_amount: totalAmount
         };
 
-        if (!isEdit.value) {
-            formData.value.jumlah_pembayaran = remaining;
-        }
+        // We don't need to set jumlah_pembayaran here since it's already set in confirmInvoice
+        // if (!isEdit.value) {
+        //     formData.value.jumlah_pembayaran = remaining;
+        // }
     } catch (error) {
         console.error('Error fetching invoice details:', error);
         toast.add({
@@ -734,6 +743,10 @@ const submitForm = async () => {
         }
         if (!formData.value.coa_id) {
             toast.add({ severity: 'warn', summary: 'Peringatan', detail: 'COA harus dipilih', life: 3000 });
+            return;
+        }
+        if (!formData.value.bukti_pembayaran && !isEdit.value) {
+            toast.add({ severity: 'warn', summary: 'Peringatan', detail: 'Bukti pembayaran harus diupload', life: 3000 });
             return;
         }
         if (!formData.value.tanggal_pembayaran) {

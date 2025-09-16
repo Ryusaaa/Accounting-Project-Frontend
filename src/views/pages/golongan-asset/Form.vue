@@ -13,19 +13,22 @@
             </div>
 
             <!-- Form -->
-            <div class="flex flex-col gap-4 mb-5">
-                <!-- Kode Golongan -->
-                <div class="flex flex-col gap-2 w-8/12">
-                    <label for="code" class="required">Kode</label>
-                    <InputText id="code" v-model="form.code" placeholder="Kode" />
-                    <p v-if="formErrors.code" class="text-red-500 text-sm mb-4">{{ formErrors.code }}</p>
-                </div>
+            <div class="flex flex-col gap-6 mb-5">
+                <!-- Row 1: Kode and Nama -->
+                <div class="flex gap-6">
+                    <!-- Kode Golongan -->
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="code" class="required">Kode</label>
+                        <InputText id="code" v-model="form.code" placeholder="Kode" />
+                        <p v-if="formErrors.code" class="text-red-500 text-sm">{{ formErrors.code }}</p>
+                    </div>
 
-                <!-- Nama Golongan -->
-                <div class="flex flex-col gap-2 w-8/12">
-                    <label for="name" class="required">Nama</label>
-                    <InputText id="name" v-model="form.name" placeholder="Nama" />
-                    <p v-if="formErrors.name" class="text-red-500 text-sm mb-4">{{ formErrors.name }}</p>
+                    <!-- Nama Golongan -->
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="name" class="required">Nama</label>
+                        <InputText id="name" v-model="form.name" placeholder="Nama" />
+                        <p v-if="formErrors.name" class="text-red-500 text-sm">{{ formErrors.name }}</p>
+                    </div>
                 </div>
             </div>
 
@@ -107,16 +110,16 @@ const handleSubmit = async () => {
 
         // Prepare payload
         const payload = {
-            code: form.value.code,
-            name: form.value.name,
+            kode: form.value.code,
+            nama_golongan: form.value.name,
             is_active: true
         };
 
         let response;
         if (id) {
-            response = await apiClient.put(`/asset-groups/${id}`, payload);
+            response = await apiClient.put(`/golongan-assets/${id}`, payload);
         } else {
-            response = await apiClient.post('/asset-groups', payload);
+            response = await apiClient.post('/golongan-assets', payload);
         }
 
         toast.add({
@@ -166,7 +169,7 @@ const handleSubmit = async () => {
 
 const loadAsset = async () => {
     try {
-        const response = await apiClient.get(`/asset-groups/${id}`);
+        const response = await apiClient.get(`/golongan-assets/${id}`);
         if (response.status === 200) {
             const data = response.data;
             form.value.code = data.code;
@@ -190,7 +193,7 @@ const loadAsset = async () => {
 // Ambil semua kode golongan untuk validasi duplikat
 const fetchAllCodes = async () => {
     try {
-        const response = await apiClient.get('/asset-groups', {
+        const response = await apiClient.get('/golongan-assets', {
             params: {
                 rows: 1000, // ambil banyak data, sesuaikan jika perlu
                 active: 1

@@ -85,7 +85,7 @@
                 <Column field="invoice" header="Invoice" sortable style="min-width: 10rem; white-space: nowrap">
                     <template #body="slotProps">
                         <div class="text-left">
-                            <span class="font-medium text-blue-600 dark:text-blue-400">
+                            <span class="font-medium">
                                 {{ slotProps.data.invoice?.no_invoice || '-' }}
                             </span>
                         </div>
@@ -178,7 +178,24 @@
             </div>
             <template #footer>
                 <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="showConfirm = false" />
-                <Button :label="'Ya, Nonaktifkan'" icon="pi pi-check" @click="onDeactivate" :disabled="loading" />
+                <Button :label="'Ya, Nonaktifkan'" icon="pi pi-check" severity="danger" @click="onDeactivate" :disabled="loading" />
+            </template>
+        </Dialog>
+
+        <!-- Modal Konfirmasi Validasi -->
+        <Dialog v-model:visible="showConfirmValidate" :style="{ width: '450px' }" header="Konfirmasi Validasi" :modal="true" :closable="true">
+            <div class="flex items-center gap-4">
+                <i class="pi pi-check-circle text-3xl text-green-500" />
+                <span v-if="paymentToValidate">
+                    Apakah anda yakin ingin memvalidasi pembayaran <b>{{ paymentToValidate.no_transaksi }}</b
+                    >?
+                    <br />
+                    <small class="text-gray-500">Status akan berubah menjadi VALIDATED setelah divalidasi.</small>
+                </span>
+            </div>
+            <template #footer>
+                <Button label="Batal" icon="pi pi-times" text @click="showConfirmValidate = false" />
+                <Button label="Ya, Validasi" icon="pi pi-check" severity="success" @click="onValidate" :disabled="loading" />
             </template>
         </Dialog>
     </div>
@@ -406,32 +423,54 @@ onMounted(() => {
     getData();
 });
 
-// State modal nonaktif
+// State modal nonaktif dan validasi
 const showConfirm = ref(false);
+const showConfirmValidate = ref(false);
 const paymentToDeactivate = ref(null);
+const paymentToValidate = ref(null);
 
 const confirmDeactivate = (payment) => {
     paymentToDeactivate.value = {
         id: payment.id,
         no_transaksi: payment.no_transaksi,
+        status: payment.status,
         is_active: true
     };
     showConfirm.value = true;
 };
 
+const confirmValidate = (payment) => {
+    paymentToValidate.value = {
+        id: payment.id,
+        no_transaksi: payment.no_transaksi
+    };
+    showConfirmValidate.value = true;
+};
+
 const onDeactivate = async () => {
     if (!paymentToDeactivate.value?.id) return;
     try {
-        // Menggunakan method destroy untuk void payment
-        await apiClient.delete(`/pembayaran/${paymentToDeactivate.value.id}`);
-        toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Pembayaran berhasil di nonaktifkan', life: 2000 });
+        console.log('Attempting to process payment:', paymentToDeactivate.value);
+
+        // Gunakan DELETE endpoint untuk kedua kasus (void dan delete)
+        // Controller akan menangani perbedaan logika berdasarkan status
+        const response = await apiClient.delete(`/pembayaran/${paymentToDeactivate.value.id}`);
+
+        const message = paymentToDeactivate.value.status === 'validated' ? 'Pembayaran berhasil di-void' : 'Pembayaran berhasil dihapus';
+
+        toast.add({ severity: 'success', summary: 'Berhasil', detail: message, life: 2000 });
+        console.log('Response:', response);
         getData(); // Refresh data setelah berhasil
     } catch (error) {
-        console.error('Error voiding payment:', error);
+        console.error('Error processing payment:', error);
+        console.error('Error response:', error.response);
+        console.error('Error status:', error.response?.status);
+        console.error('Error data:', error.response?.data);
+        console.error('Error message:', error.message);
         toast.add({
             severity: 'error',
             summary: 'Error',
-            detail: error.response?.data?.message || 'Gagal menonaktifkan pembayaran',
+            detail: error.response?.data?.message || error.message || 'Gagal memproses pembayaran',
             life: 3000
         });
     } finally {
@@ -441,14 +480,21 @@ const onDeactivate = async () => {
 };
 
 const validatePayment = async (payment) => {
+    confirmValidate(payment);
+};
+
+const onValidate = async () => {
+    if (!paymentToValidate.value?.id) return;
     try {
-        await apiClient.patch(`/pembayaran/${payment.id}/validate`);
+        await apiClient.patch(`/pembayaran/${paymentToValidate.value.id}/validate`);
         toast.add({
             severity: 'success',
             summary: 'Berhasil',
             detail: 'Pembayaran berhasil divalidasi',
             life: 2000
         });
+        showConfirmValidate.value = false;
+        paymentToValidate.value = null;
         getData(); // Refresh data setelah validasi berhasil
     } catch (error) {
         console.error('Error validating payment:', error);

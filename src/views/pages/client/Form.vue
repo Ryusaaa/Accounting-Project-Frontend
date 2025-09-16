@@ -1,46 +1,67 @@
 <template>
     <div class="flex">
         <div class="card flex flex-col gap-4 w-full">
+            <!-- Header -->
             <header>
                 <div class="font-semibold text-xl">{{ id ? 'Edit' : 'Tambah' }} Client</div>
             </header>
+
+            <!-- Error Global -->
             <div v-if="errorMessage" class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 my-5 rounded relative" role="alert">
                 <strong class="font-bold">Error!</strong>
                 <span class="block">{{ errorMessage }}</span>
             </div>
-            <div class="flex flex-col gap-4 mb-5 w-8/12">
-                <div class="flex flex-col gap-2">
-                    <label for="pic" class="required">PIC</label>
-                    <InputText id="pic" v-model="form.pic" placeholder="PIC" />
-                    <p v-if="formErrors.pic" class="text-red-500 text-sm mb-4">{{ formErrors.pic }}</p>
+
+            <!-- Form -->
+            <div class="flex flex-col gap-6 mb-5">
+                <!-- Row 1: PIC and Nama -->
+                <div class="flex gap-6">
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="pic" class="required">PIC</label>
+                        <InputText id="pic" v-model="form.pic" placeholder="PIC" />
+                        <p v-if="formErrors.pic" class="text-red-500 text-sm">{{ formErrors.pic }}</p>
+                    </div>
+
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="name" class="required">Nama</label>
+                        <InputText id="name" v-model="form.name" placeholder="Nama" />
+                        <p v-if="formErrors.name" class="text-red-500 text-sm">{{ formErrors.name }}</p>
+                    </div>
                 </div>
-                <div class="flex flex-col gap-2">
-                    <label for="name" class="required">Nama</label>
-                    <InputText id="name" v-model="form.name" placeholder="Nama" />
-                    <p v-if="formErrors.name" class="text-red-500 text-sm mb-4">{{ formErrors.name }}</p>
+
+                <!-- Row 2: No HP and Perusahaan -->
+                <div class="flex gap-6">
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="phone" class="required">No HP</label>
+                        <InputText id="phone" v-model="form.phone" placeholder="No HP" />
+                        <p v-if="formErrors.phone" class="text-red-500 text-sm">{{ formErrors.phone }}</p>
+                    </div>
+
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="company" class="required">Perusahaan</label>
+                        <InputText id="company" v-model="form.company" placeholder="Perusahaan" />
+                        <p v-if="formErrors.company" class="text-red-500 text-sm">{{ formErrors.company }}</p>
+                    </div>
                 </div>
-                <div class="flex flex-col gap-2">
-                    <label for="phone" class="required">No HP</label>
-                    <InputText id="phone" v-model="form.phone" placeholder="No HP" />
-                    <p v-if="formErrors.phone" class="text-red-500 text-sm mb-4">{{ formErrors.phone }}</p>
-                </div>
-                <div class="flex flex-col gap-2">
-                    <label for="company" class="required">Perusahaan</label>
-                    <InputText id="company" v-model="form.company" placeholder="Perusahaan" />
-                    <p v-if="formErrors.company" class="text-red-500 text-sm mb-4">{{ formErrors.company }}</p>
-                </div>
-                <div class="flex flex-col gap-2">
-                    <label for="domisili">Domisili <span class="text-red-500">*</span></label>
-                    <InputText id="domisili" v-model="form.domisili" placeholder="Domisili" />
-                    <p v-if="formErrors.domisili" class="text-red-500 text-sm mb-4">{{ formErrors.domisili }}</p>
-                </div>
-                <div class="flex flex-col gap-2">
-                    <label for="kategori">Kategori <span class="text-red-500">*</span></label>
-                    <InputText id="kategori" v-model="form.kategori" placeholder="Kategori" />
-                    <p v-if="formErrors.kategori" class="text-red-500 text-sm mb-4">{{ formErrors.kategori }}</p>
+
+                <!-- Row 3: Domisili and Kategori -->
+                <div class="flex gap-6">
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="domisili" class="required">Domisili</label>
+                        <InputText id="domisili" v-model="form.domisili" placeholder="Domisili" />
+                        <p v-if="formErrors.domisili" class="text-red-500 text-sm">{{ formErrors.domisili }}</p>
+                    </div>
+
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="kategori" class="required">Kategori</label>
+                        <InputText id="kategori" v-model="form.kategori" placeholder="Kategori" />
+                        <p v-if="formErrors.kategori" class="text-red-500 text-sm">{{ formErrors.kategori }}</p>
+                    </div>
                 </div>
                 <!-- Kolom Status dihilangkan, status otomatis 'active' saat create -->
             </div>
+
+            <!-- Footer -->
             <footer class="flex flex-row gap-3 justify-end">
                 <Button type="button" icon="pi pi-times" label="Batal" severity="secondary" @click="router.push({ name: 'client_list' })" />
                 <Button type="button" icon="pi pi-check" :label="processing ? 'Mohon Tunggu...' : 'Simpan'" @click="handleSubmit" :disabled="processing" />

@@ -49,8 +49,8 @@
                         {{ slotProps.index + 1 + (pagination.page - 1) * pagination.rows }}
                     </template>
                 </Column>
-                <Column field="code" header="Kode" sortable style="min-width: 8rem" />
-                <Column field="name" header="Nama Golongan" sortable style="min-width: 16rem" />
+                <Column field="kode" header="Kode" sortable style="min-width: 8rem" />
+                <Column field="nama_golongan" header="Nama Golongan" sortable style="min-width: 16rem" />
                 <Column header="Aksi" style="min-width: 10rem">
                     <template #body="slotProps">
                         <Button v-if="hasPermission('golongan-asset.edit')" icon="pi pi-pencil" outlined rounded severity="success" class="mr-2" @click="router.push({ name: 'golongan-asset_edit', params: { id: slotProps.data.id } })" />
@@ -114,7 +114,7 @@ const getData = async () => {
             params.sortDesc = sortOrder.value === -1;
         }
 
-        const response = await apiClient.get('/asset-groups', { params });
+        const response = await apiClient.get('/golongan-assets', { params });
         assetData.value = response?.data?.data || [];
         assetTotal.value = response?.data?.total || 0;
     } catch (error) {
@@ -147,7 +147,7 @@ const confirmDelete = (selected) => {
 const deleteAsset = async (id) => {
     deleting.value = true;
     try {
-        const response = await apiClient.put(`/asset-groups/${id}`, { is_active: false });
+        const response = await apiClient.put(`/golongan-assets/${id}`, { is_active: false });
         if (response.status === 200) {
             toast.add({ severity: 'success', summary: 'Sukses', detail: 'Golongan Asset berhasil dinonaktifkan!', life: 3000 });
             deleteAssetDialog.value = false;

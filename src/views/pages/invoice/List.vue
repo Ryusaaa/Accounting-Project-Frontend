@@ -82,7 +82,7 @@
                             <!-- Tombol Detail -->
                             <Button icon="pi pi-eye" outlined rounded severity="info" size="small" title="Lihat Detail" @click="router.push({ name: 'invoice_detail', params: { id: slotProps.data.id } })" v-if="hasPermission('invoice.detail')" />
 
-                            <!-- Tombol Edit - hanya untuk draft dan unpaid -->
+                            <!-- Tombol Edit - hanya untuk draft -->
                             <Button
                                 icon="pi pi-pencil"
                                 outlined
@@ -91,7 +91,7 @@
                                 size="small"
                                 title="Edit Invoice"
                                 @click="router.push({ name: 'invoice_edit', params: { id: slotProps.data.id } })"
-                                v-if="hasPermission('invoice.edit') && slotProps.data.is_active && slotProps.data.status !== 'paid'"
+                                v-if="hasPermission('invoice.edit') && slotProps.data.is_active && slotProps.data.status === 'draft'"
                             />
 
                             <!-- Tombol Release - hanya untuk draft -->
@@ -106,17 +106,8 @@
                                 v-if="hasPermission('invoice.release') && slotProps.data.is_active && slotProps.data.status === 'draft'"
                             />
 
-                            <!-- Tombol Export PDF - hanya untuk yang sudah direlease -->
-                            <Button
-                                icon="pi pi-file-pdf"
-                                outlined
-                                rounded
-                                severity="secondary"
-                                size="small"
-                                title="Export PDF"
-                                @click="exportPDF(slotProps.data.id)"
-                                v-if="hasPermission('invoice.print') && ['unpaid', 'paid', 'overdue'].includes(slotProps.data.status)"
-                            />
+                            <!-- Tombol Export PDF - hanya untuk yang berstatus PAID -->
+                            <Button icon="pi pi-file-pdf" outlined rounded severity="secondary" size="small" title="Export PDF" @click="exportPDF(slotProps.data.id)" v-if="hasPermission('invoice.print') && slotProps.data.status === 'paid'" />
 
                             <!-- Tombol Delete - hanya untuk draft dan unpaid -->
                             <Button

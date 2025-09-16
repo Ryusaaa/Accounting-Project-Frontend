@@ -1,5 +1,6 @@
 <template>
     <div class="min-h-screen bg-gray-50 p-4 md:p-6">
+        <ConfirmDialog />
         <div class="max-w-6xl mx-auto">
             <!-- Header Section -->
             <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
@@ -189,7 +190,7 @@
                         <div class="flex flex-col sm:flex-row gap-3">
                             <Button v-if="canValidate" type="button" icon="pi pi-check" label="Validasi" severity="success" @click="validatePayment" />
                             <Button v-if="canEdit" type="button" icon="pi pi-pencil" label="Edit" @click="router.push({ name: 'pembayaran_edit', params: { id: data.id } })" />
-                            <Button v-if="canDelete" type="button" icon="pi pi-trash" label="Hapus" severity="danger" @click="confirmDelete" />
+                            <Button v-if="canDelete" type="button" icon="pi pi-trash" label="Nonaktifkan" severity="danger" @click="confirmDelete" />
                         </div>
                     </div>
                 </div>
@@ -203,12 +204,29 @@
                 </div>
             </div>
         </div>
+
+        <!-- Delete Confirmation Dialog -->
+        <Dialog v-model:visible="showDeleteDialog" :style="{ width: '450px' }" header="Konfirmasi Hapus" :modal="true" :closable="false">
+            <div class="flex items-center gap-4">
+                <i class="pi pi-exclamation-triangle !text-3xl" />
+                <span>
+                    Apakah anda yakin ingin menghapus pembayaran <b>{{ data?.no_transaksi }}</b
+                    >?
+                </span>
+            </div>
+            <template #footer>
+                <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="showDeleteDialog = false" />
+                <Button label="Ya, Nonaktifkan" icon="pi pi-check" severity="danger" @click="handleDelete" />
+            </template>
+        </Dialog>
     </div>
 </template>
 
 <script setup>
 import axios from '@/axios';
 import Button from 'primevue/button';
+import ConfirmDialog from 'primevue/confirmdialog';
+import Dialog from 'primevue/dialog';
 import Tag from 'primevue/tag';
 import { useConfirm } from 'primevue/useconfirm';
 import { useToast } from 'primevue/usetoast';
@@ -411,33 +429,40 @@ const validatePayment = async () => {
     }
 };
 
+const showDeleteDialog = ref(false);
+
 const confirmDelete = () => {
-    confirm.require({
-        message: 'Apakah Anda yakin ingin menghapus pembayaran ini? Tindakan ini tidak dapat dibatalkan.',
-        header: 'Konfirmasi Hapus',
-        icon: 'pi pi-trash',
-        acceptClass: 'p-button-danger',
-        accept: async () => {
-            try {
-                await axios.delete(`/pembayaran/${data.value.id}`);
-                toast.add({
-                    severity: 'success',
-                    summary: 'Berhasil',
-                    detail: 'Pembayaran berhasil dihapus',
-                    life: 3000
-                });
-                router.push({ name: 'pembayaran_list' });
-            } catch (error) {
-                console.error('Error deleting payment:', error);
-                toast.add({
-                    severity: 'error',
-                    summary: 'Error',
-                    detail: 'Gagal menghapus pembayaran',
-                    life: 3000
-                });
+    showDeleteDialog.value = true;
+};
+
+const handleDelete = async () => {
+    try {
+        const token = localStorage.getItem('access_token');
+        await axios.delete(`/pembayaran/${data.value.id}`, {
+            headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json',
+                Accept: 'application/json'
             }
-        }
-    });
+        });
+        toast.add({
+            severity: 'success',
+            summary: 'Berhasil',
+            detail: 'Pembayaran berhasil dihapus',
+            life: 3000
+        });
+        router.push({ name: 'pembayaran_list' });
+    } catch (error) {
+        console.error('Error deleting payment:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: error.response?.data?.message || 'Gagal menghapus pembayaran',
+            life: 3000
+        });
+    } finally {
+        showDeleteDialog.value = false;
+    }
 };
 
 const loadData = async () => {

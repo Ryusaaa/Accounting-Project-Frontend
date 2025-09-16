@@ -374,8 +374,8 @@
                 <!-- Sticky Form Actions -->
                 <div class="sticky bottom-0 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 p-4 mt-6 -mx-4">
                     <div class="flex flex-col sm:flex-row justify-end gap-3">
-                        <Button type="button" label="Kembali" severity="secondary" @click="router.push({ name: 'invoice_list' })" />
-                        <Button type="button" :label="processing ? 'Menyimpan...' : 'Simpan'" :disabled="processing" @click="handleSubmit" />
+                        <Button type="button" label="Kembali" severity="secondary" icon="pi pi-arrow-left" @click="router.push({ name: 'invoice_list' })" />
+                        <Button type="button" :label="processing ? 'Menyimpan...' : 'Simpan'" :disabled="processing" @click="handleSubmit" icon="pi pi-check" />
                     </div>
                 </div>
             </div>

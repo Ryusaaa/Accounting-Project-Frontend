@@ -44,9 +44,8 @@ const getData = async () => {
                 kategori: item.category,
                 status: item.status
             }));
-            const filtered = mapped.filter((item) => item.status === 'active');
-            clientData.value = filtered;
-            clientTotal.value = filtered.length;
+            clientData.value = mapped;
+            clientTotal.value = mapped.length;
         } else {
             clientData.value = [];
             clientTotal.value = 0;
@@ -158,6 +157,7 @@ onMounted(() => {
                 <Column field="status" header="Status" style="min-width: 8rem">
                     <template #body="slotProps">
                         <Tag v-if="slotProps.data.status === 'active'" value="Active" severity="success" class="text-xs" />
+                        <Tag v-else-if="slotProps.data.status === 'inactive'" value="Inactive" severity="danger" class="text-xs" />
                     </template>
                 </Column>
                 <Column header="Aksi" style="min-width: 10rem">

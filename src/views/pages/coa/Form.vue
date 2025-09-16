@@ -13,35 +13,41 @@
             </div>
 
             <!-- Form -->
-            <div class="flex flex-col gap-4 mb-5">
-                <!-- Parent COA -->
-                <div class="flex flex-col gap-2 w-8/12">
-                    <label for="parent">Parent</label>
-                    <div class="flex gap-2">
-                        <InputText id="parent" v-model="parentName" placeholder="Parent" readonly />
-                        <Button icon="pi pi-search" @click="openParentModal" />
+            <div class="flex flex-col gap-6 mb-5">
+                <!-- Row 1: Parent COA and Kode COA -->
+                <div class="flex gap-6">
+                    <!-- Parent COA -->
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="parent">Parent</label>
+                        <div class="flex gap-2">
+                            <InputText id="parent" v-model="parentName" placeholder="Parent" readonly class="flex-1" />
+                            <Button icon="pi pi-search" @click="openParentModal" />
+                        </div>
+                    </div>
+
+                    <!-- Kode COA -->
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="code" class="required">Kode</label>
+                        <InputText id="code" v-model="form.code" placeholder="Kode" />
+                        <p v-if="formErrors.code" class="text-red-500 text-sm">{{ formErrors.code }}</p>
                     </div>
                 </div>
 
-                <!-- Kode COA -->
-                <div class="flex flex-col gap-2 w-8/12">
-                    <label for="code" class="required">Kode</label>
-                    <InputText id="code" v-model="form.code" placeholder="Kode" />
-                    <p v-if="formErrors.code" class="text-red-500 text-sm mb-4">{{ formErrors.code }}</p>
-                </div>
+                <!-- Row 2: Nama COA and Saldo -->
+                <div class="flex gap-6">
+                    <!-- Nama COA -->
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="name" class="required">Nama</label>
+                        <InputText id="name" v-model="form.name" placeholder="Nama" />
+                        <p v-if="formErrors.name" class="text-red-500 text-sm">{{ formErrors.name }}</p>
+                    </div>
 
-                <!-- Nama COA -->
-                <div class="flex flex-col gap-2 w-8/12">
-                    <label for="name" class="required">Nama</label>
-                    <InputText id="name" v-model="form.name" placeholder="Nama" />
-                    <p v-if="formErrors.name" class="text-red-500 text-sm mb-4">{{ formErrors.name }}</p>
-                </div>
-
-                <!-- Saldo -->
-                <div class="flex flex-col gap-2 w-8/12">
-                    <label for="saldo">Saldo</label>
-                    <InputNumber id="saldo" v-model="form.saldo" :minFractionDigits="2" :maxFractionDigits="2" placeholder="0.00" mode="decimal" locale="id-ID" :allowEmpty="true" />
-                    <p v-if="formErrors.saldo" class="text-red-500 text-sm mb-4">{{ formErrors.saldo }}</p>
+                    <!-- Saldo -->
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="saldo">Saldo</label>
+                        <InputNumber id="saldo" v-model="form.saldo" :minFractionDigits="2" :maxFractionDigits="2" placeholder="0.00" mode="decimal" locale="id-ID" :allowEmpty="true" />
+                        <p v-if="formErrors.saldo" class="text-red-500 text-sm">{{ formErrors.saldo }}</p>
+                    </div>
                 </div>
             </div>
 
