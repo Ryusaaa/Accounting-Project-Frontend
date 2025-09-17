@@ -425,16 +425,16 @@ import Textarea from 'primevue/textarea';
 // Helper function to map penawaran details to faktur_kerja items
 const mapPenawaranDetailToFakturKerja = (detail) => {
     console.log('Mapping detail from penawaran:', detail);
-    
+
     // Extract and validate modul
     const modul = detail.modul || detail.nama || '';
     console.log('Extracted modul:', modul);
-    
+
     // Parse numeric values
     const qty = parseFloat(detail.qty) || 1;
     const total = parseFloat(detail.total) || 0;
-    const harga_satuan = parseFloat(detail.harga_satuan) || (total / qty);
-    
+    const harga_satuan = parseFloat(detail.harga_satuan) || total / qty;
+
     // Ensure jenis_produk_id is properly converted to number or null
     let jenisProdukId = null;
     if (detail.jenis_produk_id !== null && detail.jenis_produk_id !== undefined && detail.jenis_produk_id !== '') {
@@ -608,7 +608,7 @@ onMounted(async () => {
                 pic_phone: penawaran.pic_phone || '',
                 faktur_kerja: Array.isArray(penawaran.details)
                     ? penawaran.details.map((d) => ({
-                          modul: d.modul || d.nama || '',  // Menggunakan d.modul atau d.nama dari penawaran
+                          modul: d.modul || d.nama || '', // Menggunakan d.modul atau d.nama dari penawaran
                           qty: parseFloat(d.qty) || 1,
                           satuan: d.satuan || '',
                           harga_satuan: parseFloat(d.harga_satuan) || 0,
@@ -954,7 +954,7 @@ async function onPenawaranSelect(e) {
         console.log('API Response:', response);
         console.log('Penawaran details:', detailPenawaran);
         console.log('Details array:', detailPenawaran.details);
-        
+
         // Log each detail item untuk debugging
         if (Array.isArray(detailPenawaran.details)) {
             detailPenawaran.details.forEach((detail, index) => {
@@ -968,7 +968,7 @@ async function onPenawaranSelect(e) {
                 });
             });
         }
-        
+
         console.log('Termins:', detailPenawaran.termins);
 
         if (!detailPenawaran) {
@@ -1093,17 +1093,15 @@ async function confirmPenawaran() {
                 ? detailPenawaran.details.map((d) => {
                       console.log('Processing penawaran detail for faktur_kerja:', d);
                       return mapPenawaranDetailToFakturKerja(d);
-                      
+
                       // Include the id from penawaran detail and handle jenis_produk_id conversion
                       const detailId = d.id ? Number(d.id) : undefined;
-                      const jenisProdukId = d.jenis_produk_id !== null && d.jenis_produk_id !== undefined 
-                          ? Number(d.jenis_produk_id)
-                          : null;
+                      const jenisProdukId = d.jenis_produk_id !== null && d.jenis_produk_id !== undefined ? Number(d.jenis_produk_id) : null;
 
-                      console.log('Converted IDs:', { 
-                          detailId, 
+                      console.log('Converted IDs:', {
+                          detailId,
                           jenisProdukId,
-                          originalJenisProdukId: d.jenis_produk_id 
+                          originalJenisProdukId: d.jenis_produk_id
                       });
 
                       const detail = {

@@ -8,9 +8,9 @@
             </Toolbar>
 
             <DataTable
-                :value="displayedData"
-                :totalRecords="actualTotal"
-                :lazy="false"
+                :value="invoiceData"
+                :totalRecords="invoiceTotal"
+                :lazy="true"
                 :loading="loading"
                 dataKey="id"
                 :paginator="true"
@@ -61,9 +61,9 @@
 
                 <Column field="penawaran" header="Penawaran" sortable style="min-width: 12rem; white-space: nowrap" />
 
-                <Column field="client" header="Client" sortable style="min-width: 10rem; white-space: nowrap" />
+                <Column field="client_name" header="Client" sortable style="min-width: 10rem; white-space: nowrap" />
 
-                <Column field="pic" header="PIC" sortable style="min-width: 8rem; white-space: nowrap" />
+                <Column field="client_pic" header="PIC" sortable style="min-width: 8rem; white-space: nowrap" />
 
                 <Column field="status" header="Status" sortable style="min-width: 7rem; white-space: nowrap">
                     <template #body="slotProps">
@@ -199,7 +199,7 @@ import Tag from 'primevue/tag';
 import Toolbar from 'primevue/toolbar';
 import { useToast } from 'primevue/usetoast';
 
-import { computed, onMounted, ref, watch } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 const pagination = ref({ page: 1, rows: 10 });
@@ -228,83 +228,7 @@ const statusOptions = [
 const showConfirmRelease = ref(false);
 const invoiceToRelease = ref(null);
 
-// Computed untuk data yang akan ditampilkan di DataTable
-const displayedData = computed(() => {
-    // Tampilkan semua invoice yang is_active !== 0 atau status void
-    let filtered = invoiceData.value.filter((item) => item.is_active !== 0 || item.status === 'void');
-
-    // Update status PAID jika remaining_payment === 0
-    filtered = filtered.map((item) => {
-        let updated = { ...item };
-        const remaining = Number(updated.remaining_payment);
-        if (!isNaN(remaining) && remaining === 0) {
-            updated.status = 'paid';
-        }
-        return updated;
-    });
-
-    // Update status overdue jika sudah melewati jatuh tempo dan status masih unpaid
-    const now = new Date();
-    now.setHours(0, 0, 0, 0); // Reset time to start of day for fair comparison
-    filtered = filtered.map((item) => {
-        // Cek status unpaid dan ada jatuh tempo (baik tipe hari atau date)
-        if (item.status === 'unpaid') {
-            let dueDate = null;
-            if (item.jatuh_tempo_date) {
-                dueDate = new Date(item.jatuh_tempo_date);
-            } else if (item.tanggal_terbit && item.jatuh_tempo_days) {
-                // Calculate due date from tanggal_terbit + jatuh_tempo_days
-                dueDate = new Date(item.tanggal_terbit);
-                dueDate.setDate(dueDate.getDate() + parseInt(item.jatuh_tempo_days, 10));
-            }
-
-            if (dueDate) {
-                dueDate.setHours(0, 0, 0, 0); // Reset time for accurate date comparison
-                if (now > dueDate) {
-                    return { ...item, status: 'overdue' };
-                }
-            }
-        }
-        return item;
-    });
-
-    // Filter status di frontend
-    if (statusFilter.value) {
-        filtered = filtered.filter((item) => item.status === statusFilter.value);
-    }
-
-    // Filter search di frontend
-    if (filters.value) {
-        const searchLower = filters.value.toLowerCase();
-        filtered = filtered.filter(
-            (item) => item.no_invoice?.toLowerCase().includes(searchLower) || item.penawaran?.toLowerCase().includes(searchLower) || item.client?.toLowerCase().includes(searchLower) || item.pic?.toLowerCase().includes(searchLower)
-        );
-    }
-
-    // Custom sort: draft first, then unpaid, then overdue, then others, then paid, then void at the end
-    const statusOrder = {
-        draft: 0,
-        unpaid: 1,
-        overdue: 2,
-        // other statuses (not explicitly listed) will be 3
-        paid: 4,
-        void: 5
-    };
-    filtered.sort((a, b) => {
-        const getOrder = (status) => (statusOrder[status] !== undefined ? statusOrder[status] : 3);
-        const orderA = getOrder(a.status);
-        const orderB = getOrder(b.status);
-        if (orderA !== orderB) {
-            return orderA - orderB;
-        }
-        return 0; // maintain original order for same status
-    });
-
-    return filtered;
-});
-
-// Total yang sebenarnya untuk pagination
-const actualTotal = computed(() => displayedData.value.length);
+// Remove displayedData computed since filtering is handled by backend
 
 const loadData = async () => {
     loading.value = true;
@@ -312,22 +236,25 @@ const loadData = async () => {
         const params = {
             page: pagination.value.page,
             per_page: pagination.value.rows,
-            search: filters.value || undefined
+            search: filters.value ? filters.value.trim() : null,
+            status: statusFilter.value || null,
+            sort: sortField.value,
+            order: sortOrder.value
         };
 
         const response = await axios.get('/invoices', { params });
 
-        // Transform the data to include formatted penawaran and client info
+        // Transform the data to include formatted fields
         invoiceData.value = response.data.data.map((item) => ({
-            ...item,
-            penawaran: item.penawaran?.no_surat || '-',
-            client: item.client_name || '-',
-            pic: item.client_pic || '-',
+            id: item.id,
             tanggal: item.tanggal_terbit,
+            no_invoice: item.no_invoice,
+            penawaran: item.penawaran?.no_surat || '-',
+            client_name: item.client_name || '-',
+            client_pic: item.client_pic || '-',
             status: item.status || 'draft',
             is_active: item.is_active !== undefined ? item.is_active : true
         }));
-
         invoiceTotal.value = response.data.total;
     } catch (err) {
         console.error('❌ Error loading invoice data:', err);
@@ -346,12 +273,14 @@ const onSort = (event) => {
     sortField.value = event.sortField;
     sortOrder.value = event.sortOrder;
     pagination.value.page = 1;
+    loadData(); // Reload data when sorting changes
     console.log('🔄 Sorting applied:', { field: sortField.value, order: sortOrder.value });
 };
 
 const onPage = (event) => {
     pagination.value.page = event.page + 1;
     pagination.value.rows = event.rows;
+    loadData(); // Reload data when page changes
     console.log('📄 Pagination changed:', { page: pagination.value.page, rows: pagination.value.rows });
 };
 
@@ -360,9 +289,10 @@ let searchTimeout = null;
 watch([filters, statusFilter], () => {
     if (searchTimeout) clearTimeout(searchTimeout);
     searchTimeout = setTimeout(() => {
-        pagination.value.page = 1;
-        console.log('🔍 Filters applied:', { search: filters.value, status: statusFilter.value });
-    }, 300);
+        pagination.value.page = 1; // Reset to first page when searching or filtering
+        loadData();
+        console.log('🔍 Search/Filter changed:', { search: filters.value, status: statusFilter.value });
+    }, 300); // Reduced debounce time for better responsiveness
 });
 
 onMounted(() => {
