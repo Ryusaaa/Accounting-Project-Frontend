@@ -124,76 +124,107 @@
                 </div>
 
                 <!-- Detail Pekerjaan Card -->
-                <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                    <h2 class="text-lg font-medium text-gray-900 mb-6 pb-2 border-b border-gray-100">Detail Pekerjaan</h2>
+                <div class="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
+                    <!-- Card Header -->
+                    <div class="px-6 py-4 border-b border-gray-200 bg-gradient-to-r from-gray-50 to-white">
+                        <h2 class="text-xl font-semibold text-gray-800">Detail Pekerjaan</h2>
+                    </div>
 
-                    <div class="overflow-hidden border border-gray-200 rounded-md">
+                    <!-- Table Container -->
+                    <div class="overflow-x-auto">
                         <!-- Table Header -->
-                        <div class="grid grid-cols-12 bg-primary-600 text-white p-3 font-medium text-sm">
+                        <div class="grid grid-cols-12 bg-gradient-to-r from-green-600 to-green-700 text-white px-6 py-4 font-semibold text-sm tracking-wide">
                             <div class="col-span-1 text-center">No.</div>
-                            <div class="col-span-4">Modul</div>
-                            <div class="col-span-1 text-center">Qty</div>
+                            <div class="col-span-5">Modul</div>
+                            <div class="col-span-2 text-center">Qty</div>
                             <div class="col-span-2 text-center">Satuan</div>
-                            <div class="col-span-2 text-center">Harga</div>
-                            <div class="col-span-2 text-center">Total</div>
+                            <div class="col-span-2 text-right">Total</div>
                         </div>
 
                         <!-- Table Body -->
-                        <div v-for="(job, idx) in data.details" :key="idx" class="grid grid-cols-12 p-3 border-b border-gray-100 hover:bg-gray-50 transition-colors">
-                            <div class="col-span-1 text-center text-gray-600 font-medium flex items-center justify-center">
-                                {{ idx + 1 }}
+                        <div class="divide-y divide-gray-100">
+                            <div v-for="(job, idx) in data.details" :key="idx" class="grid grid-cols-12 px-6 py-4 hover:bg-blue-50 transition-all duration-200 group">
+                                <!-- Number -->
+                                <div class="col-span-1 flex items-center justify-center">
+                                    <span class="w-7 h-7 bg-gray-100 group-hover:bg-blue-100 text-gray-600 group-hover:text-green-600 rounded-full flex items-center justify-center text-sm font-medium transition-colors">
+                                        {{ idx + 1 }}
+                                    </span>
+                                </div>
+
+                                <!-- Module -->
+                                <div class="col-span-5 flex items-center">
+                                    <span class="text-gray-800 font-medium">{{ job.modul }}</span>
+                                </div>
+
+                                <!-- Quantity -->
+                                <div class="col-span-2 flex items-center justify-center">
+                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800 group-hover:bg-green-200 transition-colors">
+                                        {{ job.qty }}
+                                    </span>
+                                </div>
+
+                                <!-- Unit -->
+                                <div class="col-span-2 flex items-center justify-center">
+                                    <span class="text-gray-600 font-medium">{{ job.satuan }}</span>
+                                </div>
+
+                                <!-- Total -->
+                                <div class="col-span-2 flex items-center justify-end">
+                                    <span class="text-gray-900 font-semibold">{{ formatCurrency(job.total || 0) }}</span>
+                                </div>
                             </div>
-                            <div class="col-span-4 text-gray-900 flex items-center">{{ job.modul }}</div>
-                            <div class="col-span-1 text-center flex items-center justify-center">
-                                <span class="bg-gray-100 text-gray-700 px-2 py-1 rounded text-xs font-medium">
-                                    {{ job.qty }}
-                                </span>
-                            </div>
-                            <div class="col-span-2 text-center text-gray-700 flex items-center justify-center">{{ job.satuan }}</div>
-                            <div class="col-span-2 text-right text-gray-900 flex items-center justify-end">{{ formatCurrency(job.harga_satuan) }}</div>
-                            <div class="col-span-2 text-right text-gray-900 font-medium flex items-center justify-end">{{ formatCurrency((job.qty || 0) * (job.harga_satuan || 0)) }}</div>
                         </div>
 
                         <!-- Empty State -->
-                        <div v-if="!data.details || data.details.length === 0" class="p-8 text-center text-gray-500">
-                            <svg class="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    stroke-width="2"
-                                    d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2 2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
-                                />
-                            </svg>
-                            <p>Belum ada pekerjaan ditambahkan</p>
+                        <div v-if="!data.details || data.details.length === 0" class="flex flex-col items-center justify-center py-16 px-6">
+                            <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                                <svg class="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        stroke-width="2"
+                                        d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2 2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
+                                    />
+                                </svg>
+                            </div>
+                            <p class="text-gray-500 font-medium">Belum ada pekerjaan ditambahkan</p>
+                            <p class="text-gray-400 text-sm mt-1">Tambahkan pekerjaan untuk melihat detail</p>
                         </div>
                     </div>
 
                     <!-- Summary Section -->
-                    <div class="mt-6 bg-gray-50 rounded-md border border-gray-200 overflow-hidden">
-                        <div class="grid grid-cols-12 p-4 border-b border-gray-200">
-                            <div class="col-span-9 text-right text-gray-700 font-medium flex items-center justify-end">Subtotal</div>
-                            <div class="col-span-3 text-right text-gray-900 font-semibold">{{ formatCurrency(totalJob) }}</div>
+                    <div class="border-t border-gray-200 bg-gray-50">
+                        <!-- Subtotal -->
+                        <div class="flex justify-between items-center px-6 py-3 border-b border-gray-200">
+                            <span class="text-gray-700 font-medium">Subtotal</span>
+                            <span class="text-gray-900 font-semibold text-lg">{{ formatCurrency(totalJob) }}</span>
                         </div>
 
+                        <!-- Discount Section -->
                         <template v-if="data.discount_type && data.discount_value">
-                            <div class="grid grid-cols-12 p-4 border-b border-gray-200">
-                                <div class="col-span-9 text-right text-gray-700 font-medium flex items-center justify-end">Diskon {{ data.discount_type === 'percentage' ? `(${data.discount_value}%)` : '' }}</div>
-                                <div class="col-span-3 text-right text-gray-900 font-semibold">{{ formatCurrency(discountAmount) }}</div>
+                            <div class="flex justify-between items-center px-6 py-3 border-b border-gray-200">
+                                <span class="text-gray-700 font-medium">
+                                    Diskon
+                                    <span v-if="data.discount_type === 'percentage'" class="text-red-600 font-semibold"> ({{ data.discount_value }}%) </span>
+                                </span>
+                                <span class="text-red-600 font-semibold text-lg">-{{ formatCurrency(discountAmount) }}</span>
                             </div>
-                            <div class="grid grid-cols-12 p-4 border-b border-gray-200">
-                                <div class="col-span-9 text-right text-gray-700 font-medium flex items-center justify-end">Subtotal Setelah Diskon</div>
-                                <div class="col-span-3 text-right text-gray-900 font-semibold">{{ formatCurrency(subtotalAfterDiscount) }}</div>
+                            <div class="flex justify-between items-center px-6 py-3 border-b border-gray-200">
+                                <span class="text-gray-700 font-medium">Subtotal Setelah Diskon</span>
+                                <span class="text-gray-900 font-semibold text-lg">{{ formatCurrency(subtotalAfterDiscount) }}</span>
                             </div>
                         </template>
 
-                        <div class="grid grid-cols-12 p-4 border-b border-gray-200">
-                            <div class="col-span-9 text-right text-gray-700 font-medium flex items-center justify-end">PPN ({{ data.ppn_percent }}%)</div>
-                            <div class="col-span-3 text-right text-gray-900 font-semibold">{{ formatCurrency(ppnValue) }}</div>
+                        <!-- PPN -->
+                        <div class="flex justify-between items-center px-6 py-3 border-b border-gray-200">
+                            <span class="text-gray-700 font-medium">PPN ({{ data.ppn_percent }}%)</span>
+                            <span class="text-gray-900 font-semibold text-lg">{{ formatCurrency(ppnValue) }}</span>
                         </div>
 
-                        <div class="grid grid-cols-12 p-4 bg-primary-600 text-white">
-                            <div class="col-span-9 text-right font-semibold flex items-center justify-end">Grand Total</div>
-                            <div class="col-span-3 text-right font-bold text-lg">{{ formatCurrency(grandTotal) }}</div>
+                        <!-- Grand Total -->
+                        <div class="flex justify-between items-center px-6 py-4 bg-gradient-to-r from-green-600 to-green-700 text-white">
+                            <span class="font-semibold text-lg">Grand Total</span>
+                            <span class="font-bold text-xl">{{ formatCurrency(grandTotal) }}</span>
                         </div>
                     </div>
                 </div>
@@ -323,8 +354,8 @@ const totalJob = computed(() => {
     if (!data.value || !data.value.details) return 0;
     return data.value.details.reduce((sum, job) => {
         const qty = parseFloat(job.qty) || 0;
-        const harga = parseFloat(job.harga_satuan) || 0;
-        return sum + qty * harga;
+        const harga = parseFloat(job.total) || 0; // Changed from harga_satuan to total
+        return sum + harga; // Removed qty multiplication since total already includes it
     }, 0);
 });
 

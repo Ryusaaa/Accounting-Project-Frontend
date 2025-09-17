@@ -118,7 +118,6 @@
                             @click="confirmVoid(slotProps.data)"
                             v-if="hasPermission('penawaran.void') && slotProps.data.status === 'release' && !slotProps.data.has_invoice"
                         />
-                        <span v-if="!slotProps.data.is_active" class="text-xs text-red-500">Nonaktif</span>
                     </template>
                 </Column>
             </DataTable>
@@ -191,7 +190,6 @@ const loading = ref(false);
 const toast = useToast();
 const router = useRouter();
 
-// Sorting variables
 const sortField = ref(null);
 const sortOrder = ref(null);
 
@@ -202,68 +200,28 @@ const statusOptions = [
     { label: 'Void', value: 'void' }
 ];
 
-// Computed untuk data yang akan ditampilkan di DataTable
-// Filter berdasarkan is_active dan sebagai fallback juga filter status di frontend
-const displayedData = computed(() => {
-    // Tampilkan semua penawaran yang is_active !== 0 atau status void
-    let filtered = penawaranData.value.filter((item) => item.is_active !== 0 || item.status === 'void');
+// gunakan data langsung dari backend, tidak filter manual di frontend
+const displayedData = computed(() => penawaranData.value);
+const actualTotal = computed(() => penawaranTotal.value);
 
-    // Fallback filter status di frontend jika backend belum handle
-    if (statusFilter.value) {
-        filtered = filtered.filter((item) => item.status === statusFilter.value);
-    }
-
-    // Fallback filter search di frontend jika backend belum handle
-    if (filters.value) {
-        const searchLower = filters.value.toLowerCase();
-        filtered = filtered.filter(
-            (item) => item.no_surat?.toLowerCase().includes(searchLower) || item.perihal?.toLowerCase().includes(searchLower) || item.client?.toLowerCase().includes(searchLower) || item.pic?.toLowerCase().includes(searchLower)
-        );
-    }
-
-    // Sort: draft first, then release, then void, lalu lainnya
-    const statusOrder = {
-        draft: 0,
-        release: 1,
-        void: 2
-    };
-    filtered.sort((a, b) => {
-        const getOrder = (status) => (statusOrder[status] !== undefined ? statusOrder[status] : 3);
-        const orderA = getOrder(a.status);
-        const orderB = getOrder(b.status);
-        if (orderA !== orderB) {
-            return orderA - orderB;
-        }
-        return 0;
-    });
-
-    return filtered;
-});
-
-// Total yang sebenarnya untuk pagination
-const actualTotal = computed(() => displayedData.value.length);
-
+let controller = null;
 const loadData = async () => {
     loading.value = true;
     try {
+        if (controller) controller.abort();
+        controller = new AbortController();
+
         const params = {
-            search: filters.value,
-            status: statusFilter.value, // Kirim filter status ke backend
-            type: null,
-            per_page: 1000, // Ambil semua data untuk sementara
-            page: 1
+            search: filters.value || null,
+            status: statusFilter.value || null,
+            sortField: sortField.value,
+            sortOrder: sortOrder.value,
+            per_page: pagination.value.rows,
+            page: pagination.value.page
         };
 
-        // Debug: Log parameter yang dikirim
-        console.log('API Parameters:', params);
+        const res = await axios.get('/penawarans', { params, signal: controller.signal });
 
-        const res = await axios.get('/penawarans', { params });
-
-        // Debug: Log response dari backend
-        console.log('API Response:', res.data);
-        console.log('Status filter value:', statusFilter.value);
-
-        // Response Laravel pagination: { data, total, ... }
         penawaranData.value = res.data.data.map((item) => ({
             id: item.id,
             tanggal: item.tanggal_terbit,
@@ -272,16 +230,29 @@ const loadData = async () => {
             client: item.client?.name || '-',
             pic: item.pic_name,
             status: item.status,
-            is_active: item.status !== 'void' ? 1 : 0, // Pastikan is_active adalah number
-            has_invoice: item.has_invoice || false // Add flag for invoice existence
+            is_active: item.status !== 'void' ? 1 : 0,
+            has_invoice: item.has_invoice || false
         }));
 
-        // Debug: Log mapped data
-        console.log('Mapped data:', penawaranData.value);
-        console.log('Displayed data after filter:', displayedData.value);
+        // Jika tidak ada sorting field yang dipilih, urutkan berdasarkan status
+        if (!sortField.value) {
+            penawaranData.value.sort((a, b) => {
+                const statusOrder = { draft: 0, release: 1, void: 2 };
+                const orderA = statusOrder[a.status] !== undefined ? statusOrder[a.status] : 3;
+                const orderB = statusOrder[b.status] !== undefined ? statusOrder[b.status] : 3;
+
+                if (orderA !== orderB) {
+                    return orderA - orderB;
+                }
+
+                // Jika status sama, urutkan berdasarkan tanggal (terbaru dulu)
+                return new Date(b.tanggal) - new Date(a.tanggal);
+            });
+        }
 
         penawaranTotal.value = res.data.total;
     } catch (err) {
+        if (err.name === 'CanceledError') return; // request lama dibatalkan, abaikan
         console.error('Error loading data:', err);
         toast.add({
             severity: 'error',
@@ -307,12 +278,12 @@ const onPage = (event) => {
     loadData();
 };
 
-// Debounce watch for search and filter
+// Debounce untuk search & filter
 let searchTimeout = null;
 watch([filters, statusFilter], () => {
     if (searchTimeout) clearTimeout(searchTimeout);
     searchTimeout = setTimeout(() => {
-        pagination.value.page = 1; // Reset ke halaman 1 ketika filter berubah
+        pagination.value.page = 1;
         loadData();
     }, 300);
 });
@@ -321,15 +292,11 @@ onMounted(() => {
     loadData();
 });
 
-// State modal confirm delete
+// Modal & aksi konfirmasi
 const showConfirm = ref(false);
 const penawaranToDelete = ref(null);
-
-// State modal confirm release
 const showConfirmRelease = ref(false);
 const penawaranToRelease = ref(null);
-
-// State modal confirm void
 const showConfirmVoid = ref(false);
 const penawaranToVoid = ref(null);
 
@@ -353,21 +320,11 @@ const onDelete = async () => {
     loading.value = true;
     try {
         await axios.delete(`/penawarans/${penawaranToDelete.value.id}`);
-        toast.add({
-            severity: 'success',
-            summary: 'Berhasil',
-            detail: 'Penawaran berhasil dihapus',
-            life: 2000
-        });
+        toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Penawaran berhasil dihapus', life: 2000 });
         loadData();
     } catch (error) {
         console.error('Error deleting:', error);
-        toast.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: 'Gagal menghapus penawaran',
-            life: 3000
-        });
+        toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal menghapus penawaran', life: 3000 });
     } finally {
         showConfirm.value = false;
         penawaranToDelete.value = null;
@@ -379,15 +336,8 @@ const onRelease = async () => {
     if (!penawaranToRelease.value?.id) return;
     loading.value = true;
     try {
-        // Cari data penawaran yang akan direlease
-        const penawaran = penawaranData.value.find((item) => item.id === penawaranToRelease.value.id);
-        if (!penawaran) throw new Error('Data penawaran tidak ditemukan');
-
-        // Ambil data detail dari backend (karena field details, dll tidak ada di list)
         const res = await axios.get(`/penawarans/${penawaranToRelease.value.id}`);
         const data = res.data;
-
-        // Siapkan payload lengkap sesuai kebutuhan backend
         const payload = {
             type: data.type,
             perihal: data.perihal,
@@ -410,24 +360,31 @@ const onRelease = async () => {
         };
 
         await axios.patch(`/penawarans/${penawaranToRelease.value.id}`, payload);
-        toast.add({
-            severity: 'success',
-            summary: 'Berhasil',
-            detail: 'Penawaran berhasil direlease',
-            life: 2000
-        });
+        toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Penawaran berhasil direlease', life: 2000 });
         loadData();
     } catch (error) {
         console.error('Error releasing:', error);
-        toast.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: error?.response?.data?.message || 'Gagal release penawaran',
-            life: 3000
-        });
+        toast.add({ severity: 'error', summary: 'Error', detail: error?.response?.data?.message || 'Gagal release penawaran', life: 3000 });
     } finally {
         showConfirmRelease.value = false;
         penawaranToRelease.value = null;
+        loading.value = false;
+    }
+};
+
+const onVoid = async () => {
+    if (!penawaranToVoid.value?.id) return;
+    loading.value = true;
+    try {
+        await axios.patch(`/penawarans/${penawaranToVoid.value.id}/void`);
+        toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Penawaran berhasil divoid', life: 2000 });
+        loadData();
+    } catch (error) {
+        console.error('Error voiding:', error);
+        toast.add({ severity: 'error', summary: 'Error', detail: error?.response?.data?.message || 'Gagal void penawaran', life: 3000 });
+    } finally {
+        showConfirmVoid.value = false;
+        penawaranToVoid.value = null;
         loading.value = false;
     }
 };
@@ -445,120 +402,37 @@ const getStatusSeverity = (status) => {
     }
 };
 
-// Function to format status with proper capitalization
-const formatStatus = (status) => {
-    if (!status) return '';
-    return status.charAt(0).toUpperCase() + status.slice(1);
-};
-
-const formatDate = (dateString) => {
-    if (!dateString) return '-';
-    return new Date(dateString).toLocaleDateString('id-ID');
-};
+const formatStatus = (status) => (status ? status.charAt(0).toUpperCase() + status.slice(1) : '');
+const formatDate = (dateString) => (dateString ? new Date(dateString).toLocaleDateString('id-ID') : '-');
 
 const exportPDF = async (id) => {
     try {
         loading.value = true;
-
         const token = localStorage.getItem('token');
-
-        // Gunakan axios untuk request dengan proper headers
         const response = await axios.get(`/penawarans/${id}/export-pdf`, {
-            responseType: 'blob', // Penting untuk PDF
-            headers: {
-                Authorization: `Bearer ${token}`,
-                Accept: 'application/pdf'
-            }
+            responseType: 'blob',
+            headers: { Authorization: `Bearer ${token}`, Accept: 'application/pdf' }
         });
-
-        // Buat blob URL untuk PDF
         const blob = new Blob([response.data], { type: 'application/pdf' });
         const url = window.URL.createObjectURL(blob);
-
-        // Buat link untuk download
         const link = document.createElement('a');
         link.href = url;
         link.setAttribute('download', `penawaran-${id}.pdf`);
         document.body.appendChild(link);
-
-        // Trigger download
         link.click();
-
-        // Cleanup
         link.remove();
         window.URL.revokeObjectURL(url);
-
-        toast.add({
-            severity: 'success',
-            summary: 'Success',
-            detail: 'PDF berhasil diunduh',
-            life: 2000
-        });
+        toast.add({ severity: 'success', summary: 'Success', detail: 'PDF berhasil diunduh', life: 2000 });
     } catch (err) {
         console.error('Error generating PDF:', err);
-
         let errorMessage = 'Gagal mengexport PDF';
+        if (err.response?.status === 401) errorMessage = 'Sesi login telah berakhir. Silakan login ulang.';
+        else if (err.response?.status === 404) errorMessage = 'Data penawaran tidak ditemukan';
+        else if (err.response?.status === 500) errorMessage = 'Terjadi kesalahan server. Silakan coba lagi.';
+        else if (err.response?.data?.message) errorMessage = err.response.data.message;
 
-        // Handle different error types
-        if (err.response?.status === 401) {
-            errorMessage = 'Sesi login telah berakhir. Silakan login ulang.';
-            // Optional: redirect to login
-            // router.push({ name: 'login' });
-        } else if (err.response?.status === 404) {
-            errorMessage = 'Data penawaran tidak ditemukan';
-        } else if (err.response?.status === 500) {
-            errorMessage = 'Terjadi kesalahan server. Silakan coba lagi.';
-        } else if (err.response?.data) {
-            // Try to parse error message from response
-            if (typeof err.response.data === 'string') {
-                errorMessage = err.response.data;
-            } else if (err.response.data.message) {
-                errorMessage = err.response.data.message;
-            }
-        }
-
-        toast.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: errorMessage,
-            life: 5000
-        });
+        toast.add({ severity: 'error', summary: 'Error', detail: errorMessage, life: 5000 });
     } finally {
-        loading.value = false;
-    }
-};
-
-// Fungsi untuk release penawaran (deprecated - diganti dengan confirmRelease)
-async function releasePenawaran(id) {
-    const penawaran = penawaranData.value.find((item) => item.id === id);
-    if (penawaran) {
-        confirmRelease(penawaran);
-    }
-}
-
-const onVoid = async () => {
-    if (!penawaranToVoid.value?.id) return;
-    loading.value = true;
-    try {
-        await axios.patch(`/penawarans/${penawaranToVoid.value.id}/void`);
-        toast.add({
-            severity: 'success',
-            summary: 'Berhasil',
-            detail: 'Penawaran berhasil divoid',
-            life: 2000
-        });
-        loadData();
-    } catch (error) {
-        console.error('Error voiding:', error);
-        toast.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: error?.response?.data?.message || 'Gagal void penawaran',
-            life: 3000
-        });
-    } finally {
-        showConfirmVoid.value = false;
-        penawaranToVoid.value = null;
         loading.value = false;
     }
 };

@@ -48,8 +48,8 @@ const fetchJenisProduk = async () => {
 
 const form = ref({
     type: 'DIM',
-    no_surat: '',
-    number: '',
+    no_surat: '', // Nomor surat lengkap (e.g., DIM/PN/001/IX/2025)
+    number: '', // Bisa sama dengan no_surat atau format lain
     perihal: '',
     lampiran: '',
     tanggal_terbit: new Date(),
@@ -58,7 +58,7 @@ const form = ref({
     pic_phone: '',
     project_name: '',
     tasks: [{ task: '', estimasi_waktu: '' }],
-    details: [{ modul: '', qty: 1, satuan: '', harga_satuan: null, jenis_produk_id: null }],
+    details: [{ modul: '', qty: 1, satuan: '', jenis_produk_id: null, total_manual: null }],
     discount_type: null,
     discount_value: 0,
     ppn_percent: 11,
@@ -85,34 +85,86 @@ const clientSortOrder = ref(1);
 =========================*/
 // Calculate row total, but if manual total is set, use it
 const calculateRowTotal = (detail) => {
-    if (detail.total_manual !== undefined && detail.total_manual !== null && detail.total_manual !== '') {
-        return parseFloat(detail.total_manual) || 0;
-    }
-    const qty = parseFloat(detail.qty) || 0;
-    const harga = parseFloat(detail.harga_satuan) || 0;
-    return qty * harga;
+    // Only use total_manual
+    return parseFloat(detail.total_manual) || 0;
 };
 
-// Ketika input total manual, parsing angka dari format rupiah
-const handleTotalInput = (idx, value) => {
-    // Hapus karakter non-digit
-    const numeric = value.replace(/[^\d]/g, '');
-    if (!numeric) {
-        form.value.details[idx].total_manual = '';
-        form.value.details[idx].harga_satuan = '';
-    } else {
-        const val = parseInt(numeric, 10);
-        form.value.details[idx].total_manual = val;
-        form.value.details[idx].harga_satuan = val;
+// Input total: format rupiah real-time di input, simpan angka mentah
+const handleTotalInput = (idx, event) => {
+    try {
+        const input = event.target;
+
+        // Get the current raw value from form
+        let currentNumber = form.value.details[idx].total_manual || 0;
+
+        // Get the typed character
+        const newDigit = event.data;
+
+        // Handle backspace
+        if (event.inputType === 'deleteContentBackward') {
+            // Convert current number to string and remove last digit
+            currentNumber = Math.floor(currentNumber / 10);
+        }
+        // Handle new digit
+        else if (newDigit && /\d/.test(newDigit)) {
+            // Convert current number to string, append new digit, then convert back to number
+            currentNumber = parseInt(currentNumber.toString() + newDigit);
+        }
+
+        // Update form with new value
+        form.value.details[idx].total_manual = currentNumber;
+
+        // Format and display
+        const formatted = formatRupiahInput(currentNumber);
+        input.value = formatted;
+
+        // Set cursor position before decimal
+        const cursorPos = formatted.indexOf(',');
+        setTimeout(() => {
+            input.setSelectionRange(cursorPos, cursorPos);
+        }, 0);
+
+        // Update totals
+        updateTotals();
+    } catch (error) {
+        console.error('Error in handleTotalInput:', error);
+        // Reset to 0 if there's an error
+        form.value.details[idx].total_manual = 0;
+        updateTotals();
     }
-    updateTotals();
+};
+
+const formatRupiahInput = (value) => {
+    try {
+        // Handle null/undefined/empty
+        if (value === null || value === undefined || value === '') {
+            return 'Rp 0,00';
+        }
+
+        // Make sure we're working with a number
+        const num = parseInt(value.toString().replace(/[^\d]/g, '')) || 0;
+
+        // Format without currency symbol first
+        const formatted = new Intl.NumberFormat('id-ID', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+            useGrouping: true
+        }).format(num);
+
+        // Add Rp prefix manually to ensure consistent spacing
+        return `Rp ${formatted}`.replace('.', ',');
+    } catch (e) {
+        console.error('Error formatting currency:', e);
+        return 'Rp 0,00';
+    }
 };
 
 const updateTotals = () => {
     const subTotal = form.value.details.reduce((sum, detail) => {
         return sum + calculateRowTotal(detail);
     }, 0);
-    form.value.biaya = subTotal;
+    // Do not automatically update biaya, let user input it manually
+    totalJob.value = subTotal;
 };
 
 /* =======================
@@ -129,15 +181,35 @@ const fetchClientList = async (page = 0, search = '') => {
                 per_page: clientRowsPerPage.value,
                 sortBy: clientSortField.value,
                 sortDesc: clientSortOrder.value === -1,
-                status: 'active' // Only get active clients
+                status: 'active' // Filter only active clients at API level
             }
         });
 
         console.log('Client API response:', response.data);
 
-        clientList.value = response.data.data || [];
-        clientTotal.value = response.data.total || clientList.value.length;
+        // Client-side filtering untuk memastikan hanya client aktif yang ditampilkan
+        let clients = response.data.data || [];
+
+        // Filter berdasarkan berbagai kemungkinan format status
+        clients = clients.filter((client) => {
+            const status = client.status;
+
+            // Jika tidak ada field status, anggap aktif
+            if (!status) return true;
+
+            // Convert ke lowercase untuk perbandingan yang konsisten
+            const statusLower = typeof status === 'string' ? status.toLowerCase() : status;
+
+            // Filter hanya yang aktif
+            return statusLower === 'active' || statusLower === 1 || statusLower === true || statusLower === 'aktif';
+        });
+
+        console.log('Filtered clients (active only):', clients);
+
+        clientList.value = clients;
+        clientTotal.value = clients.length; // Update total berdasarkan hasil filter
     } catch (e) {
+        console.error('Error fetching clients:', e);
         clientList.value = [];
         clientTotal.value = 0;
     } finally {
@@ -205,12 +277,16 @@ const getClientName = (clientId) => {
 };
 
 const formatCurrency = (amount) => {
-    if (!amount || amount === 0) return 'Rp 0';
+    // Selalu tampilkan dua desimal
+    if (amount === null || amount === undefined || amount === '') return 'Rp 0,00';
+    const num = typeof amount === 'string' ? parseFloat(amount) : amount;
+    if (isNaN(num) || num === 0) return 'Rp 0,00';
     return new Intl.NumberFormat('id-ID', {
         style: 'currency',
         currency: 'IDR',
-        minimumFractionDigits: 0
-    }).format(amount);
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    }).format(num);
 };
 
 const addTask = () => {
@@ -224,7 +300,7 @@ const removeTask = (idx) => {
 };
 
 const addDetail = () => {
-    form.value.details.push({ modul: '', qty: 1, satuan: '', harga_satuan: null, jenis_produk_id: null });
+    form.value.details.push({ modul: '', qty: 1, satuan: '', jenis_produk_id: null, total_manual: null });
 };
 
 // Fetch initial data
@@ -253,15 +329,10 @@ const discountOptions = ref([
     { label: 'Nominal', value: 'nominal' }
 ]);
 
-const totalJob = computed({
-    get: () => {
-        return form.value.details.reduce((sum, job) => {
-            return sum + calculateRowTotal(job);
-        }, 0);
-    },
-    set: (value) => {
-        form.value.biaya = value;
-    }
+const totalJob = computed(() => {
+    return form.value.details.reduce((sum, job) => {
+        return sum + calculateRowTotal(job);
+    }, 0);
 });
 
 const discountAmount = computed(() => {
@@ -307,8 +378,20 @@ const isFormValid = computed(() => {
 
 const loadClients = async () => {
     try {
-        const response = await apiClient.get('/clients');
-        clientOptions.value = (response.data.data || []).map((c) => ({
+        const response = await apiClient.get('/clients', {
+            params: {
+                status: 'active' // Filter only active clients
+            }
+        });
+
+        let clients = response.data.data || [];
+
+        // Additional client-side filtering as backup
+        clients = clients.filter((client) => {
+            return client.status === 'active' || client.status === 1 || client.is_active === true || client.is_active === 1 || !client.hasOwnProperty('status') || !client.hasOwnProperty('is_active');
+        });
+
+        clientOptions.value = clients.map((c) => ({
             id: c.id,
             name: c.name,
             pic_name: c.pic_name || c.pic || '',
@@ -330,11 +413,11 @@ const formatDate = (date) => {
 const fieldErrors = ref({});
 
 const handleSubmit = async () => {
+    console.log('Form details before submit:', form.value.details); // Debug log
+
     fieldErrors.value = {};
     let valid = true;
-    const missingFields = [];
-
-    // Validasi manual per field
+    const missingFields = []; // Validasi manual per field
     if (!form.value.type) {
         fieldErrors.value.type = 'Tipe penawaran wajib diisi.';
         missingFields.push('Tipe Penawaran');
@@ -365,16 +448,44 @@ const handleSubmit = async () => {
         missingFields.push('Besaran Biaya');
         valid = false;
     }
+    if (!form.value.terbilang || !form.value.terbilang.trim()) {
+        fieldErrors.value.terbilang = 'Terbilang wajib diisi';
+        missingFields.push('Terbilang');
+        valid = false;
+    }
     if (!form.value.tasks.some((task) => task.task && task.task.trim())) {
         fieldErrors.value.tasks = 'Minimal satu task wajib diisi.';
         missingFields.push('Task');
         valid = false;
     }
-    if (!form.value.details.some((job) => job.modul && job.modul.trim())) {
-        fieldErrors.value.details = 'Minimal satu detail pekerjaan wajib diisi.';
-        missingFields.push('Detail Pekerjaan');
-        valid = false;
-    }
+    // Validate each detail row
+    form.value.details.forEach((job, index) => {
+        if (!job.modul || !job.modul.trim()) {
+            fieldErrors.value[`detail_${index}_modul`] = 'Modul wajib diisi';
+            missingFields.push(` Di "Detail Pekerjaan" Modul pada baris ${index + 1}`);
+            valid = false;
+        }
+        if (!job.qty || job.qty <= 0) {
+            fieldErrors.value[`detail_${index}_qty`] = 'Qty wajib diisi dan harus lebih dari 0';
+            missingFields.push(` Di "Detail Pekerjaan" Qty pada baris ${index + 1}`);
+            valid = false;
+        }
+        if (!job.satuan || !job.satuan.trim()) {
+            fieldErrors.value[`detail_${index}_satuan`] = 'Satuan wajib diisi';
+            missingFields.push(` Di "Detail Pekerjaan" Satuan pada baris ${index + 1}`);
+            valid = false;
+        }
+        if (!job.jenis_produk_id) {
+            fieldErrors.value[`detail_${index}_jenis_produk`] = 'Jenis Produk wajib dipilih';
+            missingFields.push(` Di "Detail Pekerjaan" Jenis Produk pada baris ${index + 1}`);
+            valid = false;
+        }
+        if (!job.total_manual || job.total_manual <= 0) {
+            fieldErrors.value[`detail_${index}_total`] = 'Total wajib diisi dan harus lebih dari 0';
+            missingFields.push(` Di "Detail Pekerjaan" Total pada baris ${index + 1}`);
+            valid = false;
+        }
+    });
     if (!form.value.termins.some((term) => term.persentase > 0)) {
         fieldErrors.value.termins = 'Minimal satu termin dengan persentase > 0 wajib diisi.';
         missingFields.push('Termin Pembayaran');
@@ -394,9 +505,34 @@ const handleSubmit = async () => {
     errorMessage.value = '';
 
     try {
-        const payload = {
+        // Debug logs for form data and details
+        console.log('Submitting form data:', JSON.stringify(form.value, null, 2));
+        const detailsWithNumbers = form.value.details.map((detail, index) => ({
+            no: index + 1,
+            modul: detail.modul,
+            qty: detail.qty,
+            satuan: detail.satuan,
+            jenis_produk_id: detail.jenis_produk_id,
+            total: parseFloat(detail.total_manual) || 0
+        }));
+        console.log('Details with numbers:', JSON.stringify(detailsWithNumbers, null, 2));
+
+        // Prepare details with sequential numbers
+        const details = form.value.details.map((detail, index) => ({
+            no: index + 1, // Ensure no is always set and is a number
+            modul: detail.modul,
+            qty: parseInt(detail.qty) || 1,
+            satuan: detail.satuan,
+            jenis_produk_id: parseInt(detail.jenis_produk_id),
+            total: parseFloat(detail.total_manual) || 0
+        }));
+
+        console.log('Prepared details:', JSON.stringify(details, null, 2));
+
+        // Base payload yang digunakan untuk create dan edit
+        const basePayload = {
             type: form.value.type,
-            number: form.value.number,
+            no_surat: form.value.no_surat,
             perihal: form.value.perihal,
             lampiran: form.value.lampiran,
             tanggal_terbit: formatDate(form.value.tanggal_terbit),
@@ -404,15 +540,11 @@ const handleSubmit = async () => {
             pic_name: form.value.pic_name,
             pic_phone: form.value.pic_phone,
             project_name: form.value.project_name,
+            terbilang: form.value.terbilang,
+            details: details,
             tasks: form.value.tasks.map((task) => ({
                 task: task.task,
                 estimasi_waktu: task.estimasi_waktu
-            })),
-            details: form.value.details.map((job) => ({
-                modul: job.modul,
-                qty: job.qty,
-                satuan: job.satuan,
-                harga_satuan: parseFloat(job.harga_satuan) || 0
             })),
             discount_type: form.value.discount_type,
             discount_value: parseFloat(form.value.discount_value) || 0,
@@ -427,10 +559,16 @@ const handleSubmit = async () => {
         };
 
         if (id) {
-            await apiClient.put(`/penawarans/${id}`, payload);
+            // Untuk edit, gunakan basePayload tanpa field number
+            await apiClient.put(`/penawarans/${id}`, basePayload);
             toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Penawaran berhasil diperbarui!', life: 3000 });
         } else {
-            await apiClient.post('/penawarans', payload);
+            // Untuk create, tambahkan field number ke payload sebagai integer
+            const createPayload = {
+                ...basePayload,
+                number: parseInt(form.value.no_surat.replace(/\D/g, '')) || null // Extract numbers only and convert to integer
+            };
+            await apiClient.post('/penawarans', createPayload);
             toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Penawaran berhasil disimpan!', life: 3000 });
         }
         router.push({ name: 'penawaran_list' });
@@ -449,10 +587,13 @@ const loadData = async () => {
     try {
         const response = await apiClient.get(`/penawarans/${id}`);
         const data = response.data;
+        console.log('Loading penawaran data:', data); // Tambahkan log untuk debug
 
         form.value = {
             ...form.value,
             ...data,
+            no_surat: data.no_surat || '',
+            number: data.number || '',
             tanggal_terbit: data.tanggal_terbit ? new Date(data.tanggal_terbit) : '',
             client_name: data.client?.name || '',
             pic_name: data.pic_name || '',
@@ -461,7 +602,15 @@ const loadData = async () => {
             discount_type: data.discount_type || null,
             discount_value: data.discount_value || 0,
             tasks: data.tasks?.length ? data.tasks.map((t) => ({ task: t.task, estimasi_waktu: t.estimasi_waktu })) : [{ task: '', estimasi_waktu: '' }],
-            details: data.details?.length ? data.details.map((d) => ({ modul: d.modul, qty: d.qty, satuan: d.satuan, harga_satuan: d.harga_satuan })) : [{ modul: '', qty: 1, satuan: '', harga_satuan: null }],
+            details: data.details?.length
+                ? data.details.map((d) => ({
+                      modul: d.modul,
+                      qty: d.qty,
+                      satuan: d.satuan,
+                      jenis_produk_id: d.jenis_produk_id,
+                      total_manual: d.total || 0
+                  }))
+                : [{ modul: '', qty: 1, satuan: '', jenis_produk_id: null, total_manual: 0 }],
             termins: data.termins?.length ? data.termins.map((t) => ({ termin_no: t.termin_no, nama_termin: t.nama_termin, persentase: t.persentase, keterangan: t.keterangan })) : [{ termin_no: 1, nama_termin: '', persentase: null, keterangan: '' }],
             terbilang: data.terbilang || '',
             biaya: data.biaya ?? data.besaran_biaya ?? null
@@ -518,8 +667,8 @@ onMounted(async () => {
                         <!-- No Surat -->
                         <div class="flex flex-col">
                             <label class="mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">No Surat</label>
-                            <InputText v-model="form.number" placeholder="No. Surat" class="w-full" />
-                            <small class="text-gray-500 dark:text-gray-400 mt-1 text-xs">Generate otomatis jika dikosongkan.</small>
+                            <InputText v-model="form.no_surat" placeholder="No. Surat" class="w-full" :readonly="!!id" />
+                            <small class="text-gray-500 dark:text-gray-400 mt-1 text-xs">{{ id ? '' : 'Generate otomatis jika dikosongkan.' }}</small>
                         </div>
 
                         <!-- Perihal -->
@@ -533,12 +682,12 @@ onMounted(async () => {
                         <div class="flex flex-col">
                             <label class="mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">Lampiran</label>
                             <InputText v-model="form.lampiran" placeholder="Lampiran" class="w-full" />
-                            <small class="text-gray-500 dark:text-gray-400 mt-1 text-xs">Pisahkan dengan koma (,)</small>
+                            <small class="text-gray-500 dark:text-gray-400 mt-1 text-xs">{{ id ? '' : 'Pisahkan dengan koma (,)' }}</small>
                         </div>
 
                         <div class="flex flex-col">
                             <label class="required mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">Tanggal Terbit</label>
-                            <Calendar v-model="form.tanggal_terbit" dateFormat="dd-mm-yy" showIcon class="w-full" />
+                            <Calendar v-model="form.tanggal_terbit" dateFormat="dd-mm-yy" showIcon class="w-full" :disabled="!!id" />
                             <span v-if="fieldErrors.tanggal_terbit" class="text-red-500 text-xs mt-1">{{ fieldErrors.tanggal_terbit }}</span>
                         </div>
                     </div>
@@ -667,6 +816,7 @@ onMounted(async () => {
                                     v-model="job.modul"
                                     placeholder="Modul"
                                     class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800"
+                                    required
                                 />
                             </div>
                             <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
@@ -674,6 +824,9 @@ onMounted(async () => {
                                     v-model="job.qty"
                                     placeholder="Qty"
                                     class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800"
+                                    required
+                                    type="number"
+                                    min="1"
                                 />
                             </div>
                             <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
@@ -681,17 +834,19 @@ onMounted(async () => {
                                     v-model="job.satuan"
                                     placeholder="Satuan"
                                     class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800"
+                                    required
                                 />
                             </div>
                             <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
-                                <Dropdown v-model="job.jenis_produk_id" :options="jenisProdukList" optionLabel="nama" optionValue="id" placeholder="Pilih Jenis" class="w-full" />
+                                <Dropdown v-model="job.jenis_produk_id" :options="jenisProdukList" optionLabel="nama" optionValue="id" placeholder="Pilih Jenis" class="w-full" :class="{ 'border-gray-300 dark:border-gray-600': true }" required />
                             </div>
                             <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
                                 <InputText
-                                    :value="formatCurrency(job.total_manual)"
+                                    :value="formatRupiahInput(job.total_manual)"
                                     placeholder="Total"
                                     class="w-full border border-green-400 dark:border-green-600 rounded px-3 py-2 text-sm text-right focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white dark:bg-gray-800"
-                                    @input="(e) => handleTotalInput(idx, e.target.value)"
+                                    @input="(e) => handleTotalInput(idx, e)"
+                                    required
                                 />
                             </div>
                             <div class="col-span-1 p-3 text-center flex items-center justify-center">
@@ -776,7 +931,7 @@ onMounted(async () => {
                 <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
                     <div class="flex justify-between items-center mb-4">
                         <h3 class="text-lg font-medium text-gray-800 dark:text-gray-200 flex items-center">Pengajuan Termin Pembayaran</h3>
-                        <Button label="Tambah Termin" icon="pi pi-plus" severity="info" size="small" @click="addTermin" />
+                        <Button label="Tambah Termin" icon="pi pi-plus" class="text-white px-4 py-2 rounded border-0" size="small" @click="addTermin" />
                     </div>
 
                     <div class="border border-gray-200 dark:border-gray-600 rounded-lg overflow-hidden">

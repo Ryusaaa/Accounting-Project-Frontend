@@ -171,21 +171,20 @@
                         </div>
                     </div>
 
-                    <!-- Produk dan Layanan-->
+                    <!-- Modul -->
                     <div class="flex flex-col space-y-4">
-                        <label class="font-medium text-sm">Produk dan Layanan</label>
+                        <label class="font-medium text-sm">Modul</label>
 
                         <!-- Table Container (using same structure as Detail Pekerjaan) -->
                         <div class="border border-gray-300 dark:border-gray-600 rounded-lg overflow-hidden bg-white dark:bg-gray-800">
                             <!-- Table Header -->
                             <div class="grid grid-cols-12 bg-gray-50 dark:bg-gray-700 border-b border-gray-300 dark:border-gray-600">
                                 <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">No.</div>
-                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Jenis Produk</div>
+                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Produk & Layanan</div>
                                 <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Qty.</div>
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Satuan</div>
-                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Produk & Layanan</div>
-                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Harga Satuan</div>
-                                <div class="col-span-2 p-3 text-center font-medium text-gray-700 dark:text-gray-300">Total</div>
+                                <div class="col-span-3 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Jenis Produk</div>
+                                <div class="col-span-3 p-3 text-center font-medium text-gray-700 dark:text-gray-300">Total</div>
                             </div>
 
                             <!-- Table Body -->
@@ -196,10 +195,11 @@
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
                                     <div class="w-full">
                                         <InputText
-                                            v-model="item.nama_produk"
-                                            placeholder="Produk/Layanan"
-                                            class="!w-full !border !border-gray-300 dark:!border-gray-600 !rounded !px-3 !py-2 !text-sm !bg-gray-100 dark:!bg-gray-700 !cursor-not-allowed"
-                                            readonly
+                                            v-model="item.modul"
+                                            placeholder="Modul"
+                                            class="!w-full !border !border-gray-300 dark:!border-gray-600 !rounded !px-3 !py-2 !text-sm"
+                                            :class="{ '!bg-gray-100 dark:!bg-gray-700 !cursor-not-allowed': !!form.penawaran_number }"
+                                            :readonly="!!form.penawaran_number"
                                         />
                                     </div>
                                 </div>
@@ -212,32 +212,37 @@
                                             :min="1"
                                             :step="1"
                                             mode="decimal"
-                                            inputClass="!w-full !text-center !text-sm !border !border-gray-300 dark:!border-gray-600 !rounded !px-3 !py-2 !bg-white dark:!bg-gray-800"
+                                            :readonly="!!form.penawaran_number"
+                                            inputClass="!w-full !text-center !text-sm !border !border-gray-300 dark:!border-gray-600 !rounded !px-3 !py-2"
+                                            :class="{ '!bg-gray-100 dark:!bg-gray-700 !cursor-not-allowed': !!form.penawaran_number }"
                                         />
                                     </div>
                                 </div>
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
                                     <div class="w-full">
-                                        <InputText v-model="item.satuan" placeholder="Satuan" class="!w-full !border !border-gray-300 dark:!border-gray-600 !rounded !px-3 !py-2 !text-sm !text-center !bg-white dark:!bg-gray-800" />
-                                    </div>
-                                </div>
-                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
-                                    <Dropdown v-model="item.jenis_produk_id" :options="jenisProdukList" optionLabel="nama" optionValue="id" placeholder="Pilih Jenis" class="w-full" />
-                                </div>
-                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
-                                    <div class="w-full">
-                                        <InputNumber
-                                            v-model="item.harga_satuan"
-                                            placeholder="0"
-                                            class="!w-full"
-                                            :min="0"
-                                            mode="decimal"
-                                            :step="1000"
-                                            inputClass="!w-full !text-right !text-sm !border !border-gray-300 dark:!border-gray-600 !rounded !px-3 !py-2 !bg-white dark:!bg-gray-800"
+                                        <InputText
+                                            v-model="item.satuan"
+                                            placeholder="Satuan"
+                                            :readonly="!!form.penawaran_number"
+                                            class="!w-full !border !border-gray-300 dark:!border-gray-600 !rounded !px-3 !py-2 !text-sm !text-center"
+                                            :class="{ '!bg-gray-100 dark:!bg-gray-700 !cursor-not-allowed': !!form.penawaran_number }"
                                         />
                                     </div>
                                 </div>
-                                <div class="col-span-2 p-3">
+                                <div class="col-span-3 p-3 border-r border-gray-300 dark:border-gray-600">
+                                    <Dropdown
+                                        v-model="item.jenis_produk_id"
+                                        :options="jenisProdukList"
+                                        optionLabel="nama"
+                                        optionValue="id"
+                                        placeholder="Pilih Jenis"
+                                        class="w-full"
+                                        @change="(e) => handleJenisProdukChange(e.value, idx)"
+                                        :key="`jenis-produk-${idx}`"
+                                    />
+                                </div>
+
+                                <div class="col-span-3 p-3">
                                     <div class="w-full">
                                         <InputNumber
                                             v-model="item.total"
@@ -246,7 +251,9 @@
                                             :min="0"
                                             mode="decimal"
                                             :step="1000"
-                                            inputClass="!w-full !text-right !text-sm !border !border-gray-300 dark:!border-gray-600 !rounded !px-3 !py-2 !bg-white dark:!bg-gray-800"
+                                            :readonly="!!form.penawaran_number"
+                                            inputClass="!w-full !text-right !text-sm !border !border-gray-300 dark:!border-gray-600 !rounded !px-3 !py-2"
+                                            :class="{ '!bg-gray-100 dark:!bg-gray-700 !cursor-not-allowed': !!form.penawaran_number }"
                                             @input="item.manualTotal = true"
                                         />
                                     </div>
@@ -256,8 +263,8 @@
                             <!-- Empty State -->
                             <div v-if="!form.faktur_kerja || form.faktur_kerja.length === 0" class="p-8 text-center text-gray-500 dark:text-gray-400">
                                 <i class="pi pi-inbox text-3xl mb-2 block"></i>
-                                <p>Belum ada produk/layanan ditambahkan</p>
-                                <p class="text-sm">Klik "Tambah Produk/Layanan" untuk menambah item</p>
+                                <p>Belum ada modul ditambahkan</p>
+                                <p class="text-sm">Klik "Tambah Modul" untuk menambah item</p>
                             </div>
                         </div>
 
@@ -399,7 +406,7 @@
 <script setup>
 import axios from '@/axios'; // pastikan path sesuai
 import { useToast } from 'primevue/usetoast';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 // Import components
@@ -415,17 +422,113 @@ import InputNumber from 'primevue/inputnumber';
 import InputText from 'primevue/inputtext';
 import Textarea from 'primevue/textarea';
 
+// Helper function to map penawaran details to faktur_kerja items
+const mapPenawaranDetailToFakturKerja = (detail) => {
+    console.log('Mapping detail from penawaran:', detail);
+    
+    // Extract and validate modul
+    const modul = detail.modul || detail.nama || '';
+    console.log('Extracted modul:', modul);
+    
+    // Parse numeric values
+    const qty = parseFloat(detail.qty) || 1;
+    const total = parseFloat(detail.total) || 0;
+    const harga_satuan = parseFloat(detail.harga_satuan) || (total / qty);
+    
+    // Ensure jenis_produk_id is properly converted to number or null
+    let jenisProdukId = null;
+    if (detail.jenis_produk_id !== null && detail.jenis_produk_id !== undefined && detail.jenis_produk_id !== '') {
+        jenisProdukId = Number(detail.jenis_produk_id);
+        if (isNaN(jenisProdukId)) {
+            console.warn('Invalid jenis_produk_id:', detail.jenis_produk_id);
+            jenisProdukId = null;
+        }
+    }
+
+    // Include the id if it exists (for updates)
+    const mappedDetail = {
+        id: detail.id ? Number(detail.id) : undefined,
+        modul: modul, // Use the extracted modul
+        qty: qty,
+        satuan: detail.satuan || '',
+        harga_satuan: harga_satuan,
+        total: total,
+        jenis_produk_id: jenisProdukId,
+        manualTotal: true
+    };
+
+    console.log('Mapped detail:', mappedDetail);
+    return mappedDetail;
+};
+
+const form = ref({
+    tanggal_terbit: new Date(), // Set default to today
+    penawaran_number: '',
+    termin: '',
+    client_name: '',
+    client_address: '',
+    pic_name: '',
+    pic_phone: '',
+    invoice_number: '',
+    faktur_pajak: '',
+    faktur_kerja: [],
+    ppn_percent: 11,
+    discount_type: 'percentage',
+    discount_value: 0,
+    tipe_jatuh_tempo: 'hari',
+    jatuh_tempo: null,
+    client_id: null
+});
+
 // Jenis Produk data
 const jenisProdukList = ref([]);
 const fetchJenisProduk = async () => {
     try {
         const response = await axios.get('/jenis-produk');
+        console.log('Fetched jenis produk:', response.data.data);
         jenisProdukList.value = response.data.data || [];
     } catch (error) {
         console.error('Error fetching jenis produk:', error);
         jenisProdukList.value = [];
     }
 };
+
+// FIXED: Handler for jenis produk selection
+const handleJenisProdukChange = (selectedValue, itemIndex) => {
+    console.log('Jenis Produk selected:', {
+        value: selectedValue,
+        index: itemIndex,
+        type: typeof selectedValue
+    });
+
+    // Ensure we have a valid item and index
+    if (form.value.faktur_kerja && form.value.faktur_kerja[itemIndex]) {
+        // Convert to number if it's not null/undefined
+        let jenisProdukId = null;
+        if (selectedValue !== null && selectedValue !== undefined && selectedValue !== '') {
+            jenisProdukId = Number(selectedValue);
+            if (isNaN(jenisProdukId)) {
+                console.error('Invalid jenis_produk_id value:', selectedValue);
+                return;
+            }
+        }
+
+        // Update the item directly
+        form.value.faktur_kerja[itemIndex].jenis_produk_id = jenisProdukId;
+
+        console.log('Updated item:', {
+            index: itemIndex,
+            newValue: jenisProdukId,
+            item: form.value.faktur_kerja[itemIndex]
+        });
+
+        // Force reactivity update
+        nextTick(() => {
+            console.log('After nextTick - item updated:', form.value.faktur_kerja[itemIndex]);
+        });
+    }
+};
+
 // Komputasi persentase termin yang dipilih
 const currentTerminPercent = computed(() => {
     if (!form.value.termin || !selectedPenawaranTermins.value || !selectedPenawaranTermins.value.length) return null;
@@ -468,25 +571,6 @@ const discountOptions = [
     { label: 'Nominal', value: 'fixed' }
 ];
 
-const form = ref({
-    tanggal_terbit: new Date(), // Set default to today
-    penawaran_number: '',
-    termin: '',
-    client_name: '',
-    client_address: '',
-    pic_name: '',
-    pic_phone: '',
-    invoice_number: '',
-    faktur_pajak: '',
-    faktur_kerja: [],
-    ppn_percent: 11,
-    discount_type: 'percentage',
-    discount_value: 0,
-    tipe_jatuh_tempo: 'hari',
-    jatuh_tempo: null,
-    client_id: null
-});
-
 const filteredPenawaranList = computed(() => {
     if (!penawaranSearch.value) return penawaranList.value;
     const s = penawaranSearch.value.toLowerCase();
@@ -524,11 +608,13 @@ onMounted(async () => {
                 pic_phone: penawaran.pic_phone || '',
                 faktur_kerja: Array.isArray(penawaran.details)
                     ? penawaran.details.map((d) => ({
-                          nama_produk: d.modul || d.nama_produk || '',
-                          qty: d.qty || 1,
+                          modul: d.modul || d.nama || '',  // Menggunakan d.modul atau d.nama dari penawaran
+                          qty: parseFloat(d.qty) || 1,
                           satuan: d.satuan || '',
                           harga_satuan: parseFloat(d.harga_satuan) || 0,
-                          total: (d.qty || 1) * (parseFloat(d.harga_satuan) || 0)
+                          total: parseFloat(d.total) || parseFloat(d.qty || 1) * parseFloat(d.harga_satuan || 0),
+                          jenis_produk_id: d.jenis_produk_id || null,
+                          manualTotal: true
                       }))
                     : [],
                 ppn_percent: penawaran.ppn_percent || 11,
@@ -569,15 +655,31 @@ onMounted(async () => {
             let fakturKerjaArr = [];
             if (Array.isArray(invoice.details) && invoice.details.length > 0) {
                 console.log('Processing invoice details:', invoice.details);
-                fakturKerjaArr = invoice.details.map((item) => ({
-                    nama_produk: item.nama_produk || item.modul || '',
-                    qty: parseFloat(item.qty || 1),
-                    satuan: item.satuan || '',
-                    harga_satuan: parseFloat(item.harga_satuan || 0),
-                    total: parseFloat(item.total || 0) || parseFloat(item.qty || 1) * parseFloat(item.harga_satuan || 0),
-                    jenis_produk_id: item.jenis_produk_id || null,
-                    manualTotal: false
-                }));
+                fakturKerjaArr = invoice.details.map((item) => {
+                    const qty = parseFloat(item.qty || 1);
+                    const total = parseFloat(item.total || 0);
+                    const harga_satuan = parseFloat(total / qty);
+
+                    // Log untuk debug
+                    console.log('Processing detail item:', {
+                        nama: item.nama,
+                        jenis_produk_id: item.jenis_produk_id,
+                        qty: item.qty,
+                        total: item.total,
+                        id: item.id // Log the id as well
+                    });
+
+                    return {
+                        id: item.id, // Preserve the original detail id
+                        modul: item.modul || item.nama || '',
+                        qty: qty,
+                        satuan: item.satuan || '',
+                        harga_satuan: harga_satuan || 0,
+                        total: total,
+                        jenis_produk_id: item.jenis_produk_id || null,
+                        manualTotal: true
+                    };
+                });
                 console.log('Processed faktur kerja:', fakturKerjaArr); // Tambah logging
             }
             // Jika ada data penawaran, fetch detail penawaran untuk mendapatkan termin
@@ -687,17 +789,24 @@ function validateForm() {
 
     // Faktur kerja validation
     if (!form.value.faktur_kerja || form.value.faktur_kerja.length === 0) {
-        errors.items = 'Minimal harus ada 1 produk/layanan';
+        errors.items = 'Minimal harus ada 1 modul';
     } else {
         // Validate each item in faktur_kerja
         let hasItemError = false;
         form.value.faktur_kerja.forEach((item, index) => {
-            if (!item.nama_produk || !item.qty || !item.satuan || !item.harga_satuan) {
+            console.log(`Validating item ${index}:`, item); // Debug log for each item
+            if (!item.modul || !item.qty || !item.satuan) {
                 hasItemError = true;
+                console.log(`Basic validation failed for item ${index}`);
+            }
+            // FIXED: Better validation for jenis_produk_id
+            if (!item.jenis_produk_id || item.jenis_produk_id === null || item.jenis_produk_id === undefined || item.jenis_produk_id === '') {
+                hasItemError = true;
+                console.log(`jenis_produk_id validation failed for item ${index}:`, item.jenis_produk_id);
             }
         });
         if (hasItemError) {
-            errors.items = 'Semua field produk/layanan harus diisi lengkap';
+            errors.items = 'Semua field modul termasuk jenis produk harus diisi lengkap';
         }
     }
 
@@ -745,16 +854,28 @@ function openPenawaranModal() {
 }
 
 function addFakturKerja() {
-    form.value.faktur_kerja.push({ nama_produk: '', qty: 1, satuan: '', harga_satuan: 0, total: 0, manualTotal: false });
+    // Log current state before adding
+    console.log('Current faktur_kerja:', JSON.stringify(form.value.faktur_kerja));
+
+    form.value.faktur_kerja.push({
+        modul: '',
+        qty: 1,
+        satuan: '',
+        harga_satuan: 0,
+        total: 0,
+        jenis_produk_id: null, // Initialize as null so dropdown shows placeholder
+        manualTotal: false
+    });
+
+    // Log after adding new item
+    console.log('Added new item to faktur_kerja:', JSON.stringify(form.value.faktur_kerja));
 }
 
 // Function to update total when qty or harga_satuan changes
 function updateItemTotal(item) {
-    if (!item.manualTotal) {
-        const qty = Number(item.qty) || 0;
-        const harga = Number(item.harga_satuan) || 0;
-        item.total = qty * harga;
-    }
+    const qty = Number(item.qty) || 0;
+    const harga = Number(item.harga_satuan) || 0;
+    item.total = qty * harga;
 }
 
 // Watch for changes in qty and harga_satuan
@@ -765,6 +886,21 @@ watch(
             if (!item.manualTotal) {
                 updateItemTotal(item);
             }
+        });
+    },
+    { deep: true }
+);
+
+// FIXED: Watch faktur_kerja for changes in jenis_produk_id
+watch(
+    () => form.value.faktur_kerja,
+    (items) => {
+        items.forEach((item, index) => {
+            console.log(`Item ${index + 1} state:`, {
+                jenis_produk_id: item.jenis_produk_id,
+                type: typeof item.jenis_produk_id,
+                modul: item.modul
+            });
         });
     },
     { deep: true }
@@ -807,9 +943,38 @@ const grandTotalFakturKerja = computed(() => {
 
 async function onPenawaranSelect(e) {
     try {
+        console.log('Selected penawaran:', e.data);
         // Fetch detail penawaran termasuk termins
         const response = await axios.get(`/penawarans/${e.data.id}`);
         const detailPenawaran = response.data;
+        if (!detailPenawaran) {
+            console.error('No data received from API');
+            return;
+        }
+        console.log('API Response:', response);
+        console.log('Penawaran details:', detailPenawaran);
+        console.log('Details array:', detailPenawaran.details);
+        
+        // Log each detail item untuk debugging
+        if (Array.isArray(detailPenawaran.details)) {
+            detailPenawaran.details.forEach((detail, index) => {
+                console.log(`Detail item ${index + 1}:`, {
+                    modul: detail.modul,
+                    nama: detail.nama,
+                    total: detail.total,
+                    qty: detail.qty,
+                    satuan: detail.satuan,
+                    jenis_produk_id: detail.jenis_produk_id
+                });
+            });
+        }
+        
+        console.log('Termins:', detailPenawaran.termins);
+
+        if (!detailPenawaran) {
+            console.error('No data received from API');
+            return;
+        }
 
         // Get client details if client_id exists
         let clientAddress = '';
@@ -838,13 +1003,28 @@ async function onPenawaranSelect(e) {
             jatuh_tempo: detailPenawaran.jatuh_tempo_days || detailPenawaran.jatuh_tempo_date || null,
             client_id: detailPenawaran.client?.id || null,
             faktur_kerja: Array.isArray(detailPenawaran.details)
-                ? detailPenawaran.details.map((d) => ({
-                      nama_produk: d.modul || d.nama_produk || '',
-                      qty: d.qty || 1,
-                      satuan: d.satuan || '',
-                      harga_satuan: parseFloat(d.harga_satuan) || 0,
-                      total: (d.qty || 1) * (parseFloat(d.harga_satuan) || 0)
-                  }))
+                ? detailPenawaran.details.map((d) => {
+                      console.log('Processing detail item:', d);
+                      // Log more detail information
+                      console.log({
+                          modul: d.modul,
+                          nama: d.nama,
+                          jenis_produk_id: d.jenis_produk_id,
+                          harga_satuan: d.harga_satuan,
+                          total: d.total,
+                          qty: d.qty,
+                          satuan: d.satuan
+                      });
+                      return {
+                          nama_produk: d.modul || d.nama_produk || '',
+                          qty: parseFloat(d.qty) || 1,
+                          satuan: d.satuan || '',
+                          harga_satuan: parseFloat(d.harga_satuan) || parseFloat(d.total) / parseFloat(d.qty) || 0,
+                          total: parseFloat(d.total) || 0,
+                          jenis_produk_id: d.jenis_produk_id || null,
+                          manualTotal: true // Set to true to preserve the total from API
+                      };
+                  })
                 : []
         };
 
@@ -897,7 +1077,7 @@ async function confirmPenawaran() {
         // Update termins list
         selectedPenawaranTermins.value = Array.isArray(detailPenawaran.termins) ? detailPenawaran.termins : [];
 
-        // Update form dengan data penawaran
+        // FIXED: Update form dengan data penawaran - ensure jenis_produk_id is preserved
         form.value = {
             ...form.value,
             penawaran_number: detailPenawaran.no_surat || '',
@@ -910,13 +1090,35 @@ async function confirmPenawaran() {
             jatuh_tempo: detailPenawaran.jatuh_tempo_days || detailPenawaran.jatuh_tempo_date || null,
             client_id: detailPenawaran.client?.id || null,
             faktur_kerja: Array.isArray(detailPenawaran.details)
-                ? detailPenawaran.details.map((d) => ({
-                      nama_produk: d.modul || d.nama_produk || '',
-                      qty: d.qty || 1,
-                      satuan: d.satuan || '',
-                      harga_satuan: parseFloat(d.harga_satuan) || 0,
-                      total: (d.qty || 1) * (parseFloat(d.harga_satuan) || 0)
-                  }))
+                ? detailPenawaran.details.map((d) => {
+                      console.log('Processing penawaran detail for faktur_kerja:', d);
+                      return mapPenawaranDetailToFakturKerja(d);
+                      
+                      // Include the id from penawaran detail and handle jenis_produk_id conversion
+                      const detailId = d.id ? Number(d.id) : undefined;
+                      const jenisProdukId = d.jenis_produk_id !== null && d.jenis_produk_id !== undefined 
+                          ? Number(d.jenis_produk_id)
+                          : null;
+
+                      console.log('Converted IDs:', { 
+                          detailId, 
+                          jenisProdukId,
+                          originalJenisProdukId: d.jenis_produk_id 
+                      });
+
+                      const detail = {
+                          id: detailId,
+                          nama_produk: d.modul || d.nama_produk || '',
+                          qty: qty,
+                          satuan: d.satuan || '',
+                          harga_satuan: harga_satuan,
+                          total: total,
+                          jenis_produk_id: jenisProdukId,
+                          manualTotal: true // Set to true to preserve the total from API
+                      };
+                      console.log('Processed detail:', detail);
+                      return detail;
+                  })
                 : []
         };
 
@@ -1037,9 +1239,43 @@ async function handleSubmit() {
             }
             return;
         }
+
         const clientId = id ? selectedPenawaran.value?.client_id || form.value.client_id : selectedPenawaran.value?.client_id;
-        // Only send discount_type and discount_value, do NOT send diskon_percent or diskon_value
-        const payload = {
+
+        // Validate and prepare items data
+        const itemsData = form.value.faktur_kerja.map((item, index) => {
+            // Ensure jenis_produk_id is valid
+            let jenis_produk_id = null;
+            if (item.jenis_produk_id !== null && item.jenis_produk_id !== undefined && item.jenis_produk_id !== '') {
+                jenis_produk_id = Number(item.jenis_produk_id);
+                if (isNaN(jenis_produk_id) || jenis_produk_id <= 0) {
+                    throw new Error(`Jenis modul tidak valid untuk item ${item.modul || `#${index + 1}`}`);
+                }
+            } else {
+                throw new Error(`Jenis modul harus dipilih untuk item ${item.modul || `#${index + 1}`}`);
+            }
+
+            // Base item structure
+            const itemPayload = {
+                id: item.id, // Include the id from penawaran detail if it exists
+                no: index + 1,
+                nama: item.modul,
+                qty: Number(item.qty),
+                satuan: item.satuan,
+                total: Number(item.total),
+                jenis_produk_id: jenis_produk_id
+            };
+
+            // Add id only for updates
+            if (id && item.id) {
+                itemPayload.id = item.id;
+            }
+
+            return itemPayload;
+        });
+
+        // Prepare base payload
+        const basePayload = {
             tanggal_terbit: formatDateYMD(form.value.tanggal_terbit),
             no_invoice: form.value.invoice_number || undefined,
             client_id: clientId,
@@ -1053,35 +1289,43 @@ async function handleSubmit() {
             jatuh_tempo_days: form.value.tipe_jatuh_tempo === 'hari' ? parseInt(form.value.jatuh_tempo) : null,
             jatuh_tempo_date: form.value.tipe_jatuh_tempo === 'tanggal' && form.value.jatuh_tempo ? formatDateYMD(form.value.jatuh_tempo) : null,
             discount_type: form.value.discount_type,
-            discount_value: form.value.discount_value,
-            items: form.value.faktur_kerja.map((item) => ({
-                nama: item.nama_produk,
-                qty: Number(item.qty),
-                satuan: item.satuan,
-                harga_satuan: Number(item.harga_satuan),
-                total: Number(item.total),
-                jenis_produk_id: item.jenis_produk_id
-            }))
+            discount_value: form.value.discount_value
         };
+
+        // Always include details field for both create and update
+        basePayload.details = itemsData;
+
+        // Add penawaran related fields if available
         if (selectedPenawaran.value) {
-            payload.penawaran_id = selectedPenawaran.value.id;
+            basePayload.penawaran_id = selectedPenawaran.value.id;
             if (form.value.termin) {
-                // Menggunakan termin yang dipilih dari form
-                payload.penawaran_termin_id = form.value.termin;
+                basePayload.penawaran_termin_id = form.value.termin;
+            }
+        } // Add jatuh_tempo_id if termin is selected
+        if (form.value.termin) {
+            const selectedTermin = selectedPenawaranTermins.value.find((t) => t.id == form.value.termin);
+            if (selectedTermin) {
+                basePayload.jatuh_tempo_id = selectedTermin.id;
             }
         }
+
+        // Submit the form
         let response;
         if (id) {
-            response = await axios.put(`/invoices/${id}`, payload);
+            response = await axios.put(`/invoices/${id}`, basePayload);
         } else {
-            response = await axios.post('/invoices', payload);
+            response = await axios.post('/invoices', basePayload);
         }
+
+        // Show success message
         toast.add({
             severity: 'success',
             summary: 'Berhasil',
             detail: id ? 'Invoice berhasil diperbarui' : 'Invoice berhasil dibuat',
             life: 3000
         });
+
+        // Navigate back to invoice list
         router.push({
             name: 'invoice_list',
             query: { success: 'true' }

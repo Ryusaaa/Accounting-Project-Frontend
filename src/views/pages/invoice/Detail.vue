@@ -91,54 +91,98 @@
                 </div>
 
                 <!-- Detail Items Card -->
-                <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                    <h2 class="text-lg font-medium text-gray-900 mb-6 pb-2 border-b border-gray-100">Detail Faktur Kerja</h2>
+                <div class="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
+                    <!-- Card Header -->
+                    <div class="px-6 py-4 border-b border-gray-200 bg-gradient-to-r from-gray-50 to-white">
+                        <h2 class="text-xl font-semibold text-gray-800">Detail Faktur Kerja</h2>
+                    </div>
 
-                    <div class="overflow-hidden border border-gray-200 rounded-md">
+                    <!-- Table Container -->
+                    <div class="overflow-x-auto">
                         <!-- Table Header -->
-                        <div class="grid grid-cols-12 bg-primary-600 text-white p-3 font-medium text-sm">
+                        <div class="grid grid-cols-12 bg-gradient-to-r from-green-600 to-green-700 text-white px-6 py-4 font-semibold text-sm tracking-wide">
                             <div class="col-span-1 text-center">No.</div>
-                            <div class="col-span-4">Produk & Layanan</div>
+                            <div class="col-span-5">Produk & Layanan</div>
                             <div class="col-span-2 text-center">Qty</div>
                             <div class="col-span-2 text-center">Satuan</div>
-                            <div class="col-span-3 text-right">Harga</div>
+                            <div class="col-span-2 text-right">Harga</div>
                         </div>
 
                         <!-- Table Body -->
-                        <div v-for="(item, idx) in data.details" :key="idx" class="grid grid-cols-12 p-3 border-b border-gray-100 hover:bg-gray-50 transition-colors">
-                            <div class="col-span-1 text-center text-gray-600">{{ idx + 1 }}</div>
-                            <div class="col-span-4">{{ item.nama }}</div>
-                            <div class="col-span-2 text-center">{{ item.qty }}</div>
-                            <div class="col-span-2 text-center">{{ item.satuan }}</div>
-                            <div class="col-span-3 text-right">{{ formatCurrency(item.harga_satuan) }}</div>
+                        <div class="divide-y divide-gray-100">
+                            <div v-for="(item, idx) in data.details" :key="idx" class="grid grid-cols-12 px-6 py-4 hover:bg-blue-50 transition-all duration-200 group">
+                                <!-- Number -->
+                                <div class="col-span-1 flex items-center justify-center">
+                                    <span class="w-7 h-7 bg-gray-100 group-hover:bg-blue-100 text-gray-600 group-hover:text-green-600 rounded-full flex items-center justify-center text-sm font-medium transition-colors">
+                                        {{ idx + 1 }}
+                                    </span>
+                                </div>
+
+                                <!-- Product & Service -->
+                                <div class="col-span-5 flex items-center">
+                                    <span class="text-gray-800 font-medium">{{ item.nama }}</span>
+                                </div>
+
+                                <!-- Quantity -->
+                                <div class="col-span-2 flex items-center justify-center">
+                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800 group-hover:bg-green-200 transition-colors">
+                                        {{ item.qty }}
+                                    </span>
+                                </div>
+
+                                <!-- Unit -->
+                                <div class="col-span-2 flex items-center justify-center">
+                                    <span class="text-gray-600 font-medium">{{ item.satuan }}</span>
+                                </div>
+
+                                <!-- Price -->
+                                <div class="col-span-2 flex items-center justify-end">
+                                    <span class="text-gray-900 font-semibold">{{ formatCurrency(item.total) }}</span>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Empty State -->
-                        <div v-if="!data.details || data.details.length === 0" class="p-8 text-center text-gray-500">
-                            <i class="pi pi-file text-3xl mb-2"></i>
-                            <p>Belum ada item ditambahkan</p>
+                        <div v-if="!data.details || data.details.length === 0" class="flex flex-col items-center justify-center py-16 px-6">
+                            <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                                <svg class="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        stroke-width="2"
+                                        d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2 2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
+                                    />
+                                </svg>
+                            </div>
+                            <p class="text-gray-500 font-medium">Belum ada item ditambahkan</p>
+                            <p class="text-gray-400 text-sm mt-1">Tambahkan item untuk melihat detail</p>
                         </div>
                     </div>
 
                     <!-- Summary Section -->
-                    <div class="mt-6 bg-gray-50 rounded-md border border-gray-200 overflow-hidden">
-                        <div class="grid grid-cols-12 p-4 border-b border-gray-200">
-                            <div class="col-span-9 text-right font-medium">Total</div>
-                            <div class="col-span-3 text-right">{{ formatCurrency(data.subtotal) }}</div>
+                    <div class="border-t border-gray-200 bg-gray-50">
+                        <!-- Subtotal -->
+                        <div class="flex justify-between items-center px-6 py-3 border-b border-gray-200">
+                            <span class="text-gray-700 font-medium">Total</span>
+                            <span class="text-gray-900 font-semibold text-lg">{{ formatCurrency(data.subtotal) }}</span>
                         </div>
 
-                        <div class="grid grid-cols-12 p-4 border-b border-gray-200">
-                            <div class="col-span-9 text-right font-medium">PPN ({{ data.ppn_percent }}%)</div>
-                            <div class="col-span-3 text-right">{{ formatCurrency(data.ppn_amount) }}</div>
+                        <!-- PPN -->
+                        <div class="flex justify-between items-center px-6 py-3 border-b border-gray-200">
+                            <span class="text-gray-700 font-medium">PPN ({{ data.ppn_percent }}%)</span>
+                            <span class="text-gray-900 font-semibold text-lg">{{ formatCurrency(data.ppn_amount) }}</span>
                         </div>
 
-                        <div class="grid grid-cols-12 p-4 bg-primary-600 text-white">
-                            <div class="col-span-9 text-right font-medium">Grand Total</div>
-                            <div class="col-span-3 text-right font-medium">{{ formatCurrency(data.grand_total) }}</div>
+                        <!-- Grand Total -->
+                        <div class="flex justify-between items-center px-6 py-4 bg-gradient-to-r from-green-600 to-green-700 text-white">
+                            <span class="font-semibold text-lg">Grand Total</span>
+                            <span class="font-bold text-xl">{{ formatCurrency(data.grand_total) }}</span>
                         </div>
-                        <div class="grid grid-cols-12 p-4 bg-blue-50 text-blue-900 border-t border-blue-100">
-                            <div class="col-span-9 text-right font-medium">Total per Termin</div>
-                            <div class="col-span-3 text-right font-semibold">
+
+                        <!-- Total per Termin -->
+                        <div class="flex justify-between items-center px-6 py-3 bg-blue-50 text-blue-900 border-t border-blue-100">
+                            <span class="font-medium">Total per Termin</span>
+                            <span class="font-bold text-lg">
                                 {{
                                     (() => {
                                         const grandTotal = Number(data.grand_total) || 0;
@@ -157,7 +201,7 @@
                                         return formatCurrency((grandTotal * percent) / 100);
                                     })()
                                 }}
-                            </div>
+                            </span>
                         </div>
                     </div>
                 </div>

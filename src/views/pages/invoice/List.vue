@@ -220,7 +220,8 @@ const statusOptions = [
     { label: 'Paid', value: 'paid' },
     { label: 'Unpaid', value: 'unpaid' },
     { label: 'Overdue', value: 'overdue' },
-    { label: 'Draft', value: 'draft' }
+    { label: 'Draft', value: 'draft' },
+    { label: 'Void', value: 'void' }
 ];
 
 // State modal confirm release

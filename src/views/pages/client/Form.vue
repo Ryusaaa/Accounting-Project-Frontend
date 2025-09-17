@@ -58,7 +58,17 @@
                         <p v-if="formErrors.kategori" class="text-red-500 text-sm">{{ formErrors.kategori }}</p>
                     </div>
                 </div>
-                <!-- Kolom Status dihilangkan, status otomatis 'active' saat create -->
+
+                <!-- Row 4: Status -->
+                <div class="flex gap-6">
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="status" class="required">Status</label>
+                        <ToggleSwitch v-model="form.status" />
+                        <span class="font-medium" :class="form.status ? 'text-green-500' : 'text-red-500'">
+                            {{ form.status ? 'Aktif' : 'Tidak Aktif' }}
+                        </span>
+                    </div>
+                </div>
             </div>
 
             <!-- Footer -->
@@ -72,6 +82,7 @@
 
 <script setup>
 import apiClient from '@/axios';
+import ToggleSwitch from 'primevue/inputswitch';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -83,7 +94,8 @@ const form = ref({
     phone: '',
     company: '',
     domisili: '',
-    kategori: ''
+    kategori: '',
+    status: true
 });
 const formErrors = ref({});
 const router = useRouter();
@@ -135,7 +147,7 @@ const handleSubmit = async () => {
             perusahaan: form.value.company,
             domisili: form.value.domisili,
             category: form.value.kategori,
-            status: 'active' // Always include status field for both create and edit
+            status: form.value.status ? 'active' : 'inactive'
         };
         let response;
         if (id) {
@@ -186,6 +198,7 @@ const loadClient = async () => {
             form.value.company = data.perusahaan || '';
             form.value.domisili = data.domisili || '';
             form.value.kategori = data.category || '';
+            form.value.status = data.status === 'active';
         }
     } catch (error) {
         toast.add({
