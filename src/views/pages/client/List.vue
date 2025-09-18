@@ -352,14 +352,14 @@ onMounted(() => {
                     <template #body="slotProps">
                         <div class="flex gap-2">
                             <Button icon="pi pi-pencil" outlined rounded severity="success" size="small" v-tooltip.top="'Edit Client'" @click="router.push({ name: 'client_edit', params: { id: slotProps.data.id } })" />
-                            <Button icon="pi pi-trash" outlined rounded severity="danger" size="small" v-tooltip.top="'Nonaktifkan Client'" @click="confirmDelete(slotProps.data)" />
+                            <Button icon="pi pi-trash" outlined rounded severity="danger" size="small" v-tooltip.top="'Menghapus Client'" @click="confirmDelete(slotProps.data)" />
                         </div>
                     </template>
                 </Column>
             </DataTable>
 
             <!-- Delete Confirmation Dialog -->
-            <Dialog v-model:visible="deleteClientDialog" :style="{ width: '450px' }" header="Konfirmasi Void" :modal="true" :closable="true" @hide="deleteClientDialog = false">
+            <Dialog v-model:visible="deleteClientDialog" :style="{ width: '450px' }" header="Konfirmasi Hapus" :modal="true" :closable="true" @hide="deleteClientDialog = false">
                 <div class="flex items-center gap-4">
                     <i class="pi pi-exclamation-triangle !text-3xl text-orange-500" />
                     <span v-if="client">
@@ -372,7 +372,7 @@ onMounted(() => {
                 </div>
                 <template #footer>
                     <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="deleteClientDialog = false" :disabled="deleting" />
-                    <Button :label="deleting ? 'Mohon Tunggu...' : 'Ya, Void'" icon="pi pi-check" severity="danger" @click="deleteClient(client.id)" :disabled="deleting" :loading="deleting" />
+                    <Button :label="deleting ? 'Mohon Tunggu...' : 'Hapus'" icon="pi pi-check" severity="danger" @click="deleteClient(client.id)" :disabled="deleting" :loading="deleting" />
                 </template>
             </Dialog>
         </div>

@@ -244,8 +244,8 @@ const loadData = async () => {
 
         const response = await axios.get('/invoices', { params });
 
-        // Transform the data to include formatted fields
-        invoiceData.value = response.data.data.map((item) => ({
+        // Transform and sort the data
+        const transformedData = response.data.data.map((item) => ({
             id: item.id,
             tanggal: item.tanggal_terbit,
             no_invoice: item.no_invoice,
@@ -255,6 +255,26 @@ const loadData = async () => {
             status: item.status || 'draft',
             is_active: item.is_active !== undefined ? item.is_active : true
         }));
+
+        // Define status order: draft -> unpaid -> paid -> void
+        const statusOrder = {
+            draft: 1,
+            unpaid: 2,
+            paid: 3,
+            void: 4
+        };
+
+        // Sort the data based on status order
+        invoiceData.value = transformedData.sort((a, b) => {
+            const statusA = statusOrder[a.status] || 999;
+            const statusB = statusOrder[b.status] || 999;
+            if (statusA !== statusB) {
+                return statusA - statusB;
+            }
+            // If status is same, sort by date (newest first)
+            return new Date(b.tanggal) - new Date(a.tanggal);
+        });
+
         invoiceTotal.value = response.data.total;
     } catch (err) {
         console.error('❌ Error loading invoice data:', err);

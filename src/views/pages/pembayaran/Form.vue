@@ -126,7 +126,6 @@
                         <div v-if="filePreview" class="w-full border border-gray-200 dark:border-gray-600 rounded-lg p-4">
                             <div class="flex items-center justify-between mb-4">
                                 <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Preview:</span>
-                                <Button icon="pi pi-times" size="small" severity="danger" text @click="removePreview" :disabled="submitting" class="p-1" />
                             </div>
 
                             <!-- Image Preview - Full Width -->

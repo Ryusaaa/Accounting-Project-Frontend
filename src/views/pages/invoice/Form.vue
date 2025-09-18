@@ -1,5 +1,6 @@
 <template>
     <div class="flex">
+        <Toast />
         <div class="card w-full max-w-7xl mx-auto">
             <!-- Header dengan spacing yang lebih compact -->
             <header class="mb-4 pb-3 border-b border-gray-200 dark:border-gray-700">
@@ -46,6 +47,7 @@
                                 placeholder="Pilih termin"
                                 class="w-full"
                                 :disabled="!form.penawaran_number || !selectedPenawaranTermins.length"
+                                @change="(e) => console.log('Termin selected:', e)"
                             />
                             <span v-if="fieldErrors.termin" class="text-red-500 text-xs">{{ fieldErrors.termin }}</span>
                             <small v-if="!selectedPenawaranTermins.length && form.penawaran_number" class="text-gray-500 dark:text-gray-400 text-xs"> Tidak ada termin tersedia pada penawaran ini </small>
@@ -368,6 +370,7 @@
                                     placeholder="Pilih tipe jatuh tempo"
                                     class="w-full"
                                     :disabled="!form.termin"
+                                    @change="handleJatuhTempoTypeChange"
                                 />
                                 <span v-if="fieldErrors.tipe_jatuh_tempo" class="text-red-500 text-xs">{{ fieldErrors.tipe_jatuh_tempo }}</span>
                             </div>
@@ -379,8 +382,8 @@
                                     <InputNumber v-model="form.jatuh_tempo" placeholder="Masukkan jumlah hari" class="w-full" :min="1" :disabled="!form.termin" />
                                     <small class="text-gray-500 dark:text-gray-400 text-xs mt-1 block">Contoh: 30 (berarti 30 hari dari tanggal terbit)</small>
                                 </div>
-                                <div v-else>
-                                    <Calendar v-model="form.jatuh_tempo" :key="'calendar-jatuh-tempo-' + calendarKey" dateFormat="dd-mm-yy" placeholder="Pilih tanggal" showIcon class="w-full" :disabled="!form.termin" />
+                                <div v-else-if="form.tipe_jatuh_tempo === 'tanggal'">
+                                    <Calendar v-model="form.jatuh_tempo" dateFormat="dd-mm-yy" placeholder="Pilih tanggal" showIcon class="w-full" :disabled="!form.termin" />
                                     <small class="text-gray-500 dark:text-gray-400 text-xs mt-1 block">Pilih tanggal jatuh tempo invoice</small>
                                 </div>
                                 <span v-if="fieldErrors.jatuh_tempo" class="text-red-500 text-xs">
@@ -421,6 +424,7 @@ import InputGroupAddon from 'primevue/inputgroupaddon';
 import InputNumber from 'primevue/inputnumber';
 import InputText from 'primevue/inputtext';
 import Textarea from 'primevue/textarea';
+import Toast from 'primevue/toast';
 
 // Helper function to map penawaran details to faktur_kerja items
 const mapPenawaranDetailToFakturKerja = (detail) => {
@@ -565,6 +569,27 @@ const penawaranPage = ref(0);
 const calendarKey = ref(0); // Key untuk force re-render Calendar
 
 const selectedPenawaranTermins = ref([]);
+
+const handleJatuhTempoTypeChange = () => {
+    // Reset nilai jatuh_tempo saat tipe berubah
+    form.value.jatuh_tempo = null;
+};
+
+// Watch termin changes
+watch(
+    () => form.value.termin,
+    (newVal, oldVal) => {
+        console.log('Termin changed:', {
+            newVal,
+            oldVal,
+            selectedTermin: selectedPenawaranTermins.value.find((t) => t.id === newVal),
+            allTermins: selectedPenawaranTermins.value
+        });
+        if (newVal && fieldErrors.value.termin) {
+            delete fieldErrors.value.termin;
+        }
+    }
+);
 
 const discountOptions = [
     { label: 'Persentase', value: 'percentage' },
@@ -761,72 +786,101 @@ const processing = ref(false);
 // Fungsi validasi form
 function validateForm() {
     const errors = {};
+    const validationMessages = [];
 
     // Required fields validation
     if (!form.value.tanggal_terbit) {
         errors.tanggal_terbit = 'Tanggal terbit harus diisi';
+        validationMessages.push('Tanggal terbit harus diisi');
     }
 
     if (!form.value.penawaran_number && !form.value.client_name) {
         errors.client_name = 'Client harus diisi (pilih penawaran atau isi manual)';
+        validationMessages.push('Client harus diisi (pilih penawaran atau isi manual)');
+    }
+
+    // Validasi termin penawaran
+    if (form.value.penawaran_number && !form.value.termin) {
+        errors.termin = 'Termin penawaran harus dipilih';
+        validationMessages.push('Termin penawaran harus dipilih');
+    } else if (form.value.penawaran_number && form.value.termin) {
+        // Validasi bahwa termin yang dipilih valid
+        const selectedTermin = selectedPenawaranTermins.value.find((t) => t.id === form.value.termin);
+        if (!selectedTermin) {
+            errors.termin = 'Termin penawaran harus diisi';
+            validationMessages.push('Termin penawaran harus diisi');
+        }
     }
 
     if (!form.value.client_name) {
         errors.client_name = 'Nama client harus diisi';
+        validationMessages.push('Nama client harus diisi');
     }
 
     if (!form.value.pic_name) {
         errors.pic_name = 'PIC harus diisi';
+        validationMessages.push('PIC harus diisi');
     }
 
     if (!form.value.pic_phone) {
         errors.pic_phone = 'No HP harus diisi';
+        validationMessages.push('No HP harus diisi');
     }
 
     if (!form.value.client_address) {
         errors.client_address = 'Alamat client harus diisi';
+        validationMessages.push('Alamat client harus diisi');
     }
 
     // Faktur kerja validation
     if (!form.value.faktur_kerja || form.value.faktur_kerja.length === 0) {
         errors.items = 'Minimal harus ada 1 modul';
+        validationMessages.push('Minimal harus ada 1 modul');
     } else {
         // Validate each item in faktur_kerja
-        let hasItemError = false;
+        let moduleErrors = [];
         form.value.faktur_kerja.forEach((item, index) => {
-            console.log(`Validating item ${index}:`, item); // Debug log for each item
-            if (!item.modul || !item.qty || !item.satuan) {
-                hasItemError = true;
-                console.log(`Basic validation failed for item ${index}`);
+            if (!item.modul) {
+                moduleErrors.push(`Modul #${index + 1} harus diisi`);
             }
-            // FIXED: Better validation for jenis_produk_id
-            if (!item.jenis_produk_id || item.jenis_produk_id === null || item.jenis_produk_id === undefined || item.jenis_produk_id === '') {
-                hasItemError = true;
-                console.log(`jenis_produk_id validation failed for item ${index}:`, item.jenis_produk_id);
+            if (!item.qty) {
+                moduleErrors.push(`Quantity modul #${index + 1} harus diisi`);
+            }
+            if (!item.satuan) {
+                moduleErrors.push(`Satuan modul #${index + 1} harus diisi`);
+            }
+            if (!item.jenis_produk_id) {
+                moduleErrors.push(`Jenis produk modul #${index + 1} harus dipilih`);
             }
         });
-        if (hasItemError) {
+
+        if (moduleErrors.length > 0) {
             errors.items = 'Semua field modul termasuk jenis produk harus diisi lengkap';
+            validationMessages.push(...moduleErrors);
         }
     }
 
     // Tipe jatuh tempo validation
     if (!form.value.tipe_jatuh_tempo) {
         errors.tipe_jatuh_tempo = 'Tipe jatuh tempo harus dipilih';
+        validationMessages.push('Tipe jatuh tempo harus dipilih');
     }
 
     // Jatuh tempo validation
     if (!form.value.jatuh_tempo) {
         if (form.value.tipe_jatuh_tempo === 'hari') {
             errors.jatuh_tempo = 'Jumlah hari jatuh tempo harus diisi';
+            validationMessages.push('Jumlah hari jatuh tempo harus diisi');
         } else {
             errors.jatuh_tempo = 'Tanggal jatuh tempo harus dipilih';
+            validationMessages.push('Tanggal jatuh tempo harus dipilih');
         }
     } else {
         // Additional validation for specific types
         if (form.value.tipe_jatuh_tempo === 'hari') {
             if (form.value.jatuh_tempo <= 0) {
                 errors.jatuh_tempo = 'Jumlah hari harus lebih dari 0';
+                validationMessages.push('Jumlah hari harus lebih dari 0');
             }
         } else if (form.value.tipe_jatuh_tempo === 'tanggal') {
             const today = new Date();
@@ -837,11 +891,12 @@ function validateForm() {
             // Hanya validasi untuk create mode
             if (!id && jatuhTempo < today) {
                 errors.jatuh_tempo = 'Tanggal jatuh tempo tidak boleh kurang dari hari ini';
+                validationMessages.push('Tanggal jatuh tempo tidak boleh kurang dari hari ini');
             }
         }
     }
 
-    return errors;
+    return { errors, validationMessages };
 }
 
 function formatCurrency(val) {
@@ -1081,6 +1136,7 @@ async function confirmPenawaran() {
         form.value = {
             ...form.value,
             penawaran_number: detailPenawaran.no_surat || '',
+            termin: detailPenawaran.termins?.[0]?.id || null, // Use termin ID instead of name
             client_name: detailPenawaran.client?.name || '',
             client_address: clientAddress || detailPenawaran.client_address || '',
             pic_name: detailPenawaran.pic_name || '',
@@ -1226,11 +1282,25 @@ async function handleSubmit() {
     fieldErrors.value = {};
     errorMessage.value = '';
     try {
+        // Clear existing toasts
+        toast.removeAllGroups();
         // Validate form
-        const validationErrors = validateForm();
-        if (Object.keys(validationErrors).length > 0) {
-            fieldErrors.value = validationErrors;
+        const { errors, validationMessages } = validateForm();
+        if (Object.keys(errors).length > 0) {
+            fieldErrors.value = errors;
             errorMessage.value = 'Mohon lengkapi semua field yang wajib diisi';
+
+            // Tampilkan toast untuk setiap pesan validasi
+            validationMessages.forEach((message) => {
+                toast.add({
+                    severity: 'warn',
+                    summary: 'Field Belum Lengkap',
+                    detail: message,
+                    life: 3000
+                });
+            });
+
+            // Scroll ke error pertama
             const firstError = document.querySelector('.text-red-500');
             if (firstError) {
                 firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1296,8 +1366,11 @@ async function handleSubmit() {
         // Add penawaran related fields if available
         if (selectedPenawaran.value) {
             basePayload.penawaran_id = selectedPenawaran.value.id;
+            // Pastikan termin yang dipilih valid
             if (form.value.termin) {
+                // form.value.termin sudah berupa ID
                 basePayload.penawaran_termin_id = form.value.termin;
+                console.log('Selected termin ID:', form.value.termin);
             }
         } // Add jatuh_tempo_id if termin is selected
         if (form.value.termin) {

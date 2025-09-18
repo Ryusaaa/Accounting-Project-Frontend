@@ -134,6 +134,46 @@ const handleTotalInput = (idx, event) => {
     }
 };
 
+// Ganti method handleTotalInput yang bermasalah dengan yang ini:
+
+const handleTotalInputSimple = (idx, event) => {
+    try {
+        const inputValue = event.target.value;
+        // Hapus semua karakter non-digit
+        const cleanValue = inputValue.replace(/[^\d]/g, '');
+        // Convert ke number
+        const numberValue = parseInt(cleanValue) || 0;
+
+        // Update form value
+        form.value.details[idx].total_manual = numberValue;
+
+        // Update totals
+        updateTotals();
+    } catch (error) {
+        console.error('Error in handleTotalInput:', error);
+        form.value.details[idx].total_manual = 0;
+        updateTotals();
+    }
+};
+
+const handleTotalInputBlur = (idx, event) => {
+    try {
+        const input = event.target;
+        const formattedValue = formatRupiahInput(form.value.details[idx].total_manual);
+        // Set formatted value saat blur (kehilangan focus)
+        input.value = formattedValue;
+    } catch (error) {
+        console.error('Error in handleTotalInputBlur:', error);
+    }
+};
+
+// Atau gunakan approach yang lebih simple dengan v-model langsung
+const handleTotalModelUpdate = (idx, value) => {
+    // Jika menggunakan v-model dengan InputNumber
+    form.value.details[idx].total_manual = value || 0;
+    updateTotals();
+};
+
 const formatRupiahInput = (value) => {
     try {
         // Handle null/undefined/empty
@@ -841,13 +881,7 @@ onMounted(async () => {
                                 <Dropdown v-model="job.jenis_produk_id" :options="jenisProdukList" optionLabel="nama" optionValue="id" placeholder="Pilih Jenis" class="w-full" :class="{ 'border-gray-300 dark:border-gray-600': true }" required />
                             </div>
                             <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
-                                <InputText
-                                    :value="formatRupiahInput(job.total_manual)"
-                                    placeholder="Total"
-                                    class="w-full border border-green-400 dark:border-green-600 rounded px-3 py-2 text-sm text-right focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 bg-white dark:bg-gray-800"
-                                    @input="(e) => handleTotalInput(idx, e)"
-                                    required
-                                />
+                                <InputNumber v-model="job.total_manual" :min="0" mode="currency" currency="IDR" locale="id-ID" class="w-full !max-w-full" :inputStyle="{ width: '100%' }" placeholder="Total" @input="updateTotals" />
                             </div>
                             <div class="col-span-1 p-3 text-center flex items-center justify-center">
                                 <Button icon="pi pi-trash" severity="danger" size="small" text rounded @click="removeDetail(idx)" />
@@ -885,8 +919,9 @@ onMounted(async () => {
                                         :maxFractionDigits="2"
                                         :suffix="form.discount_type === 'percentage' ? '%' : ''"
                                         :min="0"
-                                        :max="form.discount_type === 'percentage' ? 100 : null"
+                                        :max="form.discount_type === 'percentage' ? 100 : undefined"
                                         class="w-24"
+                                        :useGrouping="false"
                                     />
                                 </div>
                             </div>

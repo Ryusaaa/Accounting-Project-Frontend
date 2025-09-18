@@ -120,7 +120,7 @@
 
                                 <!-- Product & Service -->
                                 <div class="col-span-5 flex items-center">
-                                    <span class="text-gray-800 font-medium">{{ item.nama }}</span>
+                                    <span class="text-gray-800 font-medium">{{ item.modul }}</span>
                                 </div>
 
                                 <!-- Quantity -->
