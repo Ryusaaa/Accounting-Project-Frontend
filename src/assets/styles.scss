@@ -2,3 +2,13 @@
 @use '@/assets/layout/layout.scss';
 @use 'primeicons/primeicons.css';
 @use '@/assets/demo/demo.scss';
+
+.button-yellow {
+    background-color: var(--p-yellow-500) !important;
+    border-color: var(--p-yellow-500) !important;
+
+    &:hover {
+        background-color: var(--p-yellow-600) !important;
+        border-color: var(--p-yellow-600) !important;
+    }
+}

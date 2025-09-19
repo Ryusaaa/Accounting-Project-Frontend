@@ -1,9 +1,9 @@
 <script setup>
 import { PenggantianService } from '@/service/PenggantianService';
+import Dialog from 'primevue/dialog';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import Dialog from 'primevue/dialog';
 
 const router = useRouter();
 const pagination = ref({ page: 0, rows: 10 });
@@ -28,12 +28,25 @@ const getProcessedItems = () => {
 };
 
 const setProcessedItem = (id, action, status) => {
+    // Clean up old stored items first (older than 24 hours)
     const processed = getProcessedItems();
+    const now = new Date().getTime();
+    const oneDay = 24 * 60 * 60 * 1000; // 24 hours in milliseconds
+
+    // Remove old entries
+    Object.keys(processed).forEach((key) => {
+        if (now - processed[key].timestamp > oneDay) {
+            delete processed[key];
+        }
+    });
+
+    // Add new item
     processed[id] = {
         action,
         status,
-        timestamp: new Date().getTime()
+        timestamp: now
     };
+
     localStorage.setItem('penggantian_processed_items', JSON.stringify(processed));
 };
 
@@ -51,11 +64,12 @@ const getData = async () => {
         const newData = response?.data?.data || response?.data || [];
         const processedItems = getProcessedItems();
 
-        // Apply processed status from localStorage
+        // Apply processed status from localStorage only if not validated
         if (Array.isArray(newData)) {
             newData.forEach((newItem) => {
                 const processedInfo = processedItems[newItem.id];
-                if (processedInfo) {
+                // Only apply local status if the item is not validated or has pending status
+                if (processedInfo && (!newItem.is_validated || newItem.status === 'pending' || !newItem.status)) {
                     Object.assign(newItem, {
                         status: processedInfo.status,
                         status_name: getStatusName(processedInfo.action),
@@ -70,7 +84,20 @@ const getData = async () => {
             });
         }
 
-        dataList.value = newData;
+        const sortedData = [...newData].sort((a, b) => {
+            const getStatusPriority = (item) => {
+                if (!item.status || item.status === 'pending') return 1;
+                if (item.status === 'reject' || item._processed_action === 'reject') return -1;
+                return 0;
+            };
+
+            const priorityA = getStatusPriority(a);
+            const priorityB = getStatusPriority(b);
+
+            return priorityB - priorityA;
+        });
+
+        dataList.value = sortedData;
         total.value = response?.data?.total ?? (Array.isArray(response?.data) ? response.data.length : 0);
     } catch (error) {
         console.error(error);
@@ -122,10 +149,10 @@ const handleAction = async (row, action) => {
                 life: 3000
             });
 
-            // Update local status
+            // Update local status and persist it
             const index = dataList.value.findIndex((item) => item.id === row.id);
             if (index !== -1) {
-                dataList.value[index] = {
+                const updatedItem = {
                     ...dataList.value[index],
                     status: action,
                     status_name: getStatusName(action),
@@ -134,12 +161,23 @@ const handleAction = async (row, action) => {
                     status_label_name: getStatusName(action),
                     _processed: true,
                     _processed_action: action,
-                    _local_status: action
+                    _local_status: action,
+                    is_validated: true // Add this flag to indicate validation state
                 };
+
+                dataList.value[index] = updatedItem;
                 setProcessedItem(row.id, action, action);
+
+                // Store the validated state separately
+                const validatedItems = JSON.parse(localStorage.getItem('penggantian_validated_items') || '{}');
+                validatedItems[row.id] = {
+                    status: action,
+                    timestamp: new Date().getTime()
+                };
+                localStorage.setItem('penggantian_validated_items', JSON.stringify(validatedItems));
             }
 
-            setTimeout(() => getData(), 1000);
+            await getData();
         }
     } catch (err) {
         console.error(`${action} error:`, err);
@@ -179,7 +217,13 @@ const closeConfirmDialog = () => {
 };
 
 const canProcessRow = (row) => {
-    if (row._processed) return false;
+    // Check if the item has been validated
+    const validatedItems = JSON.parse(localStorage.getItem('penggantian_validated_items') || '{}');
+    if (validatedItems[row.id]) return false;
+
+    // Check if the item is already processed
+    if (row._processed || row.is_validated) return false;
+
     const status = getStatus(row);
     const sLower = String(status || '').toLowerCase();
     const pendingKeywords = ['pending', 'menunggu', 'waiting', 'awaiting', 'belum'];
@@ -338,47 +382,14 @@ onMounted(() => {
                     <template #body="slotProps">
                         <div class="flex gap-2 items-start">
                             <!-- Left side: Detail Icon -->
-                            <Button 
-                                icon="pi pi-eye" 
-                                outlined 
-                                rounded 
-                                severity="info" 
-                                size="small" 
-                                title="Lihat Detail" 
-                                @click="viewDetail(slotProps.data)"
-                            />
-                            
+                            <Button icon="pi pi-eye" outlined rounded severity="info" size="small" title="Lihat Detail" @click="viewDetail(slotProps.data)" />
+
                             <!-- Right side: Vertical stack of other actions -->
                             <div class="flex flex-col gap-2" v-if="canProcessRow(slotProps.data)">
-                                <Button 
-                                    label="Setujui" 
-                                    severity="success"
-                                    size="small"
-                                    :loading="processingId === slotProps.data.id"
-                                    @click="confirmAction(slotProps.data, 'approve')"
-                                />
-                                <Button 
-                                    label="Tolak" 
-                                    severity="danger"
-                                    size="small"
-                                    :loading="processingId === slotProps.data.id"
-                                    @click="confirmAction(slotProps.data, 'reject')"
-                                />
-                                <Button 
-                                    label="Tunda" 
-                                    severity="warning"
-                                    size="small"
-                                    style="background-color: var(--p-yellow-500); border-color: var(--p-yellow-500)"
-                                    :loading="processingId === slotProps.data.id"
-                                    @click="confirmAction(slotProps.data, 'postpone')"
-                                />
-                                <Button 
-                                    label="Transfer" 
-                                    severity="info"
-                                    size="small"
-                                    :loading="processingId === slotProps.data.id"
-                                    @click="confirmAction(slotProps.data, 'transfer')"
-                                />
+                                <Button label="Setujui" severity="success" size="small" :loading="processingId === slotProps.data.id" @click="confirmAction(slotProps.data, 'approve')" />
+                                <Button label="Tolak" severity="danger" size="small" :loading="processingId === slotProps.data.id" @click="confirmAction(slotProps.data, 'reject')" />
+                                <Button label="Tunda" severity="warning" size="small" class="button-yellow" :loading="processingId === slotProps.data.id" @click="confirmAction(slotProps.data, 'postpone')" />
+                                <Button label="Transfer" severity="info" size="small" :loading="processingId === slotProps.data.id" @click="confirmAction(slotProps.data, 'transfer')" />
                             </div>
                         </div>
                     </template>
