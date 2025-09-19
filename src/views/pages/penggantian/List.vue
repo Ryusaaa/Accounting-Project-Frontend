@@ -2,7 +2,10 @@
 import { PenggantianService } from '@/service/PenggantianService';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+import Dialog from 'primevue/dialog';
 
+const router = useRouter();
 const pagination = ref({ page: 0, rows: 10 });
 const filters = ref('');
 const sortField = ref('id');
@@ -13,15 +16,21 @@ const loading = ref(false);
 const processingId = ref(null);
 const toast = useToast();
 
-// Store processed items in localStorage
+// Dialog state
+const showConfirmDialog = ref(false);
+const itemToConfirm = ref(null);
+const actionToConfirm = ref('');
+
+// Store processed items with action type
 const getProcessedItems = () => {
     const stored = localStorage.getItem('penggantian_processed_items');
     return stored ? JSON.parse(stored) : {};
 };
 
-const setProcessedItem = (id, status) => {
+const setProcessedItem = (id, action, status) => {
     const processed = getProcessedItems();
     processed[id] = {
+        action,
         status,
         timestamp: new Date().getTime()
     };
@@ -49,11 +58,12 @@ const getData = async () => {
                 if (processedInfo) {
                     Object.assign(newItem, {
                         status: processedInfo.status,
-                        status_name: processedInfo.status === 'approved' ? 'Disetujui' : 'Ditolak',
+                        status_name: getStatusName(processedInfo.action),
                         approval_status: processedInfo.status,
-                        status_label: processedInfo.status === 'approved' ? 'Disetujui' : 'Ditolak',
-                        status_label_name: processedInfo.status === 'approved' ? 'Disetujui' : 'Ditolak',
+                        status_label: getStatusName(processedInfo.action),
+                        status_label_name: getStatusName(processedInfo.action),
                         _processed: true,
+                        _processed_action: processedInfo.action,
                         _local_status: processedInfo.status
                     });
                 }
@@ -61,11 +71,6 @@ const getData = async () => {
         }
 
         dataList.value = newData;
-
-        // debug: print sample item keys to help map fields
-        if (Array.isArray(dataList.value) && dataList.value.length > 0) {
-            console.log('Penggantian sample item keys:', Object.keys(dataList.value[0]), dataList.value[0]);
-        }
         total.value = response?.data?.total ?? (Array.isArray(response?.data) ? response.data.length : 0);
     } catch (error) {
         console.error(error);
@@ -75,148 +80,115 @@ const getData = async () => {
     }
 };
 
-const approve = async (row) => {
+const getStatusName = (action) => {
+    const statusMap = {
+        approve: 'Disetujui',
+        reject: 'Ditolak',
+        postpone: 'Ditunda',
+        transfer: 'Ditransfer'
+    };
+    return statusMap[action] || action;
+};
+
+const handleAction = async (row, action) => {
     if (!row || !row.id) return;
 
     processingId.value = row.id;
-    try {
-        // Kirim user_id yang valid - sesuaikan dengan user ID yang ada di database
-        const response = await PenggantianService.approve(row.id, {
-            user_id: 28
-        });
 
-        if (response.data?.status === 200 || response.status === 200) {
+    try {
+        let response;
+        const payload = { user_id: 28 };
+
+        switch (action) {
+            case 'approve':
+                response = await PenggantianService.approve(row.id, payload);
+                break;
+            case 'reject':
+                response = await PenggantianService.reject(row.id, payload);
+                break;
+            case 'postpone':
+                response = (await PenggantianService.postpone?.(row.id, payload)) || (await PenggantianService.approve(row.id, { ...payload, action: 'postpone' }));
+                break;
+            case 'transfer':
+                response = (await PenggantianService.transfer?.(row.id, payload)) || (await PenggantianService.approve(row.id, { ...payload, action: 'transfer' }));
+                break;
+        }
+
+        if (response?.data?.status === 200 || response?.status === 200) {
             toast.add({
                 severity: 'success',
                 summary: 'Sukses',
-                detail: response.data?.message || 'Penggantian disetujui',
+                detail: `Penggantian ${getStatusName(action).toLowerCase()}`,
                 life: 3000
             });
-            console.log('Approve response:', response.data); // Debug
 
-            // Update local status and store in localStorage
+            // Update local status
             const index = dataList.value.findIndex((item) => item.id === row.id);
             if (index !== -1) {
-                const updatedStatus = 'approved';
                 dataList.value[index] = {
                     ...dataList.value[index],
-                    status: updatedStatus,
-                    status_name: 'Disetujui',
-                    approval_status: updatedStatus,
-                    status_label: 'Disetujui',
-                    status_label_name: 'Disetujui',
+                    status: action,
+                    status_name: getStatusName(action),
+                    approval_status: action,
+                    status_label: getStatusName(action),
+                    status_label_name: getStatusName(action),
                     _processed: true,
-                    _local_status: updatedStatus
+                    _processed_action: action,
+                    _local_status: action
                 };
-                // Save to localStorage
-                setProcessedItem(row.id, updatedStatus);
+                setProcessedItem(row.id, action, action);
             }
 
-            // Refresh dari server setelah delay singkat untuk memastikan server sudah update
-            setTimeout(() => {
-                getData();
-            }, 1000);
+            setTimeout(() => getData(), 1000);
         }
     } catch (err) {
-        console.error('Approve error:', err);
-        console.error('Error response:', err.response?.data); // Debug
-        const errorMessage = err.response?.data?.message || 'Gagal approve penggantian';
-        toast.add({ severity: 'error', summary: 'Error', detail: errorMessage, life: 3000 });
+        console.error(`${action} error:`, err);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: `Gagal ${action} penggantian`,
+            life: 3000
+        });
     } finally {
         processingId.value = null;
     }
 };
 
-const reject = async (row) => {
+const viewDetail = (row) => {
+    router.push(`/penggantian/${row.id}`);
+};
+
+const confirmAction = (row, action) => {
     if (!row || !row.id) return;
+    itemToConfirm.value = row;
+    actionToConfirm.value = action;
+    showConfirmDialog.value = true;
+};
 
-    processingId.value = row.id;
-    try {
-        // Kirim user_id yang valid - sesuaikan dengan user ID yang ada di database
-        const response = await PenggantianService.reject(row.id, {
-            user_id: 28
-        });
-
-        if (response.data?.status === 200 || response.status === 200) {
-            toast.add({
-                severity: 'success',
-                summary: 'Sukses',
-                detail: response.data?.message || 'Penggantian ditolak',
-                life: 3000
-            });
-            console.log('Reject response:', response.data); // Debug
-
-            // Update local status and store in localStorage
-            const index = dataList.value.findIndex((item) => item.id === row.id);
-            if (index !== -1) {
-                const updatedStatus = 'rejected';
-                dataList.value[index] = {
-                    ...dataList.value[index],
-                    status: updatedStatus,
-                    status_name: 'Ditolak',
-                    approval_status: updatedStatus,
-                    status_label: 'Ditolak',
-                    status_label_name: 'Ditolak',
-                    _processed: true,
-                    _local_status: updatedStatus
-                };
-                // Save to localStorage
-                setProcessedItem(row.id, updatedStatus);
-            }
-
-            // Refresh dari server setelah delay singkat
-            setTimeout(() => {
-                getData();
-            }, 1000);
-        }
-    } catch (err) {
-        console.error('Reject error:', err);
-        console.error('Error response:', err.response?.data); // Debug
-        const errorMessage = err.response?.data?.message || 'Gagal reject penggantian';
-        toast.add({ severity: 'error', summary: 'Error', detail: errorMessage, life: 3000 });
-    } finally {
-        processingId.value = null;
+const onConfirmAction = () => {
+    if (itemToConfirm.value && actionToConfirm.value) {
+        handleAction(itemToConfirm.value, actionToConfirm.value);
     }
+    closeConfirmDialog();
 };
 
-const approveConfirm = (row) => {
-    if (!row || !row.id) return;
-    const nomorPenggantian = row.nomor_penggantian || row.no_penggantian || row.nomor || row.no || row.id;
-    const ok = window.confirm(`Setujui penggantian nomor: ${nomorPenggantian}?`);
-    if (ok) approve(row);
+const closeConfirmDialog = () => {
+    showConfirmDialog.value = false;
+    itemToConfirm.value = null;
+    actionToConfirm.value = null;
 };
 
-const rejectConfirm = (row) => {
-    if (!row || !row.id) return;
-    const nomorPenggantian = row.nomor_penggantian || row.no_penggantian || row.nomor || row.no || row.id;
-    const ok = window.confirm(`Tolak penggantian nomor: ${nomorPenggantian}?`);
-    if (ok) reject(row);
-};
-
-// Check if row can be approved/rejected (only pending status)
 const canProcessRow = (row) => {
-    // Jika sudah diproses secara lokal, jangan bisa diproses lagi
-    if (row._processed) {
-        return false;
-    }
-
+    if (row._processed) return false;
     const status = getStatus(row);
     const sLower = String(status || '').toLowerCase();
-
-    // Check if status is pending
     const pendingKeywords = ['pending', 'menunggu', 'waiting', 'awaiting', 'belum'];
+
     for (const kw of pendingKeywords) {
-        if (sLower === kw || sLower.includes(kw)) {
-            return true;
-        }
+        if (sLower === kw || sLower.includes(kw)) return true;
     }
 
-    // If no explicit status or empty, consider as pending
-    if (!status || status === '-' || status === 'pending') {
-        return true;
-    }
-
-    return false;
+    return !status || status === '-' || status === 'pending';
 };
 
 const onPageChange = (event) => {
@@ -258,9 +230,7 @@ const getValue = (row, keys) => {
             try {
                 const v = k(row);
                 if (v !== null && v !== undefined && v !== '') return v;
-            } catch (e) {
-                // ignore
-            }
+            } catch (e) {}
         } else if (typeof k === 'string') {
             const v = resolvePath(row, k);
             if (v !== null && v !== undefined && v !== '') return v;
@@ -270,46 +240,27 @@ const getValue = (row, keys) => {
 };
 
 const getStatus = (row) => {
-    // Try common status fields and normalize to a readable string.
     const raw = getValue(row, ['status', 'status_name', 'status_label', 'approval_status', 'status_label_name']);
     if (!raw || raw === '-') return 'pending';
-    // Keep the original value but normalize whitespace
     const trimmed = String(raw).trim();
     return trimmed === '' ? 'pending' : trimmed;
 };
 
 const getSeverity = (status) => {
-    // Normalize and prioritize pending detection to avoid accidental 'approve' substring matches turning it green.
     const s = String(status || '').toLowerCase();
-    // pending keywords (Indonesian + English)
-    const pendingKeywords = ['pending', 'menunggu', 'waiting', 'awaiting', 'belum'];
-    for (const kw of pendingKeywords) {
-        if (s.includes(kw)) return 'warning';
-    }
-    const successKeywords = ['approve', 'approved', 'disetujui', 'diterima'];
-    for (const kw of successKeywords) {
-        if (s.includes(kw)) return 'success';
-    }
-    const dangerKeywords = ['reject', 'rejected', 'ditolak', 'tolak'];
-    for (const kw of dangerKeywords) {
-        if (s.includes(kw)) return 'danger';
-    }
+
+    if (s.includes('pending') || s.includes('menunggu')) return 'secondary';
+    if (s.includes('approve') || s.includes('disetujui')) return 'success';
+    if (s.includes('reject') || s.includes('ditolak')) return 'danger';
+    if (s.includes('tunda') || s.includes('postpone')) return 'warning';
+    if (s.includes('transfer')) return 'info';
+
     return 'info';
 };
 
 const getTagProps = (row) => {
     const status = getStatus(row);
-    const sLower = String(status || '').toLowerCase();
-    // Force pending to warning (non-green)
-    const pendingKeywords = ['pending', 'menunggu', 'waiting', 'awaiting', 'belum'];
-    for (const kw of pendingKeywords) {
-        if (sLower === kw || sLower.includes(kw)) {
-            // Return a neutral gray tag via class override
-            return { value: status === 'pending' ? 'Menunggu' : status, severity: 'info', class: 'tag-gray' };
-        }
-    }
-    // Fallback to computed severity
-    return { value: status, severity: getSeverity(status) };
+    return { value: status.toUpperCase(), severity: getSeverity(status) };
 };
 
 watch([pagination, filters], () => getData(), { deep: true });
@@ -375,51 +326,83 @@ onMounted(() => {
                 </Column>
                 <Column header="Status" style="min-width: 10rem">
                     <template #body="slotProps">
-                        <Tag v-bind="getTagProps(slotProps.data)" class="text-sm" />
+                        <Tag v-bind="getTagProps(slotProps.data)" class="text-xs font-semibold" />
                     </template>
                 </Column>
-                <Column header="Tujuan Utama Penggantian">
+                <Column header="Tujuan Utama">
                     <template #body="slotProps">
                         <span>{{ getValue(slotProps.data, ['tujuan_pengadaan_name', 'tujuan', 'purpose', 'tujuan_penggantian', 'tujuan.name']) }}</span>
                     </template>
                 </Column>
-                <Column header="Action" style="min-width: 10rem; text-align: center">
+                <Column header="Aksi" style="min-width: 12rem">
                     <template #body="slotProps">
-                        <div v-if="canProcessRow(slotProps.data)" class="flex justify-center gap-2">
-                            <Button
-                                icon="pi pi-check"
-                                class="p-button-rounded p-button-sm"
-                                :class="{ 'p-button-success': true }"
-                                :loading="processingId === slotProps.data.id"
-                                :disabled="processingId === slotProps.data.id"
-                                :title="'Approve'"
-                                @click="approveConfirm(slotProps.data)"
+                        <div class="flex gap-2 items-start">
+                            <!-- Left side: Detail Icon -->
+                            <Button 
+                                icon="pi pi-eye" 
+                                outlined 
+                                rounded 
+                                severity="info" 
+                                size="small" 
+                                title="Lihat Detail" 
+                                @click="viewDetail(slotProps.data)"
                             />
-                            <Button
-                                icon="pi pi-times"
-                                class="p-button-rounded p-button-sm"
-                                severity="danger"
-                                :loading="processingId === slotProps.data.id"
-                                :disabled="processingId === slotProps.data.id"
-                                :title="'Reject'"
-                                @click="rejectConfirm(slotProps.data)"
-                            />
-                        </div>
-                        <div v-else class="flex justify-center">
-                            <small class="text-muted-color">Sudah diproses</small>
+                            
+                            <!-- Right side: Vertical stack of other actions -->
+                            <div class="flex flex-col gap-2" v-if="canProcessRow(slotProps.data)">
+                                <Button 
+                                    label="Setujui" 
+                                    severity="success"
+                                    size="small"
+                                    :loading="processingId === slotProps.data.id"
+                                    @click="confirmAction(slotProps.data, 'approve')"
+                                />
+                                <Button 
+                                    label="Tolak" 
+                                    severity="danger"
+                                    size="small"
+                                    :loading="processingId === slotProps.data.id"
+                                    @click="confirmAction(slotProps.data, 'reject')"
+                                />
+                                <Button 
+                                    label="Tunda" 
+                                    severity="warning"
+                                    size="small"
+                                    style="background-color: var(--p-yellow-500); border-color: var(--p-yellow-500)"
+                                    :loading="processingId === slotProps.data.id"
+                                    @click="confirmAction(slotProps.data, 'postpone')"
+                                />
+                                <Button 
+                                    label="Transfer" 
+                                    severity="info"
+                                    size="small"
+                                    :loading="processingId === slotProps.data.id"
+                                    @click="confirmAction(slotProps.data, 'transfer')"
+                                />
+                            </div>
                         </div>
                     </template>
                 </Column>
             </DataTable>
         </div>
+
+        <Dialog v-model:visible="showConfirmDialog" :style="{ width: '450px' }" header="Konfirmasi Tindakan" :modal="true" :closable="true">
+            <div class="flex items-center gap-4" v-if="itemToConfirm">
+                <i class="pi pi-exclamation-triangle text-3xl text-orange-500" />
+                <span>
+                    Apakah Anda yakin ingin
+                    <b>{{ getStatusName(actionToConfirm).toLowerCase() }}</b>
+                    penggantian nomor:
+                    <b>{{ getValue(itemToConfirm, ['nomor_penggantian', 'no_penggantian', 'nomor', 'document_no', 'no']) }}</b
+                    >?
+                    <br />
+                    <small class="text-gray-500">Aksi ini akan memproses data.</small>
+                </span>
+            </div>
+            <template #footer>
+                <Button label="Batal" icon="pi pi-times" text @click="closeConfirmDialog" />
+                <Button :label="`Ya, ${getStatusName(actionToConfirm)}`" icon="pi pi-check" :severity="getSeverity(actionToConfirm)" @click="onConfirmAction" />
+            </template>
+        </Dialog>
     </div>
 </template>
-
-<style scoped>
-/* Gray tag override (use !important to ensure it wins over PrimeVue defaults) */
-.tag-gray {
-    background-color: #9ca3af !important; /* gray-400 */
-    color: #0f172a !important; /* slate-900 - dark text for contrast */
-    border-color: transparent !important;
-}
-</style>

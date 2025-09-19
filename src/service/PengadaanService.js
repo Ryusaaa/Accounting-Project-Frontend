@@ -29,6 +29,43 @@ const getCsrfToken = () => {
     return token;
 };
 
+const makeRequest = async (url, method, payload = {}) => {
+    const headers = { 
+        Accept: 'application/json',
+        'Content-Type': 'application/json'
+    };
+
+    const token = getCsrfToken();
+    if (token) {
+        headers['X-CSRF-TOKEN'] = token;
+    }
+
+    if (SYSTEM_API_KEY) {
+        headers['X-API-KEY'] = SYSTEM_API_KEY;
+    }
+    
+    const userId = localStorage.getItem('user_id') || payload.user_id || 28;
+    if (userId) {
+        payload.user_id = userId;
+    }
+
+    try {
+        return await apiClient[method](url, payload, {
+            headers,
+            withCredentials: true
+        });
+    } catch (error) {
+        if (error.response?.status === 419) {
+            const plainAxios = axios.create();
+            return await plainAxios[method](url, payload, {
+                headers,
+                withCredentials: true
+            });
+        }
+        throw error;
+    }
+};
+
 export const PengadaanService = {
     list(params = {}) {
         const plain = axios.create();
@@ -45,66 +82,41 @@ export const PengadaanService = {
     },
 
     async approve(id, payload = {}) {
-        const headers = { 
-            Accept: 'application/json',
-            'Content-Type': 'application/json'
-        };
+        return makeRequest(buildUrl(`/pengadaan-barang/${id}/approve`), 'post', payload);
+    },
 
-        const token = getCsrfToken();
-        if (token) {
-            headers['X-CSRF-TOKEN'] = token;
-        }
+    async reject(id, payload = {}) {
+        return makeRequest(buildUrl(`/pengadaan-barang/${id}/reject`), 'post', payload);
+    },
 
-        if (SYSTEM_API_KEY) headers['X-API-KEY'] = SYSTEM_API_KEY;
-        
-        const userId = localStorage.getItem('user_id') || payload.user_id || 1;
-        if (userId) {
-            payload.user_id = userId;
-        }
-
+    async postpone(id, payload = {}) {
+        // Try dedicated postpone endpoint first
         try {
-            return await apiClient.post(buildUrl(`/pengadaan-barang/${id}/approve`), payload, {
-                headers,
-                withCredentials: true
-            });
+            return await makeRequest(buildUrl(`/pengadaan-barang/${id}/postpone`), 'post', payload);
         } catch (error) {
-            if (error.response && error.response.status === 419) {
-                const plainAxios = axios.create();
-                return await plainAxios.post(buildUrl(`/pengadaan-barang/${id}/approve`), payload, {
-                    headers,
-                    withCredentials: true
+            // If postpone endpoint doesn't exist, use update with status
+            if (error.response?.status === 404) {
+                return makeRequest(buildUrl(`/pengadaan-barang/${id}/update-status`), 'post', {
+                    ...payload,
+                    status: 'postponed',
+                    action: 'postpone'
                 });
             }
             throw error;
         }
     },
 
-    async reject(id, payload = {}) {
-        const headers = { 
-            Accept: 'application/json',
-            'Content-Type': 'application/json'
-        };
-
-        const token = getCsrfToken();
-        if (token) {
-            headers['X-CSRF-TOKEN'] = token;
-        }
-
-        if (SYSTEM_API_KEY) headers['X-API-KEY'] = SYSTEM_API_KEY;
-        
-        const userId = localStorage.getItem('user_id') || payload.user_id;
-
+    async transfer(id, payload = {}) {
+        // Try dedicated transfer endpoint first
         try {
-            return await apiClient.post(buildUrl(`/pengadaan-barang/${id}/reject`), { ...payload, user_id: userId }, {
-                headers,
-                withCredentials: true
-            });
+            return await makeRequest(buildUrl(`/pengadaan-barang/${id}/transfer`), 'post', payload);
         } catch (error) {
-            if (error.response && error.response.status === 419) {
-                const plainAxios = axios.create();
-                return await plainAxios.post(buildUrl(`/pengadaan-barang/${id}/reject`), { ...payload, user_id: userId }, {
-                    headers,
-                    withCredentials: true
+            // If transfer endpoint doesn't exist, use update with status
+            if (error.response?.status === 404) {
+                return makeRequest(buildUrl(`/pengadaan-barang/${id}/update-status`), 'post', {
+                    ...payload,
+                    status: 'transferred',
+                    action: 'transfer'
                 });
             }
             throw error;

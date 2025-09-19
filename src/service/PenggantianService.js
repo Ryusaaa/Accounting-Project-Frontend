@@ -30,6 +30,43 @@ const getCsrfToken = () => {
     return token;
 };
 
+const makeRequest = async (url, method, payload = {}) => {
+    const headers = { 
+        Accept: 'application/json',
+        'Content-Type': 'application/json'
+    };
+    
+    const token = getCsrfToken();
+    if (token) {
+        headers['X-CSRF-TOKEN'] = token;
+    }
+    
+    if (SYSTEM_API_KEY) {
+        headers['X-API-KEY'] = SYSTEM_API_KEY;
+    }
+
+    const userId = localStorage.getItem('user_id') || payload.user_id || 28;
+    if (userId) {
+        payload.user_id = userId;
+    }
+
+    try {
+        return await apiClient[method](url, payload, {
+            headers,
+            withCredentials: true
+        });
+    } catch (error) {
+        if (error.response?.status === 419) {
+            const plainAxios = axios.create();
+            return await plainAxios[method](url, payload, {
+                headers,
+                withCredentials: true
+            });
+        }
+        throw error;
+    }
+};
+
 export const PenggantianService = {
     list(params = {}) {
         const plain = axios.create();
@@ -46,77 +83,41 @@ export const PenggantianService = {
     },
 
     async approve(id, payload = {}) {
-        const headers = { 
-            Accept: 'application/json',
-            'Content-Type': 'application/json'
-        };
-        
-        // Get CSRF token
-        const token = getCsrfToken();
-        if (token) {
-            headers['X-CSRF-TOKEN'] = token;
-        }
-        
-        if (SYSTEM_API_KEY) {
-            headers['X-API-KEY'] = SYSTEM_API_KEY;
-        }
+        return makeRequest(buildUrl(`/penggantian/${id}/approve`), 'post', payload);
+    },
 
-        // Add user_id
-        const userId = localStorage.getItem('user_id') || payload.user_id;
-        if (userId) {
-            payload.user_id = userId;
-        }
+    async reject(id, payload = {}) {
+        return makeRequest(buildUrl(`/penggantian/${id}/reject`), 'post', payload);
+    },
 
+    async postpone(id, payload = {}) {
+        // Try dedicated postpone endpoint first
         try {
-            // Try with apiClient first (has interceptors)
-            return await apiClient.post(buildUrl(`/penggantian/${id}/approve`), payload, {
-                headers,
-                withCredentials: true
-            });
+            return await makeRequest(buildUrl(`/penggantian/${id}/postpone`), 'post', payload);
         } catch (error) {
-            // If CSRF fails, try with plain axios and different approach
-            if (error.response?.status === 419) {
-                const plainAxios = axios.create();
-                return await plainAxios.post(buildUrl(`/penggantian/${id}/approve`), payload, {
-                    headers,
-                    withCredentials: true
+            // If postpone endpoint doesn't exist, use update with status
+            if (error.response?.status === 404) {
+                return makeRequest(buildUrl(`/penggantian/${id}/update-status`), 'post', {
+                    ...payload,
+                    status: 'postponed',
+                    action: 'postpone'
                 });
             }
             throw error;
         }
     },
 
-    async reject(id, payload = {}) {
-        const headers = { 
-            Accept: 'application/json',
-            'Content-Type': 'application/json'
-        };
-        
-        const token = getCsrfToken();
-        if (token) {
-            headers['X-CSRF-TOKEN'] = token;
-        }
-        
-        if (SYSTEM_API_KEY) {
-            headers['X-API-KEY'] = SYSTEM_API_KEY;
-        }
-
-        const userId = localStorage.getItem('user_id') || payload.user_id || 1;
-        if (userId) {
-            payload.user_id = userId;
-        }
-
+    async transfer(id, payload = {}) {
+        // Try dedicated transfer endpoint first
         try {
-            return await apiClient.post(buildUrl(`/penggantian/${id}/reject`), payload, {
-                headers,
-                withCredentials: true
-            });
+            return await makeRequest(buildUrl(`/penggantian/${id}/transfer`), 'post', payload);
         } catch (error) {
-            if (error.response?.status === 419) {
-                const plainAxios = axios.create();
-                return await plainAxios.post(buildUrl(`/penggantian/${id}/reject`), payload, {
-                    headers,
-                    withCredentials: true
+            // If transfer endpoint doesn't exist, use update with status
+            if (error.response?.status === 404) {
+                return makeRequest(buildUrl(`/penggantian/${id}/update-status`), 'post', {
+                    ...payload,
+                    status: 'transferred',
+                    action: 'transfer'
                 });
             }
             throw error;
