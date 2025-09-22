@@ -1,9 +1,9 @@
 <script setup>
 import { PengadaanService } from '@/service/PengadaanService';
+import Dialog from 'primevue/dialog';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import Dialog from 'primevue/dialog';
 
 const router = useRouter();
 const pagination = ref({ page: 0, rows: 10 });
@@ -70,7 +70,21 @@ const getData = async () => {
             });
         }
 
-        dataList.value = newData;
+        // Sort data: pending at top, rejected at bottom
+        const sortedData = [...newData].sort((a, b) => {
+            const getStatusPriority = (item) => {
+                if (!item.status || item.status === 'pending') return 1;
+                if (item.status === 'reject' || item._processed_action === 'reject') return -1;
+                return 0;
+            };
+
+            const priorityA = getStatusPriority(a);
+            const priorityB = getStatusPriority(b);
+
+            return priorityB - priorityA;
+        });
+
+        dataList.value = sortedData;
         total.value = response?.data?.total ?? (Array.isArray(response?.data) ? response.data.length : 0);
     } catch (error) {
         console.error(error);
@@ -343,47 +357,14 @@ onMounted(() => {
                     <template #body="slotProps">
                         <div class="flex gap-2 items-start">
                             <!-- Left side: Detail Icon -->
-                            <Button 
-                                icon="pi pi-eye" 
-                                outlined 
-                                rounded 
-                                severity="info" 
-                                size="small" 
-                                title="Lihat Detail" 
-                                @click="viewDetail(slotProps.data)"
-                            />
-                            
+                            <Button icon="pi pi-eye" outlined rounded severity="info" size="small" title="Lihat Detail" @click="viewDetail(slotProps.data)" />
+
                             <!-- Right side: Vertical stack of other actions -->
                             <div class="flex flex-col gap-2" v-if="canProcessRow(slotProps.data)">
-                                <Button 
-                                    label="Setujui" 
-                                    severity="success"
-                                    size="small"
-                                    :loading="processingId === slotProps.data.id"
-                                    @click="confirmAction(slotProps.data, 'approve')"
-                                />
-                                <Button 
-                                    label="Tolak" 
-                                    severity="danger"
-                                    size="small"
-                                    :loading="processingId === slotProps.data.id"
-                                    @click="confirmAction(slotProps.data, 'reject')"
-                                />
-                                <Button 
-                                    label="Tunda" 
-                                    severity="warning"
-                                    size="small"
-                                    style="background-color: var(--p-yellow-500); border-color: var(--p-yellow-500)"
-                                    :loading="processingId === slotProps.data.id"
-                                    @click="confirmAction(slotProps.data, 'postpone')"
-                                />
-                                <Button 
-                                    label="Transfer" 
-                                    severity="info"
-                                    size="small"
-                                    :loading="processingId === slotProps.data.id"
-                                    @click="confirmAction(slotProps.data, 'transfer')"
-                                />
+                                <Button label="Setujui" severity="success" size="small" :loading="processingId === slotProps.data.id" @click="confirmAction(slotProps.data, 'approve')" />
+                                <Button label="Tolak" severity="danger" size="small" :loading="processingId === slotProps.data.id" @click="confirmAction(slotProps.data, 'reject')" />
+                                <Button label="Tunda" severity="warning" size="small" class="button-yellow" :loading="processingId === slotProps.data.id" @click="confirmAction(slotProps.data, 'postpone')" />
+                                <Button label="Transfer" severity="info" size="small" :loading="processingId === slotProps.data.id" @click="confirmAction(slotProps.data, 'transfer')" />
                             </div>
                         </div>
                     </template>

@@ -119,7 +119,7 @@ export const PengadaanService = {
                     action: 'transfer'
                 });
             }
-            throw error;
+            throw error;1
         }
     }
 };
