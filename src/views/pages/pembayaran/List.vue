@@ -9,15 +9,15 @@
 
             <DataTable
                 :value="filteredPaymentData"
-                :totalRecords="paymentTotal"
-                :lazy="true"
+                :totalRecords="filteredPaymentData.length"
+                :lazy="false"
                 :loading="loading"
                 dataKey="id"
                 :paginator="true"
                 :rows="pagination.rows"
                 :first="(pagination.page - 1) * pagination.rows"
                 paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
-                :rowsPerPageOptions="[10, 20, 50]"
+                :rowsPerPageOptions="[5, 10, 20, 50]"
                 currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} baris"
                 :sortField="sortField"
                 :sortOrder="sortOrder"
@@ -336,8 +336,6 @@ const getData = async () => {
     loading.value = true;
     try {
         const params = {
-            page: pagination.value.page,
-            per_page: pagination.value.rows,
             search: filters.value || undefined
         };
 
@@ -402,7 +400,6 @@ const onSort = (event) => {
 const onPage = (event) => {
     pagination.value.page = event.page + 1;
     pagination.value.rows = event.rows;
-    getData();
 };
 
 // debounce watch

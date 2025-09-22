@@ -62,7 +62,7 @@
                     </template>
                 </Column>
                 <Column field="umur_asset" header="Umur" sortable style="min-width: 4rem">
-                    <template #body="slotProps"> {{ slotProps.data.umur_asset }} Bulan </template>
+                    <template #body="slotProps"> {{ slotProps.data.umur_asset }} </template>
                 </Column>
                 <Column field="nilai_perolehan" header="Nilai Perolehan" sortable style="min-width: 8rem">
                     <template #body="slotProps">

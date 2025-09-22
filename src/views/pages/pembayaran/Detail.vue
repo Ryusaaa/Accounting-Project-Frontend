@@ -68,7 +68,6 @@
                                         </div>
                                     </div>
                                     <div class="flex space-x-2">
-                                        <Button type="button" :icon="showPreview ? 'pi pi-eye-slash' : 'pi pi-eye'" :label="showPreview ? 'Sembunyikan' : 'Lihat'" size="small" severity="secondary" @click="togglePreview" />
                                         <Button type="button" icon="pi pi-download" label="Download" size="small" @click="downloadFile(data.id, `bukti-pembayaran-${data.no_transaksi}`)" />
                                     </div>
                                 </div>
@@ -89,7 +88,6 @@
                                 <div class="bg-gray-100 p-4 rounded-lg border-2 border-dashed border-gray-300">
                                     <div class="flex justify-between items-center mb-3">
                                         <h3 class="text-sm font-medium text-gray-700">Preview Bukti Pembayaran</h3>
-                                        <Button type="button" icon="pi pi-times" size="small" severity="secondary" text @click="closePreview" class="!p-2" />
                                     </div>
                                     <div class="flex justify-center bg-white rounded-lg p-4 shadow-inner">
                                         <img
@@ -253,6 +251,7 @@ watch(
     async (newId) => {
         if (newId && data.value.bukti_pembayaran) {
             selectedImage.value = await getFileUrl(newId);
+            showPreview.value = true;
         }
     }
 );
@@ -277,7 +276,7 @@ const getStatusSeverity = (status) => {
         case 'validated':
             return 'success';
         case 'unvalidated':
-            return 'warning';
+            return 'info';
         case 'rejected':
             return 'danger';
         default:

@@ -55,7 +55,7 @@
                 <div class="flex gap-6">
                     <!-- Umur Asset -->
                     <div class="flex flex-col gap-2 w-1/2">
-                        <label for="umur_asset" class="required">Umur Asset (Bulan)</label>
+                        <label for="umur_asset" class="required">Umur Asset</label>
                         <InputNumber id="umur_asset" v-model="form.umur_asset" placeholder="0" :min="0" :useGrouping="false" />
                         <p v-if="formErrors.umur_asset" class="text-red-500 text-sm">{{ formErrors.umur_asset }}</p>
                     </div>

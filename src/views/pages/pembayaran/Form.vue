@@ -183,13 +183,14 @@
                 :loading="invoiceLoading"
                 @page="onInvoicePage"
                 :lazy="true"
+                sortMode="single"
+                :sortField="sortField"
+                :sortOrder="sortOrder"
+                @sort="onInvoiceSort"
                 selectionMode="single"
                 v-model:selection="selectedInvoiceModal"
                 :rowClass="getInvoiceRowClass"
                 @rowSelect="onInvoiceRowSelect"
-                :sortField="sortField"
-                :sortOrder="sortOrder"
-                @sort="onInvoiceSort"
                 tableStyle="min-width: 900px;"
                 headerStyle="white-space: nowrap;"
             >
@@ -379,7 +380,7 @@ const isEdit = ref(false);
 const formData = ref({
     invoice_id: null,
     coa_id: null,
-    tanggal_pembayaran: null,
+    tanggal_pembayaran: new Date(), // Set to today's date by default
     jumlah_pembayaran: 0,
     bukti_pembayaran: null,
     keterangan: ''
@@ -460,8 +461,8 @@ const invoicePage = ref(0);
 const selectedInvoiceModal = ref(null);
 
 // Sorting variables for modal
-const sortField = ref('no_invoice');
-const sortOrder = ref(1);
+const sortField = ref('tanggal_invoice');
+const sortOrder = ref(-1); // -1 for desc, 1 for asc
 
 // === Computed untuk perhitungan otomatis ===
 const totalInvoiceAmount = computed(() => {
@@ -538,25 +539,27 @@ const fetchInvoiceList = async (page = 0, search = '') => {
         const params = {
             search: search,
             page: page + 1,
-            rows: 5,
-            sortBy: sortField.value,
-            sortDesc: sortOrder.value === -1,
+            per_page: 5,
+            sort: sortField.value,
+            order: sortOrder.value === 1 ? 'asc' : 'desc',
             with: ['pembayaran'],
-            status: 'unpaid' // Selalu filter untuk status unpaid
+            status: 'unpaid'
         };
 
+        console.log('Fetching invoices with params:', params);
+
         const response = await apiClient.get(endpoint, { params });
-        const invoiceData = response.data.data || [];
 
-        if (!Array.isArray(invoiceData)) {
-            console.error('Expected array of invoices but got:', typeof invoiceData);
-            return;
+        // Pastikan response memiliki struktur yang benar
+        if (response.data && response.data.data) {
+            invoiceList.value = response.data.data;
+            // Gunakan total dari meta response untuk pagination
+            invoiceTotal.value = response.data.meta?.total || response.data.total || invoiceList.value.length;
+        } else {
+            console.error('Unexpected response structure:', response);
+            invoiceList.value = [];
+            invoiceTotal.value = 0;
         }
-
-        // Filter hanya invoice dengan status unpaid
-        const filteredInvoices = invoiceData.filter((invoice) => invoice.status?.toLowerCase() === 'unpaid');
-        invoiceList.value = filteredInvoices;
-        invoiceTotal.value = filteredInvoices.length;
     } catch (error) {
         console.error('Error fetching invoices:', error);
         invoiceList.value = [];
@@ -578,9 +581,25 @@ const onInvoicePage = (event) => {
 };
 
 const onInvoiceSort = (event) => {
+    console.log('Sort event:', event);
+    // Ensure we're getting valid sort parameters
+    if (!event.sortField) {
+        console.warn('No sort field received');
+        return;
+    }
+
     sortField.value = event.sortField;
     sortOrder.value = event.sortOrder;
-    fetchInvoiceList(invoicePage.value, invoiceSearch.value);
+
+    console.log('Sorting with:', {
+        field: sortField.value,
+        order: sortOrder.value,
+        page: 0,
+        search: invoiceSearch.value
+    });
+
+    invoicePage.value = 0;
+    fetchInvoiceList(0, invoiceSearch.value);
 };
 
 const onInvoiceRowSelect = (event) => {

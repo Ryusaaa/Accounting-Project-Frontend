@@ -105,7 +105,7 @@
                             <div class="col-span-5">Produk & Layanan</div>
                             <div class="col-span-2 text-center">Qty</div>
                             <div class="col-span-2 text-center">Satuan</div>
-                            <div class="col-span-2 text-right">Harga</div>
+                            <div class="col-span-2 text-center">Harga</div>
                         </div>
 
                         <!-- Table Body -->
@@ -137,7 +137,7 @@
 
                                 <!-- Price -->
                                 <div class="col-span-2 flex items-center justify-end">
-                                    <span class="text-gray-900 font-semibold">{{ formatCurrency(item.total) }}</span>
+                                    <span class="text-gray-900 font-semibold">{{ formatCurrencyDecimal(item.total) }}</span>
                                 </div>
                             </div>
                         </div>
@@ -164,19 +164,19 @@
                         <!-- Subtotal -->
                         <div class="flex justify-between items-center px-6 py-3 border-b border-gray-200">
                             <span class="text-gray-700 font-medium">Total</span>
-                            <span class="text-gray-900 font-semibold text-lg">{{ formatCurrency(data.subtotal) }}</span>
+                            <span class="text-gray-900 font-semibold text-lg">{{ formatCurrencyDecimal(data.subtotal) }}</span>
                         </div>
 
                         <!-- PPN -->
                         <div class="flex justify-between items-center px-6 py-3 border-b border-gray-200">
                             <span class="text-gray-700 font-medium">PPN ({{ data.ppn_percent }}%)</span>
-                            <span class="text-gray-900 font-semibold text-lg">{{ formatCurrency(data.ppn_amount) }}</span>
+                            <span class="text-gray-900 font-semibold text-lg">{{ formatCurrencyDecimal(data.ppn_amount) }}</span>
                         </div>
 
                         <!-- Grand Total -->
                         <div class="flex justify-between items-center px-6 py-4 bg-gradient-to-r from-green-600 to-green-700 text-white">
                             <span class="font-semibold text-lg">Grand Total</span>
-                            <span class="font-bold text-xl">{{ formatCurrency(data.grand_total) }}</span>
+                            <span class="font-bold text-xl">{{ formatCurrencyDecimal(data.grand_total) }}</span>
                         </div>
 
                         <!-- Total per Termin -->
@@ -198,7 +198,7 @@
                                         if (termin && termin.persentase) {
                                             percent = Number(termin.persentase) || 100;
                                         }
-                                        return formatCurrency((grandTotal * percent) / 100);
+                                        return formatCurrencyDecimal((grandTotal * percent) / 100);
                                     })()
                                 }}
                             </span>
@@ -249,12 +249,13 @@ const errorMessage = ref('');
 const data = ref(null);
 const exportLoading = ref(false);
 
-const formatCurrency = (amount) => {
-    if (!amount || amount === 0) return 'Rp 0';
+const formatCurrencyDecimal = (amount) => {
+    if (!amount || amount === 0) return 'Rp 0,00';
     return new Intl.NumberFormat('id-ID', {
         style: 'currency',
         currency: 'IDR',
-        minimumFractionDigits: 0
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
     }).format(amount);
 };
 

@@ -80,6 +80,24 @@ const clientRowsPerPage = ref(5);
 const clientSortField = ref('name');
 const clientSortOrder = ref(1);
 
+// Custom sort function for client name (numeric-aware)
+function clientNameSort(a, b) {
+    // Extract trailing number if exists
+    const regex = /^(.*?)(\d+)$/;
+    const aMatch = a.name.match(regex);
+    const bMatch = b.name.match(regex);
+    if (aMatch && bMatch) {
+        // Compare prefix first
+        if (aMatch[1] !== bMatch[1]) {
+            return aMatch[1].localeCompare(bMatch[1]);
+        }
+        // Compare numbers as numbers
+        return parseInt(aMatch[2]) - parseInt(bMatch[2]);
+    }
+    // Fallback to normal string compare
+    return a.name.localeCompare(b.name);
+}
+
 /* =======================
    DETAIL PEKERJAAN LOGIC
 =========================*/
@@ -214,40 +232,51 @@ const updateTotals = () => {
 const fetchClientList = async (page = 0, search = '') => {
     clientLoading.value = true;
     try {
+        // Map PrimeVue sort order to API expectations
+        const sortDirection = clientSortOrder.value === 1 ? 'asc' : 'desc';
+
+        console.log('Fetching clients with params:', {
+            search,
+            page: page + 1,
+            per_page: clientRowsPerPage.value,
+            sortBy: clientSortField.value,
+            sortDirection,
+            status: 'active'
+        });
+
         const response = await apiClient.get('/clients', {
             params: {
                 search: search,
                 page: page + 1,
                 per_page: clientRowsPerPage.value,
                 sortBy: clientSortField.value,
+                // Try different parameter names that your API might expect
                 sortDesc: clientSortOrder.value === -1,
-                status: 'active' // Filter only active clients at API level
+                sortDirection: sortDirection,
+                sort: clientSortField.value,
+                order: sortDirection,
+                status: 'active'
             }
         });
 
         console.log('Client API response:', response.data);
 
-        // Client-side filtering untuk memastikan hanya client aktif yang ditampilkan
-        let clients = response.data.data || [];
+        const clients = response.data.data || [];
 
-        // Filter berdasarkan berbagai kemungkinan format status
-        clients = clients.filter((client) => {
+        const filteredClients = clients.filter((client) => {
             const status = client.status;
-
-            // Jika tidak ada field status, anggap aktif
             if (!status) return true;
-
-            // Convert ke lowercase untuk perbandingan yang konsisten
             const statusLower = typeof status === 'string' ? status.toLowerCase() : status;
-
-            // Filter hanya yang aktif
             return statusLower === 'active' || statusLower === 1 || statusLower === true || statusLower === 'aktif';
         });
 
-        console.log('Filtered clients (active only):', clients);
+        clientList.value = filteredClients;
+        clientTotal.value = response.data.total || response.data.meta?.total || filteredClients.length;
 
-        clientList.value = clients;
-        clientTotal.value = clients.length; // Update total berdasarkan hasil filter
+        console.log('Filtered clients (active only):', filteredClients);
+        console.log('Total records:', clientTotal.value);
+        console.log('Current sort field:', clientSortField.value);
+        console.log('Current sort order:', clientSortOrder.value);
     } catch (e) {
         console.error('Error fetching clients:', e);
         clientList.value = [];
@@ -258,20 +287,83 @@ const fetchClientList = async (page = 0, search = '') => {
 };
 
 const onClientPage = (event) => {
+    console.log('Page changed:', event);
     clientPage.value = event.page;
-    fetchClientList(clientPage.value, clientSearch.value);
+    fetchClientList(event.page, clientSearch.value);
 };
 
-const onClientRowsPerPageChange = (newRows) => {
+const onClientRowsPerPageChange = (event) => {
+    console.log('Rows per page changed:', event);
+    const newRows = typeof event === 'object' ? event.value : event;
     clientRowsPerPage.value = newRows;
-    clientPage.value = 0;
-    fetchClientList(clientPage.value, clientSearch.value);
+    clientPage.value = 0; // Reset to first page
+    fetchClientList(0, clientSearch.value);
 };
-
 const onClientSort = (event) => {
+    console.log('Sort event triggered:', event);
+    console.log('Sort field:', event.sortField);
+    console.log('Sort order:', event.sortOrder);
+
     clientSortField.value = event.sortField;
     clientSortOrder.value = event.sortOrder;
-    fetchClientList(clientPage.value, clientSearch.value);
+
+    // Reset to first page when sorting
+    clientPage.value = 0;
+
+    fetchClientList(0, clientSearch.value);
+};
+
+const fetchClientListAlternative = async (page = 0, search = '') => {
+    clientLoading.value = true;
+    try {
+        // Different possible parameter combinations your API might expect
+        const params = {
+            search: search,
+            page: page + 1,
+            per_page: clientRowsPerPage.value,
+            status: 'active'
+        };
+
+        // Add sorting parameters in different formats
+        if (clientSortField.value) {
+            // Try common parameter naming conventions
+            params.sort_by = clientSortField.value;
+            params.sortBy = clientSortField.value;
+            params.orderBy = clientSortField.value;
+            params.sort = clientSortField.value;
+
+            const isDesc = clientSortOrder.value === -1;
+            params.sort_desc = isDesc;
+            params.sortDesc = isDesc;
+            params.sort_direction = isDesc ? 'desc' : 'asc';
+            params.sortDirection = isDesc ? 'desc' : 'asc';
+            params.order = isDesc ? 'desc' : 'asc';
+            params.direction = isDesc ? 'desc' : 'asc';
+        }
+
+        console.log('API request params:', params);
+
+        const response = await apiClient.get('/clients', { params });
+
+        console.log('Client API response:', response.data);
+
+        const clients = response.data.data || [];
+        const filteredClients = clients.filter((client) => {
+            const status = client.status;
+            if (!status) return true;
+            const statusLower = typeof status === 'string' ? status.toLowerCase() : status;
+            return statusLower === 'active' || statusLower === 1 || statusLower === true || statusLower === 'aktif';
+        });
+
+        clientList.value = filteredClients;
+        clientTotal.value = response.data.total || response.data.meta?.total || filteredClients.length;
+    } catch (e) {
+        console.error('Error fetching clients:', e);
+        clientList.value = [];
+        clientTotal.value = 0;
+    } finally {
+        clientLoading.value = false;
+    }
 };
 
 const onClientRowSelect = (event) => {
@@ -284,8 +376,18 @@ const getClientRowClass = (data) => {
 
 const openClientModal = () => {
     selectedClient.value = null;
+    clientPage.value = 0;
+    clientSearch.value = '';
+    clientSortField.value = 'name';
+    clientSortOrder.value = 1;
     showClientModal.value = true;
-    fetchClientList();
+
+    console.log('Opening client modal with initial sort:', {
+        field: clientSortField.value,
+        order: clientSortOrder.value
+    });
+
+    fetchClientList(0, '');
 };
 
 const closeClientModal = () => {
@@ -838,11 +940,11 @@ onMounted(async () => {
                         <!-- Table Header -->
                         <div class="grid grid-cols-12 bg-gray-50 dark:bg-gray-700 border-b border-gray-300 dark:border-gray-600">
                             <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">No.</div>
+                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Jenis Produk</div>
                             <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Modul</div>
                             <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Qty.</div>
                             <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Satuan</div>
-                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Jenis Produk</div>
-                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Total</div>
+                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Sub Total</div>
                             <div class="col-span-1 p-3 text-center font-medium text-gray-700 dark:text-gray-300">Aksi</div>
                         </div>
 
@@ -850,6 +952,9 @@ onMounted(async () => {
                         <div v-for="(job, idx) in form.details" :key="idx" class="grid grid-cols-12 border-b border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
                             <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 text-center flex items-center justify-center">
                                 {{ idx + 1 }}
+                            </div>
+                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
+                                <Dropdown v-model="job.jenis_produk_id" :options="jenisProdukList" optionLabel="nama" optionValue="id" placeholder="Pilih Jenis" class="w-full" :class="{ 'border-gray-300 dark:border-gray-600': true }" required />
                             </div>
                             <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
                                 <InputText
@@ -876,9 +981,6 @@ onMounted(async () => {
                                     class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800"
                                     required
                                 />
-                            </div>
-                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
-                                <Dropdown v-model="job.jenis_produk_id" :options="jenisProdukList" optionLabel="nama" optionValue="id" placeholder="Pilih Jenis" class="w-full" :class="{ 'border-gray-300 dark:border-gray-600': true }" required />
                             </div>
                             <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
                                 <InputNumber v-model="job.total_manual" :min="0" mode="currency" currency="IDR" locale="id-ID" class="w-full !max-w-full" :inputStyle="{ width: '100%' }" placeholder="Total" @input="updateTotals" />
@@ -1013,7 +1115,7 @@ onMounted(async () => {
         </div>
     </div>
 
-    <!-- Modal Client (keeping original structure) -->
+    <!-- Modal Client-->
     <Dialog v-model:visible="showClientModal" :style="{ width: '800px' }" header="Daftar Client" :modal="true">
         <div>
             <div class="flex justify-between items-center mb-4">
@@ -1027,7 +1129,6 @@ onMounted(async () => {
                 <!-- Search input -->
                 <InputText v-model="clientSearch" placeholder="Search..." class="w-60" />
             </div>
-
             <DataTable
                 :value="clientList"
                 :paginator="true"
@@ -1043,6 +1144,8 @@ onMounted(async () => {
                 :sortField="clientSortField"
                 :sortOrder="clientSortOrder"
                 @sort="onClientSort"
+                :first="clientPage * clientRowsPerPage"
+                removableSort
             >
                 <Column header="No." style="width: 80px">
                     <template #body="slotProps">

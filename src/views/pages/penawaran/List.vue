@@ -234,20 +234,9 @@ const loadData = async () => {
             has_invoice: item.has_invoice || false
         }));
 
-        // Jika tidak ada sorting field yang dipilih, urutkan berdasarkan status
+        // Jika tidak ada sorting field yang dipilih, urutkan berdasarkan tanggal terbaru
         if (!sortField.value) {
-            penawaranData.value.sort((a, b) => {
-                const statusOrder = { draft: 0, release: 1, void: 2 };
-                const orderA = statusOrder[a.status] !== undefined ? statusOrder[a.status] : 3;
-                const orderB = statusOrder[b.status] !== undefined ? statusOrder[b.status] : 3;
-
-                if (orderA !== orderB) {
-                    return orderA - orderB;
-                }
-
-                // Jika status sama, urutkan berdasarkan tanggal (terbaru dulu)
-                return new Date(b.tanggal) - new Date(a.tanggal);
-            });
+            penawaranData.value.sort((a, b) => new Date(b.tanggal) - new Date(a.tanggal));
         }
 
         penawaranTotal.value = res.data.total;

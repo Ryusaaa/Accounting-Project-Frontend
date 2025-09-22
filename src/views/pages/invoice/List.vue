@@ -118,7 +118,7 @@
                                 size="small"
                                 title="Hapus Invoice"
                                 @click="confirmDelete(slotProps.data)"
-                                v-if="hasPermission('invoice.delete') && slotProps.data.is_active && slotProps.data.status !== 'paid'"
+                                v-if="hasPermission('invoice.delete') && slotProps.data.is_active && slotProps.data.status !== 'paid' && slotProps.data.status !== 'void'"
                             />
                         </div>
 
@@ -212,8 +212,8 @@ const toast = useToast();
 const router = useRouter();
 
 // Sorting variables
-const sortField = ref(null);
-const sortOrder = ref(null);
+const sortField = ref('tanggal'); // Default sort by tanggal
+const sortOrder = ref(-1); // -1 for descending, 1 for ascending
 
 const statusOptions = [
     { label: 'Semua', value: null },
@@ -239,13 +239,13 @@ const loadData = async () => {
             search: filters.value ? filters.value.trim() : null,
             status: statusFilter.value || null,
             sort: sortField.value,
-            order: sortOrder.value
+            order: sortOrder.value === 1 ? 'asc' : 'desc' // Convert numeric to string for API
         };
 
         const response = await axios.get('/invoices', { params });
 
-        // Transform and sort the data
-        const transformedData = response.data.data.map((item) => ({
+        // Transform data
+        invoiceData.value = response.data.data.map((item) => ({
             id: item.id,
             tanggal: item.tanggal_terbit,
             no_invoice: item.no_invoice,
@@ -255,25 +255,6 @@ const loadData = async () => {
             status: item.status || 'draft',
             is_active: item.is_active !== undefined ? item.is_active : true
         }));
-
-        // Define status order: draft -> unpaid -> paid -> void
-        const statusOrder = {
-            draft: 1,
-            unpaid: 2,
-            paid: 3,
-            void: 4
-        };
-
-        // Sort the data based on status order
-        invoiceData.value = transformedData.sort((a, b) => {
-            const statusA = statusOrder[a.status] || 999;
-            const statusB = statusOrder[b.status] || 999;
-            if (statusA !== statusB) {
-                return statusA - statusB;
-            }
-            // If status is same, sort by date (newest first)
-            return new Date(b.tanggal) - new Date(a.tanggal);
-        });
 
         invoiceTotal.value = response.data.total;
     } catch (err) {
@@ -291,9 +272,17 @@ const loadData = async () => {
 
 const onSort = (event) => {
     sortField.value = event.sortField;
-    sortOrder.value = event.sortOrder;
+    sortOrder.value = event.sortOrder; // Keep the numeric value (1/-1)
     pagination.value.page = 1;
-    loadData(); // Reload data when sorting changes
+
+    // Convert to asc/desc only when sending to API
+    const params = {
+        ...pagination.value,
+        sort: sortField.value,
+        order: event.sortOrder === 1 ? 'asc' : 'desc'
+    };
+
+    loadData();
     console.log('🔄 Sorting applied:', { field: sortField.value, order: sortOrder.value });
 };
 

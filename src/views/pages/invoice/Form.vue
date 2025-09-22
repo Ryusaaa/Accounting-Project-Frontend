@@ -17,7 +17,7 @@
                 <!-- Basic Information Card -->
                 <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
                     <h3 class="font-medium text-gray-900 dark:text-gray-100 mb-4">Informasi Dasar</h3>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <!-- Tanggal Terbit -->
                         <div class="flex flex-col space-y-2">
                             <label class="required font-medium text-sm">Tanggal Terbit</label>
@@ -45,9 +45,13 @@
                                 optionLabel="nama_termin"
                                 optionValue="id"
                                 placeholder="Pilih termin"
-                                class="w-full"
                                 :disabled="!form.penawaran_number || !selectedPenawaranTermins.length"
-                                @change="(e) => console.log('Termin selected:', e)"
+                                @change="
+                                    (e) => {
+                                        console.log('Termin selected:', e);
+                                        form.value.penawaran_termin_id = e.value;
+                                    }
+                                "
                             />
                             <span v-if="fieldErrors.termin" class="text-red-500 text-xs">{{ fieldErrors.termin }}</span>
                             <small v-if="!selectedPenawaranTermins.length && form.penawaran_number" class="text-gray-500 dark:text-gray-400 text-xs"> Tidak ada termin tersedia pada penawaran ini </small>
@@ -182,10 +186,10 @@
                             <!-- Table Header -->
                             <div class="grid grid-cols-12 bg-gray-50 dark:bg-gray-700 border-b border-gray-300 dark:border-gray-600">
                                 <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">No.</div>
+                                <div class="col-span-3 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Jenis Produk</div>
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Produk & Layanan</div>
                                 <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Qty.</div>
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Satuan</div>
-                                <div class="col-span-3 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Jenis Produk</div>
                                 <div class="col-span-3 p-3 text-center font-medium text-gray-700 dark:text-gray-300">Total</div>
                             </div>
 
@@ -193,6 +197,18 @@
                             <div v-for="(item, idx) in form.faktur_kerja" :key="idx" class="grid grid-cols-12 border-b border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
                                 <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 text-center flex items-center justify-center">
                                     {{ idx + 1 }}
+                                </div>
+                                <div class="col-span-3 p-3 border-r border-gray-300 dark:border-gray-600">
+                                    <Dropdown
+                                        v-model="item.jenis_produk_id"
+                                        :options="jenisProdukList"
+                                        optionLabel="nama"
+                                        optionValue="id"
+                                        placeholder="Pilih Jenis"
+                                        class="w-full"
+                                        @change="(e) => handleJenisProdukChange(e.value, idx)"
+                                        :key="`jenis-produk-${idx}`"
+                                    />
                                 </div>
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
                                     <div class="w-full">
@@ -231,18 +247,6 @@
                                         />
                                     </div>
                                 </div>
-                                <div class="col-span-3 p-3 border-r border-gray-300 dark:border-gray-600">
-                                    <Dropdown
-                                        v-model="item.jenis_produk_id"
-                                        :options="jenisProdukList"
-                                        optionLabel="nama"
-                                        optionValue="id"
-                                        placeholder="Pilih Jenis"
-                                        class="w-full"
-                                        @change="(e) => handleJenisProdukChange(e.value, idx)"
-                                        :key="`jenis-produk-${idx}`"
-                                    />
-                                </div>
 
                                 <div class="col-span-3 p-3">
                                     <div class="w-full">
@@ -251,7 +255,11 @@
                                             placeholder="0"
                                             class="!w-full"
                                             :min="0"
-                                            mode="decimal"
+                                            mode="currency"
+                                            currency="IDR"
+                                            locale="id-ID"
+                                            :minFractionDigits="2"
+                                            :maxFractionDigits="2"
                                             :step="1000"
                                             :readonly="!!form.penawaran_number"
                                             inputClass="!w-full !text-right !text-sm !border !border-gray-300 dark:!border-gray-600 !rounded !px-3 !py-2"
@@ -426,6 +434,19 @@ import InputText from 'primevue/inputtext';
 import Textarea from 'primevue/textarea';
 import Toast from 'primevue/toast';
 
+// Helper function to filter available termins
+const filterAvailableTermins = (termins, currentTerminId = null) => {
+    if (!Array.isArray(termins)) return [];
+    return termins.filter((termin) => {
+        // If termin is not invoiced, show it
+        if (!termin.is_invoiced) return true;
+        // If we're editing and this is the current termin, show it
+        if (currentTerminId && termin.id === currentTerminId) return true;
+        // Otherwise, don't show invoiced termins
+        return false;
+    });
+};
+
 // Helper function to map penawaran details to faktur_kerja items
 const mapPenawaranDetailToFakturKerja = (detail) => {
     console.log('Mapping detail from penawaran:', detail);
@@ -469,6 +490,7 @@ const form = ref({
     tanggal_terbit: new Date(), // Set default to today
     penawaran_number: '',
     termin: '',
+    penawaran_termin_id: null, // Added for backend submission
     client_name: '',
     client_address: '',
     pic_name: '',
@@ -579,15 +601,28 @@ const handleJatuhTempoTypeChange = () => {
 watch(
     () => form.value.termin,
     (newVal, oldVal) => {
-        console.log('Termin changed:', {
-            newVal,
-            oldVal,
-            selectedTermin: selectedPenawaranTermins.value.find((t) => t.id === newVal),
-            allTermins: selectedPenawaranTermins.value
-        });
+        // Handle termin_id updates
+        if (newVal && typeof newVal === 'object' && 'id' in newVal) {
+            form.value.penawaran_termin_id = newVal.id;
+        } else if (typeof newVal === 'number') {
+            form.value.penawaran_termin_id = newVal;
+        } else {
+            form.value.penawaran_termin_id = null;
+        }
+
+        // Clear any termin-related errors
         if (newVal && fieldErrors.value.termin) {
             delete fieldErrors.value.termin;
         }
+
+        // Log the complete state change
+        console.log('Termin changed:', {
+            newVal,
+            oldVal,
+            penawaran_termin_id: form.value.penawaran_termin_id,
+            selectedTermin: selectedPenawaranTermins.value.find((t) => t.id === (typeof newVal === 'object' ? newVal.id : newVal)),
+            allTermins: selectedPenawaranTermins.value
+        });
     }
 );
 
@@ -1042,10 +1077,11 @@ async function onPenawaranSelect(e) {
             }
         }
 
-        // Update termins list
-        selectedPenawaranTermins.value = Array.isArray(detailPenawaran.termins) ? detailPenawaran.termins : [];
+        // Update termins list - filter out already invoiced termins
+        selectedPenawaranTermins.value = filterAvailableTermins(detailPenawaran.termins, form.value.termin);
+        console.log('Filtered termins:', selectedPenawaranTermins.value);
 
-        // Update form dengan data penawaran
+        // Update form dengan data penawaran termasuk nilai diskon
         form.value = {
             ...form.value,
             penawaran_number: detailPenawaran.no_surat || '',
@@ -1057,6 +1093,8 @@ async function onPenawaranSelect(e) {
             tipe_jatuh_tempo: detailPenawaran.tipe_jatuh_tempo || 'hari',
             jatuh_tempo: detailPenawaran.jatuh_tempo_days || detailPenawaran.jatuh_tempo_date || null,
             client_id: detailPenawaran.client?.id || null,
+            discount_type: detailPenawaran.discount_type || 'percentage',
+            discount_value: parseFloat(detailPenawaran.discount_value) || 0,
             faktur_kerja: Array.isArray(detailPenawaran.details)
                 ? detailPenawaran.details.map((d) => {
                       console.log('Processing detail item:', d);
@@ -1114,6 +1152,8 @@ async function onPenawaranSelect(e) {
 async function confirmPenawaran() {
     if (!selectedPenawaran.value) return;
     try {
+        console.log('Confirming penawaran selection...');
+
         // Fetch detail penawaran termasuk termins
         const response = await axios.get(`/penawarans/${selectedPenawaran.value.id}`);
         const detailPenawaran = response.data;
@@ -1129,14 +1169,15 @@ async function confirmPenawaran() {
             }
         }
 
-        // Update termins list
-        selectedPenawaranTermins.value = Array.isArray(detailPenawaran.termins) ? detailPenawaran.termins : [];
+        // Update termins list - filter out already invoiced termins
+        selectedPenawaranTermins.value = filterAvailableTermins(detailPenawaran.termins, form.value.termin);
+        console.log('Filtered termins:', selectedPenawaranTermins.value);
 
-        // FIXED: Update form dengan data penawaran - ensure jenis_produk_id is preserved
+        // Update form dengan data penawaran termasuk nilai diskon
         form.value = {
             ...form.value,
             penawaran_number: detailPenawaran.no_surat || '',
-            termin: detailPenawaran.termins?.[0]?.id || null, // Use termin ID instead of name
+            termin: selectedPenawaranTermins.value?.[0]?.id || null, // Use ID from filtered termins
             client_name: detailPenawaran.client?.name || '',
             client_address: clientAddress || detailPenawaran.client_address || '',
             pic_name: detailPenawaran.pic_name || '',
@@ -1145,6 +1186,8 @@ async function confirmPenawaran() {
             tipe_jatuh_tempo: detailPenawaran.tipe_jatuh_tempo || 'hari',
             jatuh_tempo: detailPenawaran.jatuh_tempo_days || detailPenawaran.jatuh_tempo_date || null,
             client_id: detailPenawaran.client?.id || null,
+            discount_type: detailPenawaran.discount_type || 'percentage',
+            discount_value: parseFloat(detailPenawaran.discount_value) || 0,
             faktur_kerja: Array.isArray(detailPenawaran.details)
                 ? detailPenawaran.details.map((d) => {
                       console.log('Processing penawaran detail for faktur_kerja:', d);
