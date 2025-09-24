@@ -17,9 +17,9 @@ const router = useRouter();
 const productType = ref({});
 const deleteDialog = ref(false);
 
-// Sorting variables
-const sortField = ref('nama');
-const sortOrder = ref(1); // 1 for ascending, -1 for descending
+// Sorting variables - ubah default sorting untuk data terbaru di atas
+const sortField = ref('created_at'); // gunakan created_at karena lebih akurat
+const sortOrder = ref(-1); // -1 untuk descending (terbaru di atas)
 
 const getData = async () => {
     loading.value = true;
@@ -28,11 +28,38 @@ const getData = async () => {
             search: filters.value,
             active: true,
             page: pagination.value.page,
-            per_page: pagination.value.rows
+            per_page: pagination.value.rows,
+            // Pastikan parameter sorting dikirim dengan format yang benar
+            sort_by: sortField.value, // atau bisa sort_field tergantung backend
+            sort_order: sortOrder.value === 1 ? 'asc' : 'desc',
+            // Alternatif format lain yang mungkin digunakan backend:
+            order_by: sortField.value,
+            order: sortOrder.value === 1 ? 'asc' : 'desc'
         };
 
+        console.log('Sending params:', params); // Debug log
         const response = await apiClient.get('/jenis-produk', { params });
-        productTypeData.value = response?.data?.data || [];
+        console.log('Response data:', response?.data); // Debug log
+
+        let data = response?.data?.data || [];
+
+        // Jika backend tidak mendukung sorting, lakukan sorting di frontend
+        if (sortField.value === 'created_at' || sortField.value === 'id') {
+            data = data.sort((a, b) => {
+                const aValue = sortField.value === 'created_at' ? new Date(a.created_at) : a.id;
+                const bValue = sortField.value === 'created_at' ? new Date(b.created_at) : b.id;
+
+                if (sortOrder.value === -1) {
+                    // descending
+                    return bValue > aValue ? 1 : -1;
+                } else {
+                    // ascending
+                    return aValue > bValue ? 1 : -1;
+                }
+            });
+        }
+
+        productTypeData.value = data;
         productTypeTotal.value = response?.data?.total || 0;
     } catch (error) {
         toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal memuat data Jenis Produk', life: 3000 });

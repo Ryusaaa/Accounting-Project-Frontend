@@ -54,14 +54,19 @@
             <!-- Modal Parent COA -->
             <Dialog v-model:visible="showParentModal" :style="{ width: '800px' }" header="Daftar COA" :modal="true">
                 <div>
-                    <div class="flex justify-end mb-4">
+                    <div class="flex justify-between items-center mb-4">
+                        <div class="flex items-center gap-2">
+                            <span>Show</span>
+                            <Dropdown v-model="rowsPerPage" :options="rowsPerPageOptions" class="w-20" @change="onRowsPerPageChange" />
+                            <span>entries</span>
+                        </div>
                         <InputText v-model="parentSearch" placeholder="Search..." class="w-60" />
                     </div>
 
                     <DataTable
                         :value="parentList"
                         :paginator="true"
-                        :rows="5"
+                        :rows="rowsPerPage"
                         :totalRecords="parentTotal"
                         :loading="parentLoading"
                         @page="onParentPage"
@@ -111,6 +116,7 @@
 
 <script setup>
 import apiClient from '@/axios';
+import Dropdown from 'primevue/dropdown';
 import InputNumber from 'primevue/inputnumber';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
@@ -139,6 +145,10 @@ const selectedParent = ref(null);
 // Sorting variables
 const sortField = ref('code');
 const sortOrder = ref(1); // 1 for ascending, -1 for descending
+
+// Rows per page options and state
+const rowsPerPageOptions = ref([5, 10, 25, 50]);
+const rowsPerPage = ref(5);
 
 const formErrors = ref({});
 const router = useRouter();
@@ -194,6 +204,11 @@ const validateForm = async () => {
    PARENT MODAL LOGIC
 =========================*/
 
+const onRowsPerPageChange = () => {
+    parentPage.value = 0; // Reset to first page
+    fetchParentList(0, parentSearch.value);
+};
+
 const fetchParentList = async (page = 0, search = '') => {
     parentLoading.value = true;
     try {
@@ -202,7 +217,7 @@ const fetchParentList = async (page = 0, search = '') => {
             params: {
                 search: search,
                 page: page + 1,
-                rows: 5,
+                rows: rowsPerPage.value,
                 active: 1,
                 sortBy: sortField.value,
                 sortDesc: sortOrder.value === -1

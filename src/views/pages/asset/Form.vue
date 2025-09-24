@@ -23,7 +23,7 @@
                             <InputText id="asset_group" v-model="assetGroupName" placeholder="Pilih Golongan Asset" readonly class="flex-1" />
                             <Button icon="pi pi-search" @click="openAssetGroupModal" />
                         </div>
-                        <p v-if="formErrors.asset_group_id" class="text-red-500 text-sm">{{ formErrors.asset_group_id }}</p>
+                        <p v-if="formErrors.golongan_asset_id" class="text-red-500 text-sm">{{ formErrors.golongan_asset_id }}</p>
                     </div>
 
                     <!-- Kode Asset -->
@@ -72,14 +72,19 @@
             <!-- Modal Golongan Asset -->
             <Dialog v-model:visible="showAssetGroupModal" :style="{ width: '800px' }" header="Daftar Golongan Asset" :modal="true">
                 <div>
-                    <div class="flex justify-end mb-4">
+                    <div class="flex justify-between items-center mb-4">
+                        <div class="flex items-center gap-2">
+                            <span>Show</span>
+                            <Dropdown v-model="rowsPerPage" :options="rowsPerPageOptions" class="w-20" @change="onRowsPerPageChange" />
+                            <span>entries</span>
+                        </div>
                         <InputText v-model="assetGroupSearch" placeholder="Search..." class="w-60" />
                     </div>
 
                     <DataTable
                         :value="assetGroupList"
                         :paginator="true"
-                        :rows="5"
+                        :rows="rowsPerPage"
                         :totalRecords="assetGroupTotal"
                         :loading="assetGroupLoading"
                         @page="onAssetGroupPage"
@@ -130,6 +135,7 @@
 <script setup>
 import apiClient from '@/axios';
 import Calendar from 'primevue/calendar';
+import Dropdown from 'primevue/dropdown';
 import InputNumber from 'primevue/inputnumber';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
@@ -140,7 +146,7 @@ const form = ref({
     golongan_asset_id: null,
     kode_asset: '',
     nama_asset: '',
-    tanggal_perolehan: null,
+    tanggal_perolehan: new Date(), // Set default to today
     umur_asset: null,
     nilai_perolehan: null
 });
@@ -157,6 +163,10 @@ const assetGroupTotal = ref(0);
 const assetGroupLoading = ref(false);
 const assetGroupPage = ref(0);
 const selectedAssetGroup = ref(null);
+
+// Rows per page options
+const rowsPerPage = ref(5);
+const rowsPerPageOptions = ref([5, 10, 25, 50]);
 
 // Sorting variables
 const sortField = ref('kode');
@@ -193,15 +203,36 @@ const validateForm = async () => {
         if (existingCodes.value.includes(form.value.kode_asset.trim()) && (!id || form.value.kode_asset.trim() !== originalCode.value)) {
             formErrors.value.kode_asset = 'Kode Asset sudah digunakan, silakan pilih kode lain.';
             errorMessage.value = 'Kode Asset sudah digunakan, silakan pilih kode lain.';
+            toast.add({
+                severity: 'error',
+                summary: 'Error!',
+                detail: 'Kode Asset sudah digunakan, silakan pilih kode lain.',
+                life: 3000
+            });
             return false;
         }
         return true;
     } catch (err) {
         const errors = {};
+        const missingFields = [];
+
         err.inner.forEach((error) => {
             errors[error.path] = error.message;
+            missingFields.push(error.message);
         });
+
         formErrors.value = errors;
+
+        // Show toast for each validation error
+        missingFields.forEach((message) => {
+            toast.add({
+                severity: 'error',
+                summary: 'Validasi Error!',
+                detail: message,
+                life: 3000
+            });
+        });
+
         return false;
     }
 };
@@ -210,6 +241,11 @@ const validateForm = async () => {
    ASSET GROUP MODAL LOGIC
 =========================*/
 
+const onRowsPerPageChange = () => {
+    assetGroupPage.value = 0; // Reset to first page
+    fetchAssetGroupList(0, assetGroupSearch.value);
+};
+
 const fetchAssetGroupList = async (page = 0, search = '') => {
     assetGroupLoading.value = true;
     try {
@@ -217,7 +253,7 @@ const fetchAssetGroupList = async (page = 0, search = '') => {
             params: {
                 search: search,
                 page: page + 1,
-                rows: 5,
+                rows: rowsPerPage.value,
                 active: 1,
                 sortBy: sortField.value,
                 sortDesc: sortOrder.value === -1

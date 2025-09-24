@@ -30,6 +30,17 @@
                         <p v-if="formErrors.name" class="text-red-500 text-sm">{{ formErrors.name }}</p>
                     </div>
                 </div>
+
+                <!-- Row 2: Status -->
+                <div class="flex gap-6">
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="status">Status</label>
+                        <ToggleSwitch v-model="form.status" />
+                        <span class="font-medium" :class="form.status ? 'text-green-500' : 'text-red-500'">
+                            {{ form.status ? 'Aktif' : 'Tidak Aktif' }}
+                        </span>
+                    </div>
+                </div>
             </div>
 
             <!-- Footer -->
@@ -43,6 +54,7 @@
 
 <script setup>
 import apiClient from '@/axios';
+import ToggleSwitch from 'primevue/inputswitch';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -50,7 +62,8 @@ import * as yup from 'yup';
 
 const form = ref({
     code: '',
-    name: ''
+    name: '',
+    status: true
 });
 
 // Daftar kode golongan untuk validasi duplikat
@@ -112,7 +125,7 @@ const handleSubmit = async () => {
         const payload = {
             kode: form.value.code,
             nama_golongan: form.value.name,
-            is_active: true
+            is_active: form.value.status
         };
 
         let response;
@@ -180,6 +193,7 @@ const loadAsset = async () => {
             // Sesuaikan dengan struktur data yang benar dari API
             form.value.code = data.kode || data.code || '';
             form.value.name = data.nama_golongan || data.name || '';
+            form.value.status = data.is_active !== undefined ? data.is_active : true;
 
             // Simpan kode asli untuk pengecualian edit
             originalCode.value = data.kode || data.code || '';

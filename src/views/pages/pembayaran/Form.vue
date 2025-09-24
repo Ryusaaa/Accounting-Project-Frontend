@@ -171,14 +171,19 @@
     <!-- Modal Invoice -->
     <Dialog v-model:visible="showInvoiceModal" :style="{ width: '1000px' }" header="Daftar Invoice" :modal="true">
         <div>
-            <div class="flex justify-end mb-4">
+            <div class="flex justify-between items-center mb-4">
+                <div class="flex items-center gap-2">
+                    <span>Show</span>
+                    <Dropdown v-model="invoiceRowsPerPage" :options="rowsPerPageOptions" class="w-20" @change="onInvoiceRowsPerPageChange" />
+                    <span>entries</span>
+                </div>
                 <InputText v-model="invoiceSearch" placeholder="Search..." class="w-60" />
             </div>
 
             <DataTable
                 :value="invoiceList"
                 :paginator="true"
-                :rows="5"
+                :rows="invoiceRowsPerPage"
                 :totalRecords="invoiceTotal"
                 :loading="invoiceLoading"
                 @page="onInvoicePage"
@@ -297,14 +302,19 @@
     <!-- Modal COA -->
     <Dialog v-model:visible="showCoaModal" :style="{ width: '800px' }" header="Pilih COA" :modal="true">
         <div>
-            <div class="flex justify-end mb-4">
+            <div class="flex justify-between items-center mb-4">
+                <div class="flex items-center gap-2">
+                    <span>Show</span>
+                    <Dropdown v-model="coaRowsPerPage" :options="rowsPerPageOptions" class="w-20" @change="onCoaRowsPerPageChange" />
+                    <span>entries</span>
+                </div>
                 <InputText v-model="coaSearch" placeholder="Search..." class="w-60" />
             </div>
 
             <DataTable
                 :value="coaList"
                 :paginator="true"
-                :rows="5"
+                :rows="coaRowsPerPage"
                 :totalRecords="coaTotal"
                 :loading="coaLoading"
                 @page="onCoaPage"
@@ -362,6 +372,7 @@ import Calendar from 'primevue/calendar';
 import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
 import Dialog from 'primevue/dialog';
+import Dropdown from 'primevue/dropdown';
 import FileUpload from 'primevue/fileupload';
 import InputNumber from 'primevue/inputnumber';
 import InputText from 'primevue/inputtext';
@@ -464,6 +475,11 @@ const selectedInvoiceModal = ref(null);
 const sortField = ref('tanggal_invoice');
 const sortOrder = ref(-1); // -1 for desc, 1 for asc
 
+// Rows per page options and states
+const rowsPerPageOptions = ref([5, 10, 25, 50]);
+const invoiceRowsPerPage = ref(5);
+const coaRowsPerPage = ref(5);
+
 // === Computed untuk perhitungan otomatis ===
 const totalInvoiceAmount = computed(() => {
     if (!selectedInvoice.value) return 0;
@@ -532,6 +548,11 @@ const removePreview = () => {
 };
 
 // === Modal Invoice Functions ===
+const onInvoiceRowsPerPageChange = () => {
+    invoicePage.value = 0; // Reset to first page
+    fetchInvoiceList(0, invoiceSearch.value);
+};
+
 const fetchInvoiceList = async (page = 0, search = '') => {
     invoiceLoading.value = true;
     try {
@@ -539,7 +560,7 @@ const fetchInvoiceList = async (page = 0, search = '') => {
         const params = {
             search: search,
             page: page + 1,
-            per_page: 5,
+            per_page: invoiceRowsPerPage.value,
             sort: sortField.value,
             order: sortOrder.value === 1 ? 'asc' : 'desc',
             with: ['pembayaran'],
@@ -956,13 +977,18 @@ const submitForm = async () => {
 };
 
 // === COA Modal Functions ===
+const onCoaRowsPerPageChange = () => {
+    coaPage.value = 0; // Reset to first page
+    fetchCoaList(0, coaSearch.value);
+};
+
 const fetchCoaList = async (page = 0, search = '') => {
     coaLoading.value = true;
     try {
         const params = {
             search,
             page: page + 1,
-            rows: 5,
+            rows: coaRowsPerPage.value,
             sortBy: coaSortField.value,
             sortDesc: coaSortOrder.value === -1,
             active: true // Only show active accounts
