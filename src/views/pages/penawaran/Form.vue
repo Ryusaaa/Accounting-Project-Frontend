@@ -48,7 +48,7 @@ const fetchJenisProduk = async () => {
 
 const form = ref({
     type: 'DIM',
-    no_surat: '', // Nomor surat lengkap (e.g., DIM/PN/001/IX/2025)
+    no_surat: null, // Nomor surat lengkap (e.g., DIM/PN/001/IX/2025)
     number: '', // Bisa sama dengan no_surat atau format lain
     perihal: '',
     lampiran: '',
@@ -809,7 +809,12 @@ onMounted(async () => {
                         <!-- No Surat -->
                         <div class="flex flex-col">
                             <label class="mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">No Surat</label>
-                            <InputText v-model="form.no_surat" placeholder="No. Surat" class="w-full" :readonly="!!id" />
+                            <template v-if="id">
+                                <InputText v-model="form.no_surat" placeholder="No. Surat" class="w-full" readonly />
+                            </template>
+                            <template v-else>
+                                <InputNumber v-model="form.no_surat" placeholder="No. Surat" class="w-full" useGrouping="false" :maxFractionDigits="0" :showButtons="false" :placeholder="''" />
+                            </template>
                             <small class="text-gray-500 dark:text-gray-400 mt-1 text-xs">{{ id ? '' : 'Generate otomatis jika dikosongkan.' }}</small>
                         </div>
 

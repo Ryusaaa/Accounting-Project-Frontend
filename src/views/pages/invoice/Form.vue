@@ -658,12 +658,43 @@ onMounted(async () => {
         try {
             const res = await axios.get(`/penawarans/${penawaranIdFromQuery}`);
             const penawaran = res.data;
+
+            // Get client address from both possible sources
+            let clientAddress = '';
+            if (route.query.client_address) {
+                clientAddress = route.query.client_address;
+            } else if (penawaran.client?.address) {
+                clientAddress = penawaran.client.address;
+            } else if (penawaran.client_address) {
+                clientAddress = penawaran.client_address;
+            }
+
+            console.log('Client address from query:', route.query.client_address);
+            console.log('Client address from API:', penawaran.client?.address || penawaran.client_address);
+            console.log('Final client address:', clientAddress);
+
+            // Parse termins data from query if available
+            let termins = [];
+            try {
+                if (route.query.termins) {
+                    termins = JSON.parse(route.query.termins);
+                }
+            } catch (e) {
+                console.error('Error parsing termins from query:', e);
+            }
+
+            // Update available termins list
+            selectedPenawaranTermins.value = filterAvailableTermins(termins.length > 0 ? termins : penawaran.termins);
+
+            // Set the first available termin as selected if any
+            const defaultTermin = selectedPenawaranTermins.value.length > 0 ? selectedPenawaranTermins.value[0].id : null;
+
             form.value = {
                 ...form.value,
                 penawaran_number: penawaran.no_surat || '',
-                termin: penawaran.termins?.[0]?.nama_termin || '',
+                termin: defaultTermin, // Set the termin ID directly
                 client_name: penawaran.client?.name || '',
-                client_address: penawaran.client_address || penawaran.client?.address || '',
+                client_address: clientAddress, // Use the determined client address
                 pic_name: penawaran.pic_name || '',
                 pic_phone: penawaran.pic_phone || '',
                 faktur_kerja: Array.isArray(penawaran.details)

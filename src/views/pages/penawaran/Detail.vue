@@ -393,25 +393,51 @@ const grandTotal = computed(() => {
     return subtotalAfterDiscount.value + ppnValue.value;
 });
 
-const createInvoice = () => {
+const createInvoice = async () => {
     if (!data.value) return;
 
     isCreatingInvoice.value = true;
 
+    let clientAddress = data.value.client_address;
+
+    // If we don't have address but have client ID, try to fetch it
+    if (!clientAddress && data.value.client?.id) {
+        try {
+            const clientResponse = await apiClient.get(`/clients/${data.value.client.id}`);
+            clientAddress = clientResponse.data.domisili || clientResponse.data.address || '';
+            console.log('Fetched client address for invoice:', clientAddress);
+        } catch (err) {
+            console.error('Error fetching client details for invoice:', err);
+        }
+    }
+
+    // Log all possible sources of address
+    console.log('Address sources:', {
+        'data.value.client_address': data.value.client_address,
+        'data.value.client?.address': data.value.client?.address,
+        'fetched clientAddress': clientAddress
+    });
+
+    // Prepare the query parameters with the best available address
+    const queryParams = {
+        penawaran_id: data.value.id,
+        from: 'penawaran_detail',
+        client_address: clientAddress || data.value.client_address || data.value.client?.address || '',
+        termins: JSON.stringify(data.value.termins || [])
+    };
+
+    console.log('Final client address being passed:', queryParams.client_address);
+
+    // Navigate to invoice creation with query params
     router
         .push({
             name: 'invoice_add',
-            query: {
-                penawaran_id: data.value.id,
-                from: 'penawaran_detail'
-            }
+            query: queryParams
         })
         .then(() => {
-            // Scroll ke atas setelah navigasi
             window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
         });
 
-    // Reset loading state after a short delay (router navigation)
     setTimeout(() => {
         isCreatingInvoice.value = false;
     }, 500);
@@ -498,14 +524,31 @@ const loadData = async () => {
     try {
         const response = await apiClient.get(`/penawarans/${id}`);
         const resData = response.data;
+
+        // Try to get client address if we have client ID
+        let clientAddress = '';
+        if (resData.client?.id) {
+            try {
+                const clientResponse = await apiClient.get(`/clients/${resData.client.id}`);
+                clientAddress = clientResponse.data.domisili || clientResponse.data.address || '';
+                console.log('Fetched client address:', clientAddress);
+            } catch (err) {
+                console.error('Error fetching client details:', err);
+            }
+        }
+
         data.value = {
             ...resData,
             client_name: resData.client?.name || resData.client_name || '-',
+            client_address: clientAddress || resData.client?.address || resData.client_address || '',
             tasks: resData.tasks || [],
             details: resData.details || [],
             termins: resData.termins || []
         };
+
+        console.log('Loaded data with client address:', data.value.client_address);
     } catch (error) {
+        console.error('Error loading penawaran:', error);
         errorMessage.value = 'Gagal memuat data penawaran';
         router.push({ name: 'penawaran_list' });
     }

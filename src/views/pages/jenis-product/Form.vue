@@ -20,6 +20,30 @@
                     <InputText id="nama" v-model="form.nama" placeholder="Nama Jenis Produk" />
                     <p v-if="formErrors.nama" class="text-red-500 text-sm mb-4">{{ formErrors.nama }}</p>
                 </div>
+
+                <!-- Status Toggle -->
+                <div class="flex flex-col gap-2 w-8/12">
+                    <label class="font-medium">Status</label>
+                    <div class="flex items-center gap-3">
+                        <button
+                            type="button"
+                            @click="toggleStatus"
+                            :disabled="processing"
+                            :class="[
+                                'relative inline-flex h-6 w-11 items-center rounded-full transition-all duration-300 ease-in-out transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500',
+                                form.status === 'active' ? 'bg-green-500 hover:bg-green-600 shadow-lg shadow-green-200' : 'bg-red-500 hover:bg-red-600 shadow-lg shadow-red-200',
+                                processing ? 'opacity-75 cursor-not-allowed' : 'cursor-pointer hover:shadow-xl'
+                            ]"
+                        >
+                            <span :class="['inline-block h-4 w-4 transform rounded-full bg-white transition-all duration-300 ease-in-out', form.status === 'active' ? 'translate-x-6' : 'translate-x-1']" />
+                        </button>
+                        <span class="text-sm font-medium">
+                            <span v-if="processing" class="text-gray-500 animate-pulse">Updating...</span>
+                            <span v-else-if="form.status === 'active'" class="text-green-600 font-semibold">Active</span>
+                            <span v-else class="text-red-600 font-semibold">Inactive</span>
+                        </span>
+                    </div>
+                </div>
             </div>
 
             <!-- Footer -->
@@ -39,7 +63,8 @@ import { useRoute, useRouter } from 'vue-router';
 import * as yup from 'yup';
 
 const form = ref({
-    nama: ''
+    nama: '',
+    status: 'active' // Default to active
 });
 
 const formErrors = ref({});
@@ -58,6 +83,12 @@ const getSchema = () =>
     yup.object({
         nama: yup.string().required('Nama jenis produk harus di isi').max(100, 'Nama jenis produk maksimal 100 karakter')
     });
+
+const toggleStatus = () => {
+    if (!processing.value) {
+        form.value.status = form.value.status === 'active' ? 'inactive' : 'active';
+    }
+};
 
 const validateForm = async () => {
     try {
@@ -90,7 +121,7 @@ const handleSubmit = async () => {
         // Prepare payload
         const payload = {
             nama: form.value.nama,
-            is_active: true
+            status: form.value.status
         };
 
         let response;
@@ -151,6 +182,7 @@ const loadProductType = async () => {
         if (response.status === 200) {
             const data = response.data;
             form.value.nama = data.nama;
+            form.value.status = data.status || 'active';
         }
     } catch (error) {
         console.error('Error loading Jenis Produk:', error);
@@ -168,3 +200,25 @@ onMounted(() => {
     if (id) loadProductType();
 });
 </script>
+
+<style scoped>
+/* Enhanced button animations */
+button:not(:disabled):hover {
+    transform: translateY(-1px);
+}
+
+button:not(:disabled):active {
+    transform: translateY(0);
+}
+
+/* Custom shadow effects */
+.shadow-green-200 {
+    --tw-shadow: 0 10px 15px -3px rgba(34, 197, 94, 0.2), 0 4px 6px -2px rgba(34, 197, 94, 0.1);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+
+.shadow-red-200 {
+    --tw-shadow: 0 10px 15px -3px rgba(239, 68, 68, 0.2), 0 4px 6px -2px rgba(239, 68, 68, 0.1);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+</style>

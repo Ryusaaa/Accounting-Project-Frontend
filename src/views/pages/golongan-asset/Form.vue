@@ -35,10 +35,18 @@
                 <div class="flex gap-6">
                     <div class="flex flex-col gap-2 w-1/2">
                         <label for="status">Status</label>
-                        <ToggleSwitch v-model="form.status" />
-                        <span class="font-medium" :class="form.status ? 'text-green-500' : 'text-red-500'">
-                            {{ form.status ? 'Aktif' : 'Tidak Aktif' }}
-                        </span>
+                        <div class="flex items-center gap-3">
+                            <div
+                                class="relative inline-flex h-6 w-11 items-center rounded-full transition-all duration-300 cursor-pointer"
+                                :class="form.status === 'active' ? 'bg-green-500' : 'bg-red-500'"
+                                @click="form.status = form.status === 'active' ? 'inactive' : 'active'"
+                            >
+                                <div class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-200 ease-in-out" :class="form.status === 'active' ? 'translate-x-6' : 'translate-x-1'"></div>
+                            </div>
+                            <span class="font-medium" :class="form.status === 'active' ? 'text-green-600' : 'text-red-600'">
+                                {{ form.status === 'active' ? 'Active' : 'Inactive' }}
+                            </span>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -54,7 +62,6 @@
 
 <script setup>
 import apiClient from '@/axios';
-import ToggleSwitch from 'primevue/inputswitch';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -63,7 +70,7 @@ import * as yup from 'yup';
 const form = ref({
     code: '',
     name: '',
-    status: true
+    status: 'active'
 });
 
 // Daftar kode golongan untuk validasi duplikat
@@ -121,17 +128,25 @@ const handleSubmit = async () => {
             return;
         }
 
-        // Prepare payload
-        const payload = {
-            kode: form.value.code,
-            nama_golongan: form.value.name,
-            is_active: form.value.status
-        };
-
         let response;
         if (id) {
+            // Update basic info
+            const payload = {
+                kode: form.value.code,
+                nama_golongan: form.value.name
+            };
             response = await apiClient.put(`/golongan-assets/${id}`, payload);
+
+            // Update status menggunakan endpoint khusus
+            const statusEndpoint = form.value.status === 'active' ? 'set-active' : 'set-inactive';
+            await apiClient.patch(`/golongan-assets/${id}/${statusEndpoint}`);
         } else {
+            // Untuk data baru, kirim semua data termasuk status
+            const payload = {
+                kode: form.value.code,
+                nama_golongan: form.value.name,
+                status: form.value.status
+            };
             response = await apiClient.post('/golongan-assets', payload);
         }
 
@@ -193,7 +208,7 @@ const loadAsset = async () => {
             // Sesuaikan dengan struktur data yang benar dari API
             form.value.code = data.kode || data.code || '';
             form.value.name = data.nama_golongan || data.name || '';
-            form.value.status = data.is_active !== undefined ? data.is_active : true;
+            form.value.status = data.status || 'active';
 
             // Simpan kode asli untuk pengecualian edit
             originalCode.value = data.kode || data.code || '';

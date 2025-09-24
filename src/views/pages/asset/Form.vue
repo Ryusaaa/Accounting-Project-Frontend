@@ -259,8 +259,10 @@ const fetchAssetGroupList = async (page = 0, search = '') => {
                 sortDesc: sortOrder.value === -1
             }
         });
-        assetGroupList.value = response.data.data || [];
-        assetGroupTotal.value = response.data.total || assetGroupList.value.length;
+        // Only show active status items
+        const filteredData = (response.data.data || []).filter((item) => item.status === 'active');
+        assetGroupList.value = filteredData;
+        assetGroupTotal.value = filteredData.length;
     } catch (e) {
         assetGroupList.value = [];
         assetGroupTotal.value = 0;

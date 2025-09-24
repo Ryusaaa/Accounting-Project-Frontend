@@ -63,10 +63,12 @@
                 <div class="flex gap-6">
                     <div class="flex flex-col gap-2 w-1/2">
                         <label for="status" class="required">Status</label>
-                        <ToggleSwitch v-model="form.status" />
-                        <span class="font-medium" :class="form.status ? 'text-green-500' : 'text-red-500'">
-                            {{ form.status ? 'Aktif' : 'Tidak Aktif' }}
-                        </span>
+                        <div class="flex items-center gap-3">
+                            <ToggleSwitch v-model="form.status" />
+                            <span class="font-medium" :class="form.status ? 'text-green-500' : 'text-red-500'">
+                                {{ form.status ? 'Active' : 'Inactive' }}
+                            </span>
+                        </div>
                     </div>
                 </div>
             </div>
