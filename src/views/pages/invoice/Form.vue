@@ -512,7 +512,9 @@ const fetchJenisProduk = async () => {
     try {
         const response = await axios.get('/jenis-produk');
         console.log('Fetched jenis produk:', response.data.data);
-        jenisProdukList.value = response.data.data || [];
+        // Filter products that are both is_active=true and status='active'
+        jenisProdukList.value = (response.data.data || []).filter((product) => product.is_active === true && product.status?.toLowerCase() === 'active');
+        console.log('Filtered jenis produk:', jenisProdukList.value);
     } catch (error) {
         console.error('Error fetching jenis produk:', error);
         jenisProdukList.value = [];

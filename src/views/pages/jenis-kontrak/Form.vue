@@ -20,6 +20,34 @@
                     <InputText id="nama" v-model="form.nama" placeholder="Nama Jenis Kontrak" />
                     <p v-if="formErrors.nama" class="text-red-500 text-sm mb-4">{{ formErrors.nama }}</p>
                 </div>
+
+                <!-- Status Toggle -->
+                <div class="flex flex-col gap-2 w-8/12">
+                    <label>Status</label>
+                    <div class="flex items-center gap-3">
+                        <div class="relative flex items-center gap-3">
+                            <button
+                                @click="toggleStatus"
+                                :disabled="processing"
+                                :class="[
+                                    'relative inline-flex h-6 w-11 items-center rounded-full transition-all duration-300 ease-in-out transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500',
+                                    form.status === 'active' ? 'bg-green-500 hover:bg-green-600 shadow-lg shadow-green-200' : 'bg-red-500 hover:bg-red-600 shadow-lg shadow-red-200',
+                                    processing ? 'opacity-75 cursor-not-allowed' : 'cursor-pointer hover:shadow-xl'
+                                ]"
+                                :title="processing ? 'Processing...' : `Click to ${form.status === 'active' ? 'deactivate' : 'activate'}`"
+                            >
+                                <span :class="['inline-block h-4 w-4 transform rounded-full bg-white transition-all duration-300 ease-in-out', form.status === 'active' ? 'translate-x-6' : 'translate-x-1', processing ? 'animate-pulse' : '']">
+                                    <i v-if="processing" class="pi pi-spin pi-spinner text-xs text-gray-400 absolute inset-0 flex items-center justify-center" style="font-size: 8px"></i>
+                                </span>
+                            </button>
+                            <div class="text-sm font-medium">
+                                <span v-if="processing" class="text-gray-500 animate-pulse">Processing...</span>
+                                <span v-else-if="form.status === 'active'" class="text-green-600 font-semibold">Active</span>
+                                <span v-else class="text-red-600 font-semibold">Inactive</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- Footer -->
@@ -39,8 +67,11 @@ import { useRoute, useRouter } from 'vue-router';
 import * as yup from 'yup';
 
 const form = ref({
-    nama: ''
+    nama: '',
+    status: 'active' // Default to active
 });
+
+const statusUpdating = ref(false);
 
 const formErrors = ref({});
 const router = useRouter();
@@ -49,6 +80,12 @@ const id = route.params?.id;
 const processing = ref(false);
 const toast = useToast();
 const errorMessage = ref('');
+
+const toggleStatus = () => {
+    if (!processing.value) {
+        form.value.status = form.value.status === 'active' ? 'inactive' : 'active';
+    }
+};
 
 const getSchema = () =>
     yup.object({
@@ -80,14 +117,26 @@ const handleSubmit = async () => {
             processing.value = false;
             return;
         }
+        // Prepare payload without status since it will be handled separately
         const payload = {
             nama: form.value.nama
         };
         let response;
+
         if (id) {
+            // First update the basic info
             response = await apiClient.put(`/jenis-kontrak/${id}`, payload);
+
+            // Then update the status using the correct endpoint
+            await apiClient.patch(`/jenis-kontrak/${id}/${form.value.status === 'active' ? 'activate' : 'deactivate'}`);
         } else {
+            // For new records, create first
             response = await apiClient.post('/jenis-kontrak', payload);
+
+            // Then update status if needed (if it should be inactive)
+            if (form.value.status === 'inactive') {
+                await apiClient.patch(`/jenis-kontrak/${response.data.id}/deactivate`);
+            }
         }
         toast.add({
             severity: 'success',
@@ -128,6 +177,7 @@ const loadKontrakType = async () => {
         if (response.status === 200) {
             const data = response.data;
             form.value.nama = data.nama;
+            form.value.status = data.status || 'active';
         }
     } catch (error) {
         console.error('Error loading Jenis Kontrak:', error);
@@ -145,3 +195,25 @@ onMounted(() => {
     if (id) loadKontrakType();
 });
 </script>
+
+<style scoped>
+/* Enhanced button animations */
+button:not(:disabled):hover {
+    transform: translateY(-1px);
+}
+
+button:not(:disabled):active {
+    transform: translateY(0);
+}
+
+/* Custom shadow effects */
+.shadow-green-200 {
+    --tw-shadow: 0 10px 15px -3px rgba(34, 197, 94, 0.2), 0 4px 6px -2px rgba(34, 197, 94, 0.1);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+
+.shadow-red-200 {
+    --tw-shadow: 0 10px 15px -3px rgba(239, 68, 68, 0.2), 0 4px 6px -2px rgba(239, 68, 68, 0.1);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+</style>

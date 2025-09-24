@@ -708,13 +708,19 @@ const handleSubmit = async () => {
             // Untuk create, tambahkan field number ke payload sebagai integer
             const createPayload = {
                 ...basePayload,
-                number: parseInt(form.value.no_surat.replace(/\D/g, '')) || null // Extract numbers only and convert to integer
+                number: form.value.no_surat ? parseInt(form.value.no_surat.replace(/\D/g, '')) || null : null // Extract numbers only and convert to integer if no_surat exists
             };
             await apiClient.post('/penawarans', createPayload);
             toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Penawaran berhasil disimpan!', life: 3000 });
         }
         router.push({ name: 'penawaran_list' });
     } catch (error) {
+        console.error('Save error details:', {
+            status: error.response?.status,
+            statusText: error.response?.statusText,
+            data: error.response?.data,
+            fullError: error
+        });
         const message = error.response?.data?.message || 'Terjadi kesalahan saat menyimpan!';
         errorMessage.value = message;
         toast.add({ severity: 'error', summary: 'Gagal', detail: message, life: 5000 });
