@@ -169,7 +169,8 @@ const handleAction = async (row, action) => {
 };
 
 const viewDetail = (row) => {
-    router.push(`/pengadaan-barang/${row.id}`);
+    if (!row || !row.id) return;
+    router.push({ name: 'pengadaan-barang_detail', params: { id: row.id } });
 };
 
 const confirmAction = (row, action) => {
