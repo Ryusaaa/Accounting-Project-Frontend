@@ -1,206 +1,3 @@
-<template>
-    <div>
-        <div class="card">
-            <Toolbar class="mb-6">
-                <template #end>
-                    <Button label="Tambah Baru" icon="pi pi-plus" class="mr-2" @click="router.push({ name: 'pembayaran_add' })" v-if="hasPermission('pembayaran.add')" />
-                </template>
-            </Toolbar>
-
-            <DataTable
-                :value="paymentData"
-                :totalRecords="paymentTotal"
-                :lazy="true"
-                :loading="loading"
-                dataKey="id"
-                :paginator="true"
-                :rows="pagination.rows"
-                :first="(pagination.page - 1) * pagination.rows"
-                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
-                :rowsPerPageOptions="[5, 10, 20, 50]"
-                currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} baris"
-                :sortField="sortField"
-                :sortOrder="sortOrder"
-                @sort="onSort"
-                @page="onPage"
-            >
-                <template #header>
-                    <div class="flex flex-wrap gap-2 items-center justify-between">
-                        <h4 class="m-0">Daftar Pembayaran</h4>
-                        <div class="flex flex-wrap gap-2 items-center">
-                            <Dropdown
-                                v-model="statusFilter"
-                                :options="[
-                                    { label: 'Semua Status', value: 'all' },
-                                    { label: 'Unvalidated', value: 'unvalidated' },
-                                    { label: 'Validated', value: 'validated' },
-                                    { label: 'Void', value: 'void' }
-                                ]"
-                                optionLabel="label"
-                                optionValue="value"
-                                placeholder="Filter Status"
-                                class="w-48"
-                            />
-                            <IconField>
-                                <InputIcon><i class="pi pi-search" /></InputIcon>
-                                <InputText v-model="filters" placeholder="Search..." />
-                            </IconField>
-                        </div>
-                    </div>
-                </template>
-
-                <template #empty>
-                    <div class="text-center py-4">
-                        <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
-                        <p class="text-gray-600">Data Pembayaran tidak ditemukan.</p>
-                        <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
-                    </div>
-                </template>
-                <template #loading>
-                    <div class="text-center">Memuat Data Pembayaran. Mohon tunggu...</div>
-                </template>
-
-                <Column header="No." style="min-width: 3rem; text-align: center; white-space: nowrap">
-                    <template #body="slotProps">
-                        {{ slotProps.index + 1 + (pagination.page - 1) * pagination.rows }}
-                    </template>
-                </Column>
-
-                <Column field="tanggal_pembayaran" header="Tanggal" sortable style="min-width: 7rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        <div class="text-left">
-                            {{ slotProps.data.tanggal_pembayaran ? new Date(slotProps.data.tanggal_pembayaran).toLocaleDateString('id-ID') : '-' }}
-                        </div>
-                    </template>
-                </Column>
-
-                <Column field="no_transaksi" header="Nomor Transaksi" sortable style="min-width: 10rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        <div class="text-left">
-                            {{ slotProps.data.no_transaksi || '-' }}
-                        </div>
-                    </template>
-                </Column>
-
-                <Column field="invoice" header="Invoice" sortable style="min-width: 10rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        <div class="text-left">
-                            <span class="font-medium">
-                                {{ slotProps.data.invoice?.no_invoice || '-' }}
-                            </span>
-                        </div>
-                    </template>
-                </Column>
-
-                <Column field="jumlah_pembayaran" header="Besaran" sortable style="min-width: 9rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        <div class="text-left">
-                            <span class="font-semibold text-green-600 dark:text-green-400">
-                                {{ formatCurrency(slotProps.data.jumlah_pembayaran) }}
-                            </span>
-                        </div>
-                    </template>
-                </Column>
-
-                <Column field="client" header="Customer" sortable style="min-width: 12rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        <div class="text-left">
-                            <div v-if="slotProps.data.client" class="flex flex-col">
-                                <span class="font-medium">{{ slotProps.data.client.name }}</span>
-                                <span class="text-xs text-gray-500 dark:text-gray-400">{{ slotProps.data.client.code }}</span>
-                            </div>
-                            <span v-else>-</span>
-                        </div>
-                    </template>
-                </Column>
-
-                <Column header="Status" style="min-width: 6rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        <div class="text-left">
-                            <Tag :value="statusLabels[slotProps.data.status] || slotProps.data.status" :severity="statusSeverity[slotProps.data.status] || 'info'" />
-                        </div>
-                    </template>
-                </Column>
-
-                <Column header="Aksi" style="min-width: 8rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        <div class="flex items-center gap-2">
-                            <Button
-                                icon="pi pi-eye"
-                                outlined
-                                rounded
-                                severity="info"
-                                class="p-button-sm"
-                                title="Lihat"
-                                @click="
-                                    () => {
-                                        console.log('Button clicked');
-                                        console.log('Route params:', { name: 'pembayaran_detail', params: { id: slotProps.data.id } });
-                                        router.push({ name: 'pembayaran_detail', params: { id: slotProps.data.id } });
-                                    }
-                                "
-                                v-if="hasPermission('pembayaran.detail')"
-                            />
-                            <!-- Buttons for unvalidated status -->
-                            <template v-if="slotProps.data.status === 'unvalidated'">
-                                <Button
-                                    icon="pi pi-pencil"
-                                    outlined
-                                    rounded
-                                    severity="success"
-                                    class="p-button-sm"
-                                    title="Edit"
-                                    @click="router.push({ name: 'pembayaran_edit', params: { id: slotProps.data.id } })"
-                                    v-if="hasPermission('pembayaran.edit')"
-                                />
-                                <Button icon="pi pi-check" outlined rounded severity="success" class="p-button-sm" title="Validasi" @click="validatePayment(slotProps.data)" v-if="hasPermission('pembayaran.edit')" />
-                                <Button icon="pi pi-trash" outlined rounded severity="danger" class="p-button-sm" title="Hapus" @click="confirmDeactivate(slotProps.data)" v-if="hasPermission('pembayaran.delete')" />
-                            </template>
-                            <!-- Buttons for validated status -->
-                            <template v-if="slotProps.data.status === 'validated'">
-                                <Button icon="pi pi-trash" outlined rounded severity="danger" class="p-button-sm" title="Nonaktifkan" @click="confirmDeactivate(slotProps.data)" v-if="hasPermission('pembayaran.delete')" />
-                            </template>
-                            <!-- No additional buttons for void status - only detail view is available -->
-                        </div>
-                    </template>
-                </Column>
-            </DataTable>
-        </div>
-
-        <!-- Modal Konfirmasi Nonaktif -->
-        <Dialog v-model:visible="showConfirm" :style="{ width: '450px' }" header="Konfirmasi Nonaktifkan" :modal="true" :closable="true">
-            <div class="flex items-center gap-4">
-                <i class="pi pi-exclamation-triangle !text-3xl" />
-                <span v-if="paymentToDeactivate">
-                    Apakah anda yakin ingin menonaktifkan pembayaran <b>{{ paymentToDeactivate.no_transaksi }}</b
-                    >?
-                </span>
-            </div>
-            <template #footer>
-                <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="showConfirm = false" />
-                <Button :label="'Ya, Nonaktifkan'" icon="pi pi-check" severity="danger" @click="onDeactivate" :disabled="loading" />
-            </template>
-        </Dialog>
-
-        <!-- Modal Konfirmasi Validasi -->
-        <Dialog v-model:visible="showConfirmValidate" :style="{ width: '450px' }" header="Konfirmasi Validasi" :modal="true" :closable="true">
-            <div class="flex items-center gap-4">
-                <i class="pi pi-check-circle text-3xl text-green-500" />
-                <span v-if="paymentToValidate">
-                    Apakah anda yakin ingin memvalidasi pembayaran <b>{{ paymentToValidate.no_transaksi }}</b
-                    >?
-                    <br />
-                    <small class="text-gray-500">Status akan berubah menjadi VALIDATED setelah divalidasi.</small>
-                </span>
-            </div>
-            <template #footer>
-                <Button label="Batal" icon="pi pi-times" text @click="showConfirmValidate = false" />
-                <Button label="Ya, Validasi" icon="pi pi-check" severity="success" @click="onValidate" :disabled="loading" />
-            </template>
-        </Dialog>
-    </div>
-</template>
-
 <script setup>
 import apiClient from '@/axios';
 import { hasPermission } from '@/store/permission';
@@ -506,3 +303,206 @@ const downloadPaymentProof = async (payment) => {
     }
 };
 </script>
+
+<template>
+    <div>
+        <div class="card">
+            <Toolbar class="mb-6">
+                <template #end>
+                    <Button label="Tambah Baru" icon="pi pi-plus" class="mr-2" @click="router.push({ name: 'pembayaran_add' })" v-if="hasPermission('pembayaran.add')" />
+                </template>
+            </Toolbar>
+
+            <DataTable
+                :value="paymentData"
+                :totalRecords="paymentTotal"
+                :lazy="true"
+                :loading="loading"
+                dataKey="id"
+                :paginator="true"
+                :rows="pagination.rows"
+                :first="(pagination.page - 1) * pagination.rows"
+                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
+                :rowsPerPageOptions="[5, 10, 20, 50]"
+                currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} baris"
+                :sortField="sortField"
+                :sortOrder="sortOrder"
+                @sort="onSort"
+                @page="onPage"
+            >
+                <template #header>
+                    <div class="flex flex-wrap gap-2 items-center justify-between">
+                        <h4 class="m-0">Daftar Pembayaran</h4>
+                        <div class="flex flex-wrap gap-2 items-center">
+                            <Dropdown
+                                v-model="statusFilter"
+                                :options="[
+                                    { label: 'Semua Status', value: 'all' },
+                                    { label: 'Unvalidated', value: 'unvalidated' },
+                                    { label: 'Validated', value: 'validated' },
+                                    { label: 'Void', value: 'void' }
+                                ]"
+                                optionLabel="label"
+                                optionValue="value"
+                                placeholder="Filter Status"
+                                class="w-48"
+                            />
+                            <IconField>
+                                <InputIcon><i class="pi pi-search" /></InputIcon>
+                                <InputText v-model="filters" placeholder="Search..." />
+                            </IconField>
+                        </div>
+                    </div>
+                </template>
+
+                <template #empty>
+                    <div class="text-center py-4">
+                        <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
+                        <p class="text-gray-600">Data Pembayaran tidak ditemukan.</p>
+                        <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
+                    </div>
+                </template>
+                <template #loading>
+                    <div class="text-center">Memuat Data Pembayaran. Mohon tunggu...</div>
+                </template>
+
+                <Column header="No." style="min-width: 3rem; text-align: center; white-space: nowrap">
+                    <template #body="slotProps">
+                        {{ slotProps.index + 1 + (pagination.page - 1) * pagination.rows }}
+                    </template>
+                </Column>
+
+                <Column field="tanggal_pembayaran" header="Tanggal" sortable style="min-width: 7rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="text-left">
+                            {{ slotProps.data.tanggal_pembayaran ? new Date(slotProps.data.tanggal_pembayaran).toLocaleDateString('id-ID') : '-' }}
+                        </div>
+                    </template>
+                </Column>
+
+                <Column field="no_transaksi" header="Nomor Transaksi" sortable style="min-width: 10rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="text-left">
+                            {{ slotProps.data.no_transaksi || '-' }}
+                        </div>
+                    </template>
+                </Column>
+
+                <Column field="invoice" header="Invoice" sortable style="min-width: 10rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="text-left">
+                            <span class="font-medium">
+                                {{ slotProps.data.invoice?.no_invoice || '-' }}
+                            </span>
+                        </div>
+                    </template>
+                </Column>
+
+                <Column field="jumlah_pembayaran" header="Besaran" sortable style="min-width: 9rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="text-left">
+                            <span class="font-semibold text-green-600 dark:text-green-400">
+                                {{ formatCurrency(slotProps.data.jumlah_pembayaran) }}
+                            </span>
+                        </div>
+                    </template>
+                </Column>
+
+                <Column field="client" header="Customer" sortable style="min-width: 12rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="text-left">
+                            <div v-if="slotProps.data.client" class="flex flex-col">
+                                <span class="font-medium">{{ slotProps.data.client.name }}</span>
+                                <span class="text-xs text-gray-500 dark:text-gray-400">{{ slotProps.data.client.code }}</span>
+                            </div>
+                            <span v-else>-</span>
+                        </div>
+                    </template>
+                </Column>
+
+                <Column header="Status" style="min-width: 6rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="text-left">
+                            <Tag :value="statusLabels[slotProps.data.status] || slotProps.data.status" :severity="statusSeverity[slotProps.data.status] || 'info'" />
+                        </div>
+                    </template>
+                </Column>
+
+                <Column header="Aksi" style="min-width: 8rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="flex items-center gap-2">
+                            <Button
+                                icon="pi pi-eye"
+                                outlined
+                                rounded
+                                severity="info"
+                                class="p-button-sm"
+                                title="Lihat"
+                                @click="
+                                    () => {
+                                        console.log('Button clicked');
+                                        console.log('Route params:', { name: 'pembayaran_detail', params: { id: slotProps.data.id } });
+                                        router.push({ name: 'pembayaran_detail', params: { id: slotProps.data.id } });
+                                    }
+                                "
+                                v-if="hasPermission('pembayaran.detail')"
+                            />
+                            <!-- Buttons for unvalidated status -->
+                            <template v-if="slotProps.data.status === 'unvalidated'">
+                                <Button
+                                    icon="pi pi-pencil"
+                                    outlined
+                                    rounded
+                                    severity="success"
+                                    class="p-button-sm"
+                                    title="Edit"
+                                    @click="router.push({ name: 'pembayaran_edit', params: { id: slotProps.data.id } })"
+                                    v-if="hasPermission('pembayaran.edit')"
+                                />
+                                <Button icon="pi pi-check" outlined rounded severity="success" class="p-button-sm" title="Validasi" @click="validatePayment(slotProps.data)" v-if="hasPermission('pembayaran.edit')" />
+                                <Button icon="pi pi-trash" outlined rounded severity="danger" class="p-button-sm" title="Hapus" @click="confirmDeactivate(slotProps.data)" v-if="hasPermission('pembayaran.delete')" />
+                            </template>
+                            <!-- Buttons for validated status -->
+                            <template v-if="slotProps.data.status === 'validated'">
+                                <Button icon="pi pi-trash" outlined rounded severity="danger" class="p-button-sm" title="Nonaktifkan" @click="confirmDeactivate(slotProps.data)" v-if="hasPermission('pembayaran.delete')" />
+                            </template>
+                            <!-- No additional buttons for void status - only detail view is available -->
+                        </div>
+                    </template>
+                </Column>
+            </DataTable>
+        </div>
+
+        <!-- Modal Konfirmasi Nonaktif -->
+        <Dialog v-model:visible="showConfirm" :style="{ width: '450px' }" header="Konfirmasi Nonaktifkan" :modal="true" :closable="true">
+            <div class="flex items-center gap-4">
+                <i class="pi pi-exclamation-triangle !text-3xl" />
+                <span v-if="paymentToDeactivate">
+                    Apakah anda yakin ingin menonaktifkan pembayaran <b>{{ paymentToDeactivate.no_transaksi }}</b
+                    >?
+                </span>
+            </div>
+            <template #footer>
+                <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="showConfirm = false" />
+                <Button :label="'Ya, Nonaktifkan'" icon="pi pi-check" severity="danger" @click="onDeactivate" :disabled="loading" />
+            </template>
+        </Dialog>
+
+        <!-- Modal Konfirmasi Validasi -->
+        <Dialog v-model:visible="showConfirmValidate" :style="{ width: '450px' }" header="Konfirmasi Validasi" :modal="true" :closable="true">
+            <div class="flex items-center gap-4">
+                <i class="pi pi-check-circle text-3xl text-green-500" />
+                <span v-if="paymentToValidate">
+                    Apakah anda yakin ingin memvalidasi pembayaran <b>{{ paymentToValidate.no_transaksi }}</b
+                    >?
+                    <br />
+                    <small class="text-gray-500">Status akan berubah menjadi VALIDATED setelah divalidasi.</small>
+                </span>
+            </div>
+            <template #footer>
+                <Button label="Batal" icon="pi pi-times" text @click="showConfirmValidate = false" />
+                <Button label="Ya, Validasi" icon="pi pi-check" severity="success" @click="onValidate" :disabled="loading" />
+            </template>
+        </Dialog>
+    </div>
+</template>

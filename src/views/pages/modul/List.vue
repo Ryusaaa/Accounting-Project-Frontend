@@ -10,7 +10,7 @@ const pagination = ref({
     rows: 10
 });
 const filters = ref('');
-const sortField = ref('id');
+const sortField = ref('moduls.id');
 const sortOrder = ref(1);
 const modulData = ref(null);
 const modulTotal = ref(0);
@@ -26,7 +26,7 @@ const getData = async () => {
     try {
         const response = await apiClient.get('/modul', {
             params: {
-                search: filters.value,
+                search: filters.value || undefined,
                 page: pagination.value.page + 1,
                 perPage: pagination.value.rows,
                 sortBy: sortField.value,
@@ -111,8 +111,10 @@ onMounted(() => {
                 :rowsPerPageOptions="[5, 10, 25]"
                 currentPageReportTemplate="Showing {first} to {last} of {totalRecords} moduls"
                 @page="onPageChange"
+                :sortField="sortField"
+                :sortOrder="sortOrder"
                 @sort="onSort"
-                @update:rows="pagination.rows = event"
+                @update:rows="pagination.rows = $event"
             >
                 <template #header>
                     <div class="flex flex-wrap gap-2 items-center justify-between">
