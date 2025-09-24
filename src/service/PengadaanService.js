@@ -9,11 +9,11 @@ const buildUrl = (path) => `${PREFIX}${path.startsWith('/') ? '' : '/'}${path}`;
 const getCsrfToken = () => {
     // Try multiple ways to get CSRF token
     let token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-    
+
     if (!token) {
         token = document.querySelector('input[name="_token"]')?.value;
     }
-    
+
     if (!token) {
         // Try to get from cookie if Laravel uses cookie-based CSRF
         const cookies = document.cookie.split(';');
@@ -25,12 +25,12 @@ const getCsrfToken = () => {
             }
         }
     }
-    
+
     return token;
 };
 
 const makeRequest = async (url, method, payload = {}) => {
-    const headers = { 
+    const headers = {
         Accept: 'application/json',
         'Content-Type': 'application/json'
     };
@@ -43,7 +43,7 @@ const makeRequest = async (url, method, payload = {}) => {
     if (SYSTEM_API_KEY) {
         headers['X-API-KEY'] = SYSTEM_API_KEY;
     }
-    
+
     const userId = localStorage.getItem('user_id') || payload.user_id || 28;
     if (userId) {
         payload.user_id = userId;
@@ -119,7 +119,28 @@ export const PengadaanService = {
                     action: 'transfer'
                 });
             }
-            throw error;1
+            throw error;
         }
+    },
+
+    exportDetailPdf(id) {
+        const plain = axios.create();
+        const headers = { Accept: 'application/pdf' };
+        if (SYSTEM_API_KEY) headers['X-API-KEY'] = SYSTEM_API_KEY;
+        return plain.get(buildUrl(`/pengadaan-barang/detail/pdf/${id}`), { headers, withCredentials: false, responseType: 'blob' });
+    },
+
+    exportDetailExcel(id) {
+        const plain = axios.create();
+        const headers = { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+        if (SYSTEM_API_KEY) headers['X-API-KEY'] = SYSTEM_API_KEY;
+        return plain.get(buildUrl(`/pengadaan-barang/detail/excel/${id}`), { headers, withCredentials: false, responseType: 'blob' });
+    },
+    // Backwards-compatible aliases used by some views
+    exportPdf(id) {
+        return this.exportDetailPdf(id);
+    },
+    exportExcel(id) {
+        return this.exportDetailExcel(id);
     }
 };

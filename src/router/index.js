@@ -193,6 +193,12 @@ const routes = [
                         name: 'pengadaan-barang-list',
                         component: () => import('@/views/pages/pengadaan-barang/List.vue'),
                         meta: { permission: 'pengadaan-barang.view' }
+                    },
+                    {
+                        path: ':id/detail',
+                        name: 'pengadaan-barang_detail',
+                        component: () => import('@/views/pages/pengadaan-barang/Detail.vue'),
+                        meta: { permission: 'pengadaan-barang.detail' }
                     }
                 ]
             },
@@ -204,6 +210,12 @@ const routes = [
                         name: 'penggantian-list',
                         component: () => import('@/views/pages/penggantian/List.vue'),
                         meta: { permission: 'penggantian.view' }
+                    },
+                    {
+                        path: ':id',
+                        name: 'penggantian_detail',
+                        component: () => import('@/views/pages/penggantian/Detail.vue'),
+                        meta: { permission: 'penggantian.detail' }
                     }
                 ]
             },
