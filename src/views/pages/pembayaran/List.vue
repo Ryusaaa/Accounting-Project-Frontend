@@ -8,9 +8,9 @@
             </Toolbar>
 
             <DataTable
-                :value="filteredPaymentData"
-                :totalRecords="filteredPaymentData.length"
-                :lazy="false"
+                :value="paymentData"
+                :totalRecords="paymentTotal"
+                :lazy="true"
                 :loading="loading"
                 dataKey="id"
                 :paginator="true"
@@ -276,48 +276,7 @@ const isDateInRange = (dateStr, startDate, endDate) => {
     return date >= start && date <= end;
 };
 
-// Filter data berdasarkan date range (fallback client-side)
-const filteredPaymentData = computed(() => {
-    let data = paymentData.value;
-
-    // Filter by status
-    if (statusFilter.value !== 'all') {
-        data = data.filter((payment) => payment.status === statusFilter.value);
-    }
-
-    // Filter date range
-    if (dateRange.value && dateRange.value.length === 2) {
-        const startDate = dateRange.value[0];
-        const endDate = dateRange.value[1];
-        data = data.filter((payment) => {
-            return isDateInRange(payment.tanggal_pembayaran, startDate, endDate);
-        });
-    }
-
-    // Filter search
-    if (filters.value) {
-        const search = filters.value.toLowerCase();
-        data = data.filter(
-            (payment) =>
-                (payment.no_transaksi && payment.no_transaksi.toLowerCase().includes(search)) ||
-                (payment.invoice?.no_invoice && payment.invoice.no_invoice.toLowerCase().includes(search)) ||
-                (payment.client?.name && payment.client.name.toLowerCase().includes(search)) ||
-                (payment.client?.code && payment.client.code.toLowerCase().includes(search))
-        );
-    }
-
-    // Sort data by status priority
-    data.sort((a, b) => {
-        const statusPriority = {
-            unvalidated: 1,
-            validated: 2,
-            void: 3
-        };
-        return (statusPriority[a.status] || 999) - (statusPriority[b.status] || 999);
-    });
-
-    return data;
-});
+// All filtering and sorting is now handled by the server
 
 // Grand total amount
 const grandTotalAmount = computed(() => {
@@ -336,7 +295,12 @@ const getData = async () => {
     loading.value = true;
     try {
         const params = {
-            search: filters.value || undefined
+            search: filters.value || undefined,
+            page: pagination.value.page,
+            per_page: pagination.value.rows,
+            status: statusFilter.value !== 'all' ? statusFilter.value : undefined,
+            start_date: dateRange.value?.[0] ? formatDateForAPI(dateRange.value[0]) : undefined,
+            end_date: dateRange.value?.[1] ? formatDateForAPI(dateRange.value[1]) : undefined
         };
 
         if (dateRange.value && dateRange.value.length === 2) {
@@ -400,6 +364,7 @@ const onSort = (event) => {
 const onPage = (event) => {
     pagination.value.page = event.page + 1;
     pagination.value.rows = event.rows;
+    getData();
 };
 
 // debounce watch
@@ -409,11 +374,11 @@ watch(
     () => {
         if (searchTimeout) clearTimeout(searchTimeout);
         searchTimeout = setTimeout(() => {
-            pagination.value.page = 1;
+            pagination.value.page = 1; // Reset to first page when filters change
             getData();
         }, 300);
     },
-    { deep: true }
+    { deep: true, immediate: true }
 );
 
 onMounted(() => {

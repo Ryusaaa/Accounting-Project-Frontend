@@ -1,3 +1,97 @@
+<script setup>
+import apiClient from '@/axios';
+import { hasPermission } from '@/store/permission';
+import InputText from 'primevue/inputtext';
+import { useToast } from 'primevue/usetoast';
+import { onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+
+const pagination = ref({ page: 1, rows: 10 });
+const filters = ref('');
+const assetData = ref([]);
+const assetTotal = ref(0);
+const loading = ref(false);
+const deleting = ref(false);
+const toast = useToast();
+const router = useRouter();
+const asset = ref({});
+const deleteAssetDialog = ref(false);
+
+// Sorting variables
+const sortField = ref('kode'); // Changed from 'code' to 'kode' to match backend field name
+const sortOrder = ref(1); // 1 for ascending, -1 for descending
+
+const getData = async () => {
+    loading.value = true;
+    try {
+        const params = {
+            search: filters.value,
+            active: true,
+            page: pagination.value.page,
+            rows: pagination.value.rows
+        };
+
+        // Add sorting parameters
+        params.sortBy = sortField.value;
+        params.sortDesc = sortOrder.value === -1;
+
+        const response = await apiClient.get('/golongan-assets', { params });
+        assetData.value = response?.data?.data || [];
+        assetTotal.value = response?.data?.total || 0;
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal memuat data Golongan Asset', life: 3000 });
+    } finally {
+        loading.value = false;
+    }
+};
+
+// Handler untuk event sorting
+const onSort = (event) => {
+    sortField.value = event.sortField;
+    sortOrder.value = event.sortOrder;
+    pagination.value.page = 1; // Reset ke halaman pertama saat sorting
+    getData();
+};
+
+// Handler untuk event pagination
+const onPage = (event) => {
+    pagination.value.page = event.page + 1; // PrimeVue menggunakan 0-based index
+    pagination.value.rows = event.rows;
+    getData();
+};
+
+const confirmDelete = (selected) => {
+    asset.value = selected;
+    deleteAssetDialog.value = true;
+};
+
+const deleteAsset = async (id) => {
+    deleting.value = true;
+    try {
+        const response = await apiClient.put(`/golongan-assets/${id}`, { is_active: false });
+        if (response.status === 200) {
+            toast.add({ severity: 'success', summary: 'Sukses', detail: 'Golongan Asset berhasil dinonaktifkan!', life: 3000 });
+            deleteAssetDialog.value = false;
+            asset.value = {};
+            getData();
+        }
+    } catch (error) {
+        toast.add({ severity: 'error', summary: 'Error', detail: error.response?.data?.message || 'Gagal menonaktifkan Golongan Asset', life: 3000 });
+    } finally {
+        deleting.value = false;
+    }
+};
+
+watch([filters], () => {
+    pagination.value.page = 1;
+    getData();
+});
+
+onMounted(() => {
+    getData();
+});
+</script>
+
 <template>
     <div>
         <div class="card">
