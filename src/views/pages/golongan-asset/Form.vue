@@ -172,14 +172,25 @@ const loadAsset = async () => {
         const response = await apiClient.get(`/golongan-assets/${id}`);
         if (response.status === 200) {
             const data = response.data;
-            form.value.code = data.code;
-            form.value.name = data.name;
+
+            // Debugging - cek struktur data yang diterima
+            console.log('API Response:', data);
+
+            // Mapping data sesuai dengan struktur response API
+            // Sesuaikan dengan struktur data yang benar dari API
+            form.value.code = data.kode || data.code || '';
+            form.value.name = data.nama_golongan || data.name || '';
 
             // Simpan kode asli untuk pengecualian edit
-            originalCode.value = data.code;
+            originalCode.value = data.kode || data.code || '';
+
+            // Debugging - cek apakah form sudah terisi
+            console.log('Form after loading:', form.value);
         }
     } catch (error) {
         console.error('Error loading Asset Group:', error);
+        console.error('Error details:', error.response?.data);
+
         toast.add({
             severity: 'error',
             summary: 'Error!',

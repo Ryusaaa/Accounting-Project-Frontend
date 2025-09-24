@@ -24,6 +24,10 @@ const deleteModulDialog = ref(false);
 const getData = async () => {
     loading.value = true;
     try {
+        console.log('Sending request with params:', {
+            sortField: sortField.value,
+            sortOrder: sortOrder.value
+        });
         const response = await apiClient.get('/user-group', {
             params: {
                 search: filters.value,
@@ -65,6 +69,7 @@ const onPageChange = (event) => {
 };
 
 const onSort = (event) => {
+    console.log('Sort Event:', event); // For debugging
     sortField.value = event.sortField;
     sortOrder.value = event.sortOrder;
     getData();
@@ -131,13 +136,13 @@ onMounted(() => {
                 <template #loading>
                     <div class="text-center">Memuat Data User Group. Mohon tunggu...</div>
                 </template>
-                <Column field="id" sortable header="No." style="width: 3rem">
+                <Column field="id" header="No." style="width: 3rem">
                     <template #body="slotProps">
                         <span>{{ slotProps.index + 1 }}</span>
                     </template>
                 </Column>
-                <Column field="kode" header="Code" sortable style="min-width: 12rem"></Column>
-                <Column field="nama" header="Name" sortable style="min-width: 16rem"></Column>
+                <Column field="kode" header="Kode" sortable style="min-width: 12rem"></Column>
+                <Column field="nama" header="Nama" sortable style="min-width: 16rem"></Column>
                 <Column field="status" header="Status" style="min-width: 16rem">
                     <template #body="slotProps">
                         <span v-if="slotProps.data.status" class="inline-flex items-center rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-800"> Aktif </span>

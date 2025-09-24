@@ -21,6 +21,9 @@ const router = useRouter();
 const user = ref({});
 const deleteUserDialog = ref(false);
 
+// Debounce timer untuk search
+let searchTimeout = null;
+
 const getData = async () => {
     loading.value = true;
     try {
@@ -37,6 +40,12 @@ const getData = async () => {
         userTotal.value = response?.data.total;
     } catch (error) {
         console.log(error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Gagal memuat data user',
+            life: 3000
+        });
     } finally {
         loading.value = false;
     }
@@ -47,13 +56,23 @@ const deleteUser = async (id) => {
     try {
         const response = await apiClient.delete(`/user/${id}`);
         if (response.status === 200) {
-            toast.add({ severity: 'success', summary: 'Sukses', detail: 'User Berhasil Dihapus!', life: 3000 });
+            toast.add({
+                severity: 'success',
+                summary: 'Sukses',
+                detail: 'User Berhasil Dihapus!',
+                life: 3000
+            });
             deleteUserDialog.value = false;
             user.value = {};
             getData();
         }
     } catch (error) {
-        toast.add({ severity: 'danger', summary: 'Sukses', detail: error, life: 3000 });
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: error?.response?.data?.message || 'Gagal menghapus user',
+            life: 3000
+        });
     } finally {
         deleting.value = false;
     }
@@ -74,14 +93,42 @@ const confirmDelete = (selected) => {
     user.value = selected;
     deleteUserDialog.value = true;
 };
-// Watch for changes in filters and pagination
+
+// Function untuk handle search dengan debounce
+const handleSearch = () => {
+    // Clear timeout sebelumnya
+    if (searchTimeout) {
+        clearTimeout(searchTimeout);
+    }
+
+    // Set timeout baru untuk debounce
+    searchTimeout = setTimeout(() => {
+        // Reset ke halaman pertama saat search
+        pagination.value.page = 0;
+        getData();
+    }, 500); // Delay 500ms untuk mengurangi API calls
+};
+
+// Watch untuk pagination (tanpa deep watch yang tidak perlu)
 watch(
-    [pagination, filters],
+    () => pagination.value.page,
     () => {
         getData();
-    },
-    { deep: true }
+    }
 );
+
+watch(
+    () => pagination.value.rows,
+    () => {
+        pagination.value.page = 0; // Reset ke halaman pertama saat mengubah rows
+        getData();
+    }
+);
+
+// Watch untuk filters dengan debounce
+watch(filters, () => {
+    handleSearch();
+});
 
 // Initialize data on component mount
 onMounted(() => {
@@ -95,7 +142,6 @@ onMounted(() => {
             <Toolbar class="mb-6">
                 <template #end>
                     <Button label="Tambah Baru" icon="pi pi-plus" class="mr-2" @click="router.push({ name: 'user_add' })" v-if="hasPermission('user.add')" />
-                    <!-- <Button label="Hapus" icon="pi pi-trash" severity="danger" /> -->
                 </template>
             </Toolbar>
             <DataTable
@@ -106,13 +152,13 @@ onMounted(() => {
                 :loading="loading"
                 dataKey="id"
                 :paginator="true"
-                :rows="10"
+                :rows="pagination.rows"
                 paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
                 :rowsPerPageOptions="[5, 10, 25]"
                 currentPageReportTemplate="Showing {first} to {last} of {totalRecords} users"
                 @page="onPageChange"
                 @sort="onSort"
-                @update:rows="pagination.rows = event"
+                :first="pagination.page * pagination.rows"
             >
                 <template #header>
                     <div class="flex flex-wrap gap-2 items-center justify-between">
@@ -121,42 +167,62 @@ onMounted(() => {
                             <InputIcon>
                                 <i class="pi pi-search" />
                             </InputIcon>
-                            <InputText v-model="filters" placeholder="Search..." />
+                            <InputText v-model="filters" placeholder="Cari nama, email, atau user group..." class="w-full md:w-auto" />
                         </IconField>
                     </div>
                 </template>
                 <template #empty>
-                    <div class="text-center">Data User tidak ditemukan.</div>
+                    <div class="text-center p-4">
+                        <i class="pi pi-search text-4xl text-gray-400 mb-4"></i>
+                        <p class="text-gray-500 m-0">
+                            {{ filters ? `Tidak ada user yang ditemukan dengan kata kunci "${filters}"` : 'Data User tidak ditemukan.' }}
+                        </p>
+                        <Button v-if="filters" label="Reset Pencarian" icon="pi pi-times" text @click="filters = ''" class="mt-2" />
+                    </div>
                 </template>
                 <template #loading>
-                    <div class="text-center">Memuat Data User. Mohon tunggu...</div>
+                    <div class="text-center p-4">
+                        <i class="pi pi-spin pi-spinner text-2xl"></i>
+                        <p class="mt-2 m-0">Memuat Data User. Mohon tunggu...</p>
+                    </div>
                 </template>
-                <Column field="id" sortable header="No." style="width: 3rem">
+                <Column field="id" header="No." style="width: 3rem">
                     <template #body="slotProps">
-                        <span>{{ slotProps.index + 1 }}</span>
+                        <span>{{ pagination.page * pagination.rows + slotProps.index + 1 }}</span>
                     </template>
                 </Column>
                 <Column field="nama_user_group" header="User Group" sortable style="min-width: 12rem"></Column>
-                <Column field="email" header="Email" sortable style="min-width: 12rem"></Column>
+                <Column field="email" header="Email" sortable style="min-width: 12rem">
+                    <template #body="slotProps">
+                        <span :href="`mailto:${slotProps.data.email}`">
+                            {{ slotProps.data.email }}
+                        </span>
+                    </template>
+                </Column>
                 <Column field="name" header="Nama" sortable style="min-width: 16rem"></Column>
                 <Column header="Action" style="min-width: 12rem">
                     <template #body="slotProps">
-                        <Button v-if="hasPermission('user.edit')" icon="pi pi-pencil" outlined rounded severity="success" class="mr-2" @click="router.push({ name: 'user_edit', params: { id: slotProps.data.id } })" />
-                        <Button v-if="hasPermission('user.delete')" icon="pi pi-trash" outlined rounded severity="danger" @click="confirmDelete(slotProps.data)" />
+                        <div class="flex gap-2">
+                            <Button v-if="hasPermission('user.edit')" icon="pi pi-pencil" outlined rounded severity="success" size="small" @click="router.push({ name: 'user_edit', params: { id: slotProps.data.id } })" v-tooltip.top="'Edit User'" />
+                            <Button v-if="hasPermission('user.delete')" icon="pi pi-trash" outlined rounded severity="danger" size="small" @click="confirmDelete(slotProps.data)" v-tooltip.top="'Hapus User'" />
+                        </div>
                     </template>
                 </Column>
             </DataTable>
-            <Dialog v-model:visible="deleteUserDialog" :style="{ width: '450px' }" header="Confirm" :modal="true">
+
+            <Dialog v-model:visible="deleteUserDialog" :style="{ width: '450px' }" header="Konfirmasi Hapus" :modal="true" :closable="!deleting">
                 <div class="flex items-center gap-4">
-                    <i class="pi pi-exclamation-triangle !text-3xl" />
-                    <span v-if="user"
-                        >Apakah anda yakin ingin menghapus user <b>{{ user.nama }}</b
-                        >?</span
-                    >
+                    <i class="pi pi-exclamation-triangle !text-3xl text-orange-500" />
+                    <span v-if="user">
+                        Apakah anda yakin ingin menghapus user <b>{{ user.name }}</b
+                        >?
+                        <br />
+                        <small class="text-gray-500">Tindakan ini tidak dapat dibatalkan.</small>
+                    </span>
                 </div>
                 <template #footer>
-                    <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="deleteUserDialog = false" />
-                    <Button :label="deleting ? 'Mohon Tunggu...' : 'Ya, Saya yakin'" icon="pi pi-check" @click="deleteUser(user.id)" :disabled="deleting" />
+                    <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="deleteUserDialog = false" :disabled="deleting" />
+                    <Button :label="deleting ? 'Menghapus...' : 'Ya, Saya yakin'" :icon="deleting ? 'pi pi-spin pi-spinner' : 'pi pi-check'" severity="danger" @click="deleteUser(user.id)" :disabled="deleting" />
                 </template>
             </Dialog>
         </div>

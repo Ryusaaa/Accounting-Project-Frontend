@@ -356,6 +356,52 @@ const routes = [
                         meta: { permission: 'jenis-product.edit' }
                     }
                 ]
+            },
+            {
+                path: '/manajemen-kontrak',
+                children: [
+                    {
+                        path: '',
+                        name: 'manajemen-kontrak_list',
+                        component: () => import('@/views/pages/manajemen-kontrak/List.vue'),
+                        meta: { permission: 'manajemen-kontrak.view' }
+                    },
+                    {
+                        path: 'add',
+                        name: 'manajemen-kontrak_add',
+                        component: () => import('@/views/pages/manajemen-kontrak/Form.vue'),
+                        meta: { permission: 'manajemen-kontrak.add' }
+                    },
+                    {
+                        path: ':id/edit',
+                        name: 'manajemen-kontrak_edit',
+                        component: () => import('@/views/pages/manajemen-kontrak/Form.vue'),
+                        meta: { permission: 'manajemen-kontrak.edit' }
+                    }
+                ]
+            },
+            {
+                path: '/jenis-kontrak',
+                children: [
+                    {
+                        path: '',
+                        name: 'jenis-kontrak_list',
+                        component: () => import('@/views/pages/jenis-kontrak/List.vue'),
+                        meta: { permission: 'jenis-kontrak.view' }
+                    },
+                    {
+                        path: 'add',
+                        name: 'jenis-kontrak_add',
+                        component: () => import('@/views/pages/jenis-kontrak/Form.vue'),
+                        meta: { permission: 'jenis-kontrak.add' }
+                    },
+                    {
+                        path: ':id/edit',
+                        name: 'jenis-kontrak_edit',
+                        component: () => import('@/views/pages/jenis-kontrak/Form.vue'),
+                        meta: { permission: 'jenis-kontrak.edit' }
+                    }
+                ]
             }
         ],
         meta: { requiresAuth: true }

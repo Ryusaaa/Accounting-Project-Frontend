@@ -33,7 +33,7 @@
                 <div class="flex gap-6">
                     <div class="flex flex-col gap-2 w-1/2">
                         <label for="phone" class="required">No HP</label>
-                        <InputText id="phone" v-model="form.phone" placeholder="No HP" />
+                        <InputText id="phone" type="number" v-model="form.phone" placeholder="No HP" />
                         <p v-if="formErrors.phone" class="text-red-500 text-sm">{{ formErrors.phone }}</p>
                     </div>
 

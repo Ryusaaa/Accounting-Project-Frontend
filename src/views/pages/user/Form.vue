@@ -24,7 +24,7 @@ const errorMessage = ref('');
 const loading = ref(false);
 const userGroupPagination = ref({
     page: 0,
-    rows: 10
+    rows: 5
 });
 const userGroupFilters = ref('');
 const userGroupSortField = ref('id');
@@ -116,7 +116,7 @@ const insertModul = async () => {
         const response = id ? await apiClient.put(`/user/${id}`, form.value) : await apiClient.post('/user', form.value);
         if (response.status == 201 || response.status == 200) {
             router.push({ name: 'user_list' });
-            toast.add({ severity: 'success', summary: 'Sukses!', detail: 'Modul Berhasil Disimpan!', life: 3000 });
+            toast.add({ severity: 'success', summary: 'Sukses!', detail: 'User Berhasil Disimpan!', life: 3000 });
         } else {
             errorMessage.value = 'Terjadi Kesalahan! Silahkan hubungi admin.';
         }
@@ -228,49 +228,59 @@ onMounted(() => {
 
 <template>
     <div class="flex">
-        <div class="card flex flex-col gap-4 w-full">
-            <header>
+        <div class="card w-full p-4">
+            <header class="mb-3">
                 <div class="font-semibold text-xl">{{ id ? 'Edit' : 'Create' }} User</div>
             </header>
-            <div v-if="errorMessage" class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 my-5 rounded relative" role="alert">
+            <div v-if="errorMessage" class="bg-red-100 border border-red-400 text-red-700 px-3 py-2 mb-3 rounded relative" role="alert">
                 <strong class="font-bold">Error!</strong>
                 <span class="block">{{ errorMessage }}</span>
             </div>
-            <div class="flex flex-col gap-4 mb-5">
-                <div class="flex flex-row gap-1">
-                    <div class="flex flex-col gap-2 w-8/12 sm:w-4/12">
-                        <label for="user_group" class="required">User Group</label>
-                        <InputText id="user_group" v-model="form.nama_user_group" type="text" placeholder="User Group" readonly />
-                        <InputText id="user_group_id" v-model="form.user_group_id" type="hidden" placeholder="User Group" />
-                        <p v-if="formErrors.user_group_id" class="text-red-500 text-sm mb-4">{{ formErrors.user_group_id }}</p>
+            <div class="flex flex-col gap-6">
+                <!-- User Group Selection - Full Width -->
+                <div class="w-full">
+                    <div class="flex flex-row gap-2 items-end">
+                        <div class="flex-1">
+                            <label for="user_group" class="required block mb-1 text-sm">User Group</label>
+                            <div class="relative">
+                                <InputText id="user_group" v-model="form.nama_user_group" type="text" placeholder="Select User Group" readonly class="w-full cursor-pointer" @click="showUserGroup" />
+                                <InputText id="user_group_id" v-model="form.user_group_id" type="hidden" />
+                            </div>
+                            <p v-if="formErrors.user_group_id" class="text-red-500 text-xs mt-1">{{ formErrors.user_group_id }}</p>
+                        </div>
+                        <Button type="button" icon="pi pi-search" @click="showUserGroup" class="h-[38px]" />
                     </div>
-                    <div class="flex flex-col gap-2 w-4/12">
-                        <label>&nbsp;</label>
-                        <Button type="button" icon="pi pi-search" @click="showUserGroup" />
+                </div>
+
+                <!-- Name and Email Row -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="flex flex-col">
+                        <label for="nama" class="required block mb-1 text-sm">Nama</label>
+                        <InputText id="nama" v-model="form.name" type="text" placeholder="Enter name" class="w-full" />
+                        <p v-if="formErrors.name" class="text-red-500 text-xs mt-1">{{ formErrors.name }}</p>
+                    </div>
+                    <div class="flex flex-col">
+                        <label for="email" class="required block mb-1 text-sm">Email</label>
+                        <InputText id="email" v-model="form.email" type="text" placeholder="Enter email" autocomplete="false" class="w-full" />
+                        <p v-if="formErrors.email" class="text-red-500 text-xs mt-1">{{ formErrors.email }}</p>
                     </div>
                 </div>
-                <div class="flex flex-col gap-2 w-8/12">
-                    <label for="nama" class="required">Nama</label>
-                    <InputText id="nama" v-model="form.name" type="text" placeholder="Nama" />
-                    <p v-if="formErrors.name" class="text-red-500 text-sm mb-4">{{ formErrors.name }}</p>
-                </div>
-                <div class="flex flex-col gap-2 w-8/12">
-                    <label for="email" class="required">Email</label>
-                    <InputText id="email" v-model="form.email" type="text" placeholder="Email" autocomplete="false" />
-                    <p v-if="formErrors.email" class="text-red-500 text-sm mb-4">{{ formErrors.email }}</p>
-                </div>
-                <div class="flex flex-col gap-2 w-8/12">
-                    <label for="password" class="{id ? '' : 'required'} required">Password</label>
-                    <InputText id="password" v-model="form.password" type="password" placeholder="Password" autocomplete="false" />
-                    <p v-if="formErrors.password" class="text-red-500 text-sm mb-4">{{ formErrors.password }}</p>
-                </div>
-                <div class="flex flex-col gap-2 w-8/12">
-                    <label for="password_confirmation" class="required {id ? '' : 'required'}">Password Confirmation</label>
-                    <InputText id="password_confirmation" v-model="form.password_confirmation" type="password" placeholder="Password Confirmation" />
-                    <p v-if="formErrors.password_confirmation" class="text-red-500 text-sm mb-4">{{ formErrors.password_confirmation }}</p>
+
+                <!-- Password and Confirmation Row -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="flex flex-col">
+                        <label for="password" class="block mb-1 text-sm" :class="{ required: !id }">Password</label>
+                        <InputText id="password" v-model="form.password" type="password" placeholder="Enter password" autocomplete="false" class="w-full" />
+                        <p v-if="formErrors.password" class="text-red-500 text-xs mt-1">{{ formErrors.password }}</p>
+                    </div>
+                    <div class="flex flex-col">
+                        <label for="password_confirmation" class="block mb-1 text-sm" :class="{ required: form.password }">Confirm Password</label>
+                        <InputText id="password_confirmation" v-model="form.password_confirmation" type="password" placeholder="Confirm password" class="w-full" />
+                        <p v-if="formErrors.password_confirmation" class="text-red-500 text-xs mt-1">{{ formErrors.password_confirmation }}</p>
+                    </div>
                 </div>
             </div>
-            <footer class="flex flex-row gap-3 justify-end">
+            <footer class="flex flex-row gap-3 justify-end mt-7">
                 <Button type="button" icon="pi pi-times" label="Batal" severity="secondary" @click="router.push({ name: 'user_list' })" />
                 <Button type="button" icon="pi pi-check" :label="processing ? 'Mohon Tunggu...' : 'Simpan'" :disabled="processing" @click="insertModul" />
             </footer>
@@ -284,10 +294,9 @@ onMounted(() => {
                     :loading="loading"
                     dataKey="id"
                     paginator
-                    :rows="userGroupPagination.rows"
-                    paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
+                    :rows="5"
+                    paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink RowsPerPageDropdown"
                     :rowsPerPageOptions="[5, 10, 25]"
-                    currentPageReportTemplate="Showing {first} to {last} of {totalRecords} User Groups"
                     v-model:selection="selectedUserGroup"
                     selectionMode="single"
                     @page="onPageChange"

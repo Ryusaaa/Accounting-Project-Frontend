@@ -1,9 +1,9 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue';
-import { useRouter, useRoute } from 'vue-router';
 import apiClient from '@/axios';
-import * as yup from 'yup';
 import { useToast } from 'primevue/usetoast';
+import { onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import * as yup from 'yup';
 
 const form = ref({
     kode: '',
@@ -54,7 +54,7 @@ const insertModul = async () => {
         const response = id ? await apiClient.put(`/user-group/${id}`, form.value) : await apiClient.post('/user-group', form.value);
         if (response.status == 201 || response.status == 200) {
             router.push({ name: 'user_group_list' });
-            toast.add({ severity: 'success', summary: 'Sukses!', detail: 'Modul Berhasil Disimpan!', life: 3000 });
+            toast.add({ severity: 'success', summary: 'Sukses!', detail: 'User Group Berhasil Disimpan!', life: 3000 });
         } else {
             errorMessage.value = 'Terjadi Kesalahan! Silahkan hubungi admin.';
         }
