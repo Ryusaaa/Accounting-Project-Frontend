@@ -395,52 +395,43 @@ const grandTotal = computed(() => {
 
 const createInvoice = async () => {
     if (!data.value) return;
-
     isCreatingInvoice.value = true;
 
     let clientAddress = data.value.client_address;
-
+    
     // If we don't have address but have client ID, try to fetch it
     if (!clientAddress && data.value.client?.id) {
         try {
             const clientResponse = await apiClient.get(`/clients/${data.value.client.id}`);
             clientAddress = clientResponse.data.domisili || clientResponse.data.address || '';
-            console.log('Fetched client address for invoice:', clientAddress);
         } catch (err) {
-            console.error('Error fetching client details for invoice:', err);
+            console.error('Error fetching client details:', err);
         }
     }
 
-    // Log all possible sources of address
-    console.log('Address sources:', {
-        'data.value.client_address': data.value.client_address,
-        'data.value.client?.address': data.value.client?.address,
-        'fetched clientAddress': clientAddress
-    });
-
-    // Prepare the query parameters with the best available address
+    // Prepare query parameters with full detail information
     const queryParams = {
         penawaran_id: data.value.id,
         from: 'penawaran_detail',
         client_address: clientAddress || data.value.client_address || data.value.client?.address || '',
-        termins: JSON.stringify(data.value.termins || [])
+        termins: JSON.stringify(data.value.termins || []),
+        // Add details with their IDs
+        details: JSON.stringify(data.value.details.map(detail => ({
+            id: detail.id,
+            penawaran_id: data.value.id,
+            modul: detail.modul || detail.nama,
+            qty: detail.qty,
+            satuan: detail.satuan,
+            total: detail.total,
+            jenis_produk_id: detail.jenis_produk_id
+        })))
     };
 
-    console.log('Final client address being passed:', queryParams.client_address);
-
-    // Navigate to invoice creation with query params
-    router
-        .push({
-            name: 'invoice_add',
-            query: queryParams
-        })
-        .then(() => {
-            window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-        });
-
-    setTimeout(() => {
-        isCreatingInvoice.value = false;
-    }, 500);
+    // Navigate to invoice creation
+    router.push({
+        name: 'invoice_add',
+        query: queryParams
+    });
 };
 
 const exportPDF = async () => {

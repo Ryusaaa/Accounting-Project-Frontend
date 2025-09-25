@@ -76,7 +76,7 @@ const getData = async () => {
         // Filter out void status and only include active and inactive
         const filteredData = (response?.data?.data || []).filter((item) => item.status === 'active' || item.status === 'inactive');
         assetData.value = filteredData;
-        assetTotal.value = filteredData.length; // Update total based on filtered data
+        assetTotal.value = response.data.total; // Use the total from API response
     } catch (error) {
         toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal memuat data Golongan Asset', life: 3000 });
     } finally {
@@ -149,7 +149,7 @@ onMounted(() => {
                 :rows="pagination.rows"
                 :first="(pagination.page - 1) * pagination.rows"
                 paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
-                :rowsPerPageOptions="[10, 20, 50]"
+                :rowsPerPageOptions="[5, 10, 20, 50]"
                 currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} golongan asset"
                 :sortField="sortField"
                 :sortOrder="sortOrder"

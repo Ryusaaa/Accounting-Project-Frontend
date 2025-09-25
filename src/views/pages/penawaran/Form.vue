@@ -819,7 +819,20 @@ onMounted(async () => {
                                 <InputText v-model="form.no_surat" placeholder="No. Surat" class="w-full" readonly />
                             </template>
                             <template v-else>
-                                <InputNumber v-model="form.no_surat" placeholder="No. Surat" class="w-full" useGrouping="false" :maxFractionDigits="0" :showButtons="false" :placeholder="''" />
+                                <InputText
+                                    type="number"
+                                    v-model="form.no_surat"
+                                    placeholder="No. Surat"
+                                    class="w-full"
+                                    @keypress="
+                                        (e) => {
+                                            const charCode = e.which ? e.which : e.keyCode;
+                                            if (charCode > 31 && (charCode < 48 || charCode > 57)) {
+                                                e.preventDefault();
+                                            }
+                                        }
+                                    "
+                                />
                             </template>
                             <small class="text-gray-500 dark:text-gray-400 mt-1 text-xs">{{ id ? '' : 'Generate otomatis jika dikosongkan.' }}</small>
                         </div>
@@ -1133,7 +1146,7 @@ onMounted(async () => {
                 <!-- Show entries dropdown -->
                 <div class="flex items-center gap-2">
                     <span class="text-sm text-gray-600 dark:text-gray-400">Show</span>
-                    <Dropdown v-model="clientRowsPerPage" :options="[5, 10, 20]" @change="onClientRowsPerPageChange(clientRowsPerPage)" class="w-20" />
+                    <Dropdown v-model="clientRowsPerPage" :options="[5, 10, 20]" @change="onClientRowsPerPageChange(clientRowsPerPage)" class="w-24" />
                     <span class="text-sm text-gray-600 dark:text-gray-400">entries</span>
                 </div>
 

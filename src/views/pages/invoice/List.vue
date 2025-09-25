@@ -212,7 +212,7 @@ const toast = useToast();
 const router = useRouter();
 
 // Sorting variables
-const sortField = ref('tanggal'); // Default sort by tanggal
+const sortField = ref('created_at'); // Default sort by created_at (newest first)
 const sortOrder = ref(-1); // -1 for descending, 1 for ascending
 
 const statusOptions = [

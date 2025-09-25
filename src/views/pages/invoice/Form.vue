@@ -65,7 +65,7 @@
                         <div class="flex justify-between items-center mb-4">
                             <div class="flex items-center gap-2">
                                 <span class="text-sm">Show</span>
-                                <Dropdown v-model="penawaranRowsPerPage" :options="[5, 10, 20]" class="w-20" optionLabel="" @change="penawaranPage = 0" />
+                                <Dropdown v-model="penawaranRowsPerPage" :options="[5, 10, 20]" class="w-24" optionLabel="" @change="penawaranPage = 0" />
                                 <span class="text-sm">entries</span>
                             </div>
                             <InputText v-model="penawaranSearch" placeholder="Search..." class="w-60" />
@@ -451,14 +451,12 @@ const filterAvailableTermins = (termins, currentTerminId = null) => {
 const mapPenawaranDetailToFakturKerja = (detail) => {
     console.log('Mapping detail from penawaran:', detail);
 
-    // Extract and validate modul
-    const modul = detail.modul || detail.nama || '';
-    console.log('Extracted modul:', modul);
+    // Extract and validate modul - use nama for penawaran details
+    const modul = detail.nama || detail.modul || '';
 
     // Parse numeric values
-    const qty = parseFloat(detail.qty) || 1;
+    const qty = (parseFloat(detail.qty) || 1).toFixed(2);
     const total = parseFloat(detail.total) || 0;
-    const harga_satuan = parseFloat(detail.harga_satuan) || total / qty;
 
     // Ensure jenis_produk_id is properly converted to number or null
     let jenisProdukId = null;
@@ -470,16 +468,17 @@ const mapPenawaranDetailToFakturKerja = (detail) => {
         }
     }
 
-    // Include the id if it exists (for updates)
+    // Build and return the mapped detail object
     const mappedDetail = {
-        id: detail.id ? Number(detail.id) : undefined,
-        modul: modul, // Use the extracted modul
+        id: detail.id || 0, // Set to 0 for new items from penawaran
+        no: detail.no || 1,
+        penawaran_id: detail.penawaran_id || form.value.penawaran_id,
+        modul: modul,
         qty: qty,
         satuan: detail.satuan || '',
-        harga_satuan: harga_satuan,
         total: total,
         jenis_produk_id: jenisProdukId,
-        manualTotal: true
+        manualTotal: detail.manualTotal || false
     };
 
     console.log('Mapped detail:', mappedDetail);
@@ -662,6 +661,16 @@ onMounted(async () => {
             const penawaran = res.data;
 
             // Get client address from both possible sources
+
+            let details = [];
+            try {
+                if (route.query.details) {
+                    details = JSON.parse(route.query.details);
+                }
+            } catch (e) {
+                console.error('Error parsing details from query:', e);
+            }
+
             let clientAddress = '';
             if (route.query.client_address) {
                 clientAddress = route.query.client_address;
@@ -694,22 +703,21 @@ onMounted(async () => {
             form.value = {
                 ...form.value,
                 penawaran_number: penawaran.no_surat || '',
-                termin: defaultTermin, // Set the termin ID directly
+                termin: defaultTermin,
                 client_name: penawaran.client?.name || '',
-                client_address: clientAddress, // Use the determined client address
+                client_address: clientAddress,
                 pic_name: penawaran.pic_name || '',
                 pic_phone: penawaran.pic_phone || '',
-                faktur_kerja: Array.isArray(penawaran.details)
-                    ? penawaran.details.map((d) => ({
-                          modul: d.modul || d.nama || '', // Menggunakan d.modul atau d.nama dari penawaran
-                          qty: parseFloat(d.qty) || 1,
-                          satuan: d.satuan || '',
-                          harga_satuan: parseFloat(d.harga_satuan) || 0,
-                          total: parseFloat(d.total) || parseFloat(d.qty || 1) * parseFloat(d.harga_satuan || 0),
-                          jenis_produk_id: d.jenis_produk_id || null,
-                          manualTotal: true
-                      }))
-                    : [],
+                faktur_kerja: details.map((detail) => ({
+                    id: detail.id, // Preserve the original ID
+                    penawaran_id: detail.penawaran_id,
+                    modul: detail.modul || detail.nama || '',
+                    qty: parseFloat(detail.qty) || 1,
+                    satuan: detail.satuan || '',
+                    total: parseFloat(detail.total) || 0,
+                    jenis_produk_id: detail.jenis_produk_id || null,
+                    manualTotal: true
+                })),
                 ppn_percent: penawaran.ppn_percent || 11,
                 tipe_jatuh_tempo: penawaran.tipe_jatuh_tempo || 'hari',
                 jatuh_tempo: penawaran.jatuh_tempo_days || penawaran.jatuh_tempo_date || null,
@@ -981,6 +989,7 @@ function addFakturKerja() {
     console.log('Current faktur_kerja:', JSON.stringify(form.value.faktur_kerja));
 
     form.value.faktur_kerja.push({
+        id: 0, // Set to 0 for new items
         modul: '',
         qty: 1,
         satuan: '',
@@ -1115,6 +1124,22 @@ async function onPenawaranSelect(e) {
         console.log('Filtered termins:', selectedPenawaranTermins.value);
 
         // Update form dengan data penawaran termasuk nilai diskon
+        const mappedDetails = Array.isArray(detailPenawaran.details)
+            ? detailPenawaran.details.map((detail, index) => ({
+                  id: 0, // Set default id for new items
+                  no: detail.no || index + 1,
+                  penawaran_id: detailPenawaran.id,
+                  modul: detail.nama || '',
+                  qty: detail.qty?.toString() || '1.00',
+                  satuan: detail.satuan || '',
+                  total: detail.total || 0,
+                  jenis_produk_id: detail.jenis_produk_id || null,
+                  manualTotal: false
+              }))
+            : [];
+
+        console.log('Mapped details:', mappedDetails);
+
         form.value = {
             ...form.value,
             penawaran_number: detailPenawaran.no_surat || '',
@@ -1128,7 +1153,7 @@ async function onPenawaranSelect(e) {
             client_id: detailPenawaran.client?.id || null,
             discount_type: detailPenawaran.discount_type || 'percentage',
             discount_value: parseFloat(detailPenawaran.discount_value) || 0,
-            faktur_kerja: Array.isArray(detailPenawaran.details)
+            faktur_kerja: mappedDetails
                 ? detailPenawaran.details.map((d) => {
                       console.log('Processing detail item:', d);
                       // Log more detail information
@@ -1206,6 +1231,23 @@ async function confirmPenawaran() {
         selectedPenawaranTermins.value = filterAvailableTermins(detailPenawaran.termins, form.value.termin);
         console.log('Filtered termins:', selectedPenawaranTermins.value);
 
+        // Map details with proper ID handling
+        const mappedDetails = Array.isArray(detailPenawaran.details)
+            ? detailPenawaran.details.map((detail, index) => ({
+                  id: 0, // Set default id for new items
+                  no: detail.no || index + 1,
+                  penawaran_id: detailPenawaran.id,
+                  modul: detail.nama || '',
+                  qty: detail.qty?.toString() || '1.00',
+                  satuan: detail.satuan || '',
+                  total: detail.total || 0,
+                  jenis_produk_id: detail.jenis_produk_id || null,
+                  manualTotal: false
+              }))
+            : [];
+
+        console.log('Mapped details for confirmation:', mappedDetails);
+
         // Update form dengan data penawaran termasuk nilai diskon
         form.value = {
             ...form.value,
@@ -1221,7 +1263,7 @@ async function confirmPenawaran() {
             client_id: detailPenawaran.client?.id || null,
             discount_type: detailPenawaran.discount_type || 'percentage',
             discount_value: parseFloat(detailPenawaran.discount_value) || 0,
-            faktur_kerja: Array.isArray(detailPenawaran.details)
+            faktur_kerja: mappedDetails
                 ? detailPenawaran.details.map((d) => {
                       console.log('Processing penawaran detail for faktur_kerja:', d);
                       return mapPenawaranDetailToFakturKerja(d);
@@ -1402,6 +1444,7 @@ async function handleSubmit() {
             // Base item structure
             const itemPayload = {
                 id: item.id, // Include the id from penawaran detail if it exists
+                penawaran_id: item.penawaran_id, // Include penawaran_id
                 no: index + 1,
                 nama: item.modul,
                 qty: Number(item.qty),

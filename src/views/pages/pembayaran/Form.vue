@@ -174,7 +174,7 @@
             <div class="flex justify-between items-center mb-4">
                 <div class="flex items-center gap-2">
                     <span>Show</span>
-                    <Dropdown v-model="invoiceRowsPerPage" :options="rowsPerPageOptions" class="w-20" @change="onInvoiceRowsPerPageChange" />
+                    <Dropdown v-model="invoiceRowsPerPage" :options="rowsPerPageOptions" class="w-24" @change="onInvoiceRowsPerPageChange" />
                     <span>entries</span>
                 </div>
                 <InputText v-model="invoiceSearch" placeholder="Search..." class="w-60" />
@@ -305,7 +305,7 @@
             <div class="flex justify-between items-center mb-4">
                 <div class="flex items-center gap-2">
                     <span>Show</span>
-                    <Dropdown v-model="coaRowsPerPage" :options="rowsPerPageOptions" class="w-20" @change="onCoaRowsPerPageChange" />
+                    <Dropdown v-model="coaRowsPerPage" :options="rowsPerPageOptions" class="w-24" @change="onCoaRowsPerPageChange" />
                     <span>entries</span>
                 </div>
                 <InputText v-model="coaSearch" placeholder="Search..." class="w-60" />

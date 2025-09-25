@@ -44,32 +44,42 @@
                 <template #loading>
                     <div class="text-center">Memuat Data Asset. Mohon tunggu...</div>
                 </template>
-                <Column header="No." style="min-width: 3rem; width: 3rem">
+                <Column header="No." style="min-width: 3rem; width: 3rem; white-space: nowrap">
                     <template #body="slotProps">
-                        {{ slotProps.index + 1 + (pagination.page - 1) * pagination.rows }}
+                        <div class="truncate">{{ slotProps.index + 1 + (pagination.page - 1) * pagination.rows }}</div>
                     </template>
                 </Column>
-                <Column field="golongan_asset.nama_golongan" header="Golongan" sortable style="min-width: 6rem">
+                <Column field="golongan_asset.nama_golongan" header="Golongan" sortable style="min-width: 6rem; white-space: nowrap">
                     <template #body="slotProps">
-                        {{ slotProps.data.golongan_asset?.nama_golongan }}
+                        <div class="truncate">{{ slotProps.data.golongan_asset?.nama_golongan }}</div>
                     </template>
                 </Column>
-                <Column field="kode_asset" header="Kode" sortable style="min-width: 5rem" />
-                <Column field="nama_asset" header="Nama Asset" sortable style="min-width: 8rem" />
-                <Column field="tanggal_perolehan" header="Tgl Perolehan" sortable style="min-width: 7rem">
+                <Column field="kode_asset" header="Kode" sortable style="min-width: 5rem; white-space: nowrap">
                     <template #body="slotProps">
-                        {{ formatDate(slotProps.data.tanggal_perolehan) }}
+                        <div class="truncate">{{ slotProps.data.kode_asset }}</div>
                     </template>
                 </Column>
-                <Column field="umur_asset" header="Umur" sortable style="min-width: 4rem">
-                    <template #body="slotProps"> {{ slotProps.data.umur_asset }} </template>
-                </Column>
-                <Column field="nilai_perolehan" header="Nilai Perolehan" sortable style="min-width: 8rem">
+                <Column field="nama_asset" header="Nama Asset" sortable style="min-width: 8rem; white-space: nowrap">
                     <template #body="slotProps">
-                        {{ formatCurrency(slotProps.data.nilai_perolehan) }}
+                        <div class="truncate">{{ slotProps.data.nama_asset }}</div>
                     </template>
                 </Column>
-                <Column header="Aksi" style="min-width: 8rem; width: 8rem">
+                <Column field="tanggal_perolehan" header="Tgl Perolehan" sortable style="min-width: 7rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="truncate">{{ formatDate(slotProps.data.tanggal_perolehan) }}</div>
+                    </template>
+                </Column>
+                <Column field="umur_asset" header="Umur" sortable style="min-width: 4rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="truncate">{{ slotProps.data.umur_asset }}</div>
+                    </template>
+                </Column>
+                <Column field="nilai_perolehan" header="Nilai Perolehan" sortable style="min-width: 8rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="truncate text-right">{{ formatCurrency(slotProps.data.nilai_perolehan) }}</div>
+                    </template>
+                </Column>
+                <Column header="Aksi" style="min-width: 8rem; width: 8rem; white-space: nowrap">
                     <template #body="slotProps">
                         <div class="flex gap-1">
                             <Button v-if="hasPermission('asset.edit')" icon="pi pi-pencil" outlined rounded severity="success" size="small" @click="router.push({ name: 'asset_edit', params: { id: slotProps.data.id } })" />

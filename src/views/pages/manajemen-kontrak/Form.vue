@@ -48,14 +48,21 @@
                 <!-- Modal Jenis Kontrak -->
                 <Dialog v-model:visible="showJenisKontrakModal" :style="{ width: '800px' }" header="Daftar Jenis Kontrak" :modal="true">
                     <div>
-                        <div class="flex justify-end mb-4">
-                            <InputText v-model="jenisKontrakSearch" placeholder="Search..." class="w-60" />
+                        <div class="flex justify-between items-center mb-4">
+                            <div class="flex items-center gap-2">
+                                <span>Show</span>
+                                <Dropdown v-model="rows" :options="[5, 10, 25, 50]" class="w-16" @change="fetchJenisKontrakList(0, jenisKontrakSearch)" />
+                                <span>entries</span>
+                            </div>
+                            <div>
+                                <InputText v-model="jenisKontrakSearch" placeholder="Search..." class="w-60" />
+                            </div>
                         </div>
 
                         <DataTable
                             :value="jenisKontrakList"
                             :paginator="true"
-                            :rows="5"
+                            :rows="rows"
                             :totalRecords="jenisKontrakTotal"
                             :loading="jenisKontrakLoading"
                             dataKey="id"
@@ -64,8 +71,7 @@
                             v-model:selection="selectedJenisKontrak"
                             :rowClass="getJenisKontrakRowClass"
                             @rowSelect="onJenisKontrakRowSelect"
-                            paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport"
-                            currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} data"
+                            paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink "
                             @page="onJenisKontrakPage"
                             :sortField="sortField"
                             :sortOrder="sortOrder"
@@ -150,6 +156,7 @@
 <script>
 import JenisKontrakService from '@/service/JenisKontrakService';
 import ManajemenKontrakService from '@/service/ManajemenKontrakService';
+import Dropdown from 'primevue/dropdown';
 import { useToast } from 'primevue/usetoast';
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -181,6 +188,7 @@ export default {
         const jenisKontrakLoading = ref(false);
         const jenisKontrakPage = ref(0);
         const selectedJenisKontrak = ref(null);
+        const rows = ref(5);
 
         // Sorting variables
         const sortField = ref('nama');
@@ -191,14 +199,19 @@ export default {
             try {
                 const response = await jenisKontrakService.getJenisKontraks({
                     page: page + 1,
-                    rows: 5,
+                    rows: rows.value,
                     search: search || '',
                     sortBy: sortField.value,
-                    sortDesc: sortOrder.value === -1
+                    sortDesc: sortOrder.value === -1,
+                    filter: {
+                        status: 'active'
+                    }
                 });
 
-                jenisKontrakList.value = response.data;
-                jenisKontrakTotal.value = response.total;
+                // Filter out inactive items
+                const activeItems = response.data.filter((item) => item.status === 'active');
+                jenisKontrakList.value = activeItems;
+                jenisKontrakTotal.value = activeItems.length;
                 console.log('Fetched data:', jenisKontrakList.value); // For debugging
             } catch (e) {
                 console.error('Error fetching jenis kontrak:', e);
@@ -582,6 +595,7 @@ export default {
             onJenisKontrakPage,
             getJenisKontrakRowClass,
             onJenisKontrakRowSelect,
+            rows,
             // PDF specific
             pdfCanvas,
             pdfLoading,

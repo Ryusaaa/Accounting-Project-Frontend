@@ -1,7 +1,7 @@
 <script setup>
 import apiClient from '@/axios';
 import { useToast } from 'primevue/usetoast';
-import { onMounted, ref, watch } from 'vue';
+import { nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import * as yup from 'yup';
 
@@ -70,6 +70,12 @@ const getModul = async (id = null) => {
         const response = id ? await apiClient.get(`/user-group/moduls`, { params: { id: id } }) : await apiClient.get('/user-group/moduls');
         if (response.status == 200) {
             form.value.detail = response.data;
+
+            // Jika mode edit, update checkbox status setelah data modul dimuat
+            if (id) {
+                await nextTick();
+                updateCheckboxStates();
+            }
         } else {
             router.push({ name: 'user_group_list' });
             toast.add({ severity: 'danger', summary: 'Error!', detail: 'Modul Tidak Ditemukan!', life: 3000 });
@@ -86,7 +92,8 @@ const getUserGroup = async (modul_id) => {
         if (response.status == 200) {
             form.value.kode = response.data.kode;
             form.value.nama = response.data.nama;
-            form.value.status = response.data.status;
+            // Pastikan status adalah boolean
+            form.value.status = Boolean(response.data.status);
             console.log(response);
         } else {
             router.push({ name: 'user_group_list' });
@@ -98,36 +105,63 @@ const getUserGroup = async (modul_id) => {
     }
 };
 
-const onTypeChange = (modulIndex) => {
-    const allChecked = form.value.detail[modulIndex].modul_access.every((item) => item.status);
+// Fungsi untuk update status checkbox berdasarkan data yang ada
+const updateCheckboxStates = () => {
+    form.value.detail.forEach((modul, index) => {
+        if (modul.modul_access && modul.modul_access.length > 0) {
+            // Set status checkbox berdasarkan data yang ada
+            modul.modul_access.forEach((access) => {
+                // Pastikan status adalah boolean
+                access.status = Boolean(access.status);
+            });
 
+            // Update allChecked berdasarkan status individual checkbox
+            const allChecked = modul.modul_access.every((item) => item.status);
+            modul.allChecked = allChecked;
+        }
+    });
+};
+
+const onTypeChange = (modulIndex) => {
+    // Ambil nilai allChecked setelah v-model terupdate
+    const newAllChecked = form.value.detail[modulIndex].allChecked;
+
+    // Set semua checkbox sesuai dengan status allChecked yang baru
     form.value.detail[modulIndex].modul_access.forEach((access) => {
-        access.status = !allChecked;
+        access.status = newAllChecked;
     });
 };
 
 const checkAllChecked = (modulIndex) => {
+    if (!form.value.detail[modulIndex] || !form.value.detail[modulIndex].modul_access) {
+        return false;
+    }
     const allChecked = form.value.detail[modulIndex].modul_access.every((item) => item.status);
     return allChecked;
 };
 
+// Watch untuk update allChecked ketika checkbox individual berubah
 watch(
     () => form.value.detail,
     (newDetail) => {
         newDetail.forEach((modul, index) => {
-            const allChecked = checkAllChecked(index);
-            modul.allChecked = allChecked;
+            if (modul.modul_access) {
+                const allChecked = checkAllChecked(index);
+                modul.allChecked = allChecked;
+            }
         });
     },
     { deep: true }
 );
 
-onMounted(() => {
+onMounted(async () => {
     if (id) {
-        getUserGroup(id);
-        getModul(id);
+        // Ambil data user group terlebih dahulu
+        await getUserGroup(id);
+        // Kemudian ambil data modul dengan ID
+        await getModul(id);
     } else {
-        getModul();
+        await getModul();
     }
 });
 </script>

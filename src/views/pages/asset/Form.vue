@@ -75,7 +75,7 @@
                     <div class="flex justify-between items-center mb-4">
                         <div class="flex items-center gap-2">
                             <span>Show</span>
-                            <Dropdown v-model="rowsPerPage" :options="rowsPerPageOptions" class="w-20" @change="onRowsPerPageChange" />
+                            <Dropdown v-model="rowsPerPage" :options="rowsPerPageOptions" class="w-24" @change="onRowsPerPageChange" />
                             <span>entries</span>
                         </div>
                         <InputText v-model="assetGroupSearch" placeholder="Search..." class="w-60" />
@@ -259,10 +259,8 @@ const fetchAssetGroupList = async (page = 0, search = '') => {
                 sortDesc: sortOrder.value === -1
             }
         });
-        // Only show active status items
-        const filteredData = (response.data.data || []).filter((item) => item.status === 'active');
-        assetGroupList.value = filteredData;
-        assetGroupTotal.value = filteredData.length;
+        assetGroupList.value = response.data.data || [];
+        assetGroupTotal.value = response.data.total; // Use total from API response
     } catch (e) {
         assetGroupList.value = [];
         assetGroupTotal.value = 0;
@@ -404,11 +402,13 @@ const loadAsset = async () => {
             form.value.umur_asset = data.umur_asset;
             form.value.nilai_perolehan = data.nilai_perolehan;
 
-            // Set asset group name
-            assetGroupName.value = data.asset_group_name || '';
+            // Set asset group name dengan format kode - nama golongan
+            if (data.golongan_asset) {
+                assetGroupName.value = `${data.golongan_asset.kode} - ${data.golongan_asset.nama_golongan}`;
+            }
 
             // Simpan kode asli untuk pengecualian edit
-            originalCode.value = data.code;
+            originalCode.value = data.kode_asset;
         }
     } catch (error) {
         console.error('Error loading Asset:', error);

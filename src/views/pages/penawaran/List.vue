@@ -190,8 +190,8 @@ const loading = ref(false);
 const toast = useToast();
 const router = useRouter();
 
-const sortField = ref(null);
-const sortOrder = ref(null);
+const sortField = ref('created_at'); // Default sort by created_at
+const sortOrder = ref(-1); // -1 for descending (newest first)
 
 const statusOptions = [
     { label: 'Semua', value: null },

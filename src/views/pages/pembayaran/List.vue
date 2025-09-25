@@ -48,8 +48,8 @@ const toast = useToast();
 const router = useRouter();
 
 // Sorting variables (server-side)
-const sortField = ref(null);
-const sortOrder = ref(null);
+const sortField = ref('created_at'); // Default sort by created_at
+const sortOrder = ref(-1); // -1 for descending (newest first)
 
 // Format date for API (YYYY-MM-DD)
 const formatDateForAPI = (date) => {

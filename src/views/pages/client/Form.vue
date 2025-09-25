@@ -33,7 +33,27 @@
                 <div class="flex gap-6">
                     <div class="flex flex-col gap-2 w-1/2">
                         <label for="phone" class="required">No HP</label>
-                        <InputText id="phone" type="number" v-model="form.phone" placeholder="No HP" />
+                        <InputText
+                            id="phone"
+                            type="text"
+                            v-model="form.phone"
+                            placeholder="No HP"
+                            @keypress="
+                                (e) => {
+                                    if (!/[0-9]/.test(e.key)) {
+                                        e.preventDefault();
+                                    }
+                                }
+                            "
+                            @paste.prevent="
+                                (e) => {
+                                    const pastedData = e.clipboardData.getData('text');
+                                    if (/^\d+$/.test(pastedData)) {
+                                        form.phone = pastedData;
+                                    }
+                                }
+                            "
+                        />
                         <p v-if="formErrors.phone" class="text-red-500 text-sm">{{ formErrors.phone }}</p>
                     </div>
 
