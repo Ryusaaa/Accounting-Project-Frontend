@@ -106,17 +106,22 @@ const getData = async () => {
                 total = items.length;
             }
 
-            // Map the data to consistent structure
-            const mappedData = items.map((item) => ({
-                id: item.id,
-                pic: item.pic_name || item.pic || '',
-                name: item.name || '',
-                phone: item.pic_phone || item.phone || '',
-                company: item.perusahaan || item.company || '',
-                domisili: item.domisili || '',
-                kategori: item.category || item.kategori || '',
-                status: item.status || 'active'
-            }));
+            // Map the data to consistent structure and filter out void status
+            const mappedData = items
+                .map((item) => ({
+                    id: item.id,
+                    pic: item.pic_name || item.pic || '',
+                    name: item.name || '',
+                    phone: item.pic_phone || item.phone || '',
+                    company: item.perusahaan || item.company || '',
+                    domisili: item.domisili || '',
+                    kategori: item.category || item.kategori || '',
+                    status: item.status || 'active'
+                }))
+                .filter((item) => item.status !== 'void');
+
+            // Update total count to reflect filtered data
+            total = mappedData.length;
 
             // Only apply client-side sorting if server doesn't handle it
             // Check if data comes pre-sorted from server

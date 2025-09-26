@@ -30,13 +30,17 @@ const getData = async () => {
             per_page: pagination.value.rows
         };
         const response = await apiClient.get('/jenis-kontrak', { params });
+        let data;
         if (Array.isArray(response?.data)) {
-            kontrakTypeData.value = response.data;
-            kontrakTypeTotal.value = response.data.length;
+            data = response.data;
         } else {
-            kontrakTypeData.value = response?.data?.data || [];
-            kontrakTypeTotal.value = response?.data?.total || 0;
+            data = response?.data?.data || [];
         }
+
+        // Filter out void status items
+        const filteredData = data.filter((item) => item.status !== 'void');
+        kontrakTypeData.value = filteredData;
+        kontrakTypeTotal.value = filteredData.length;
     } catch (error) {
         toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal memuat data Jenis Kontrak', life: 3000 });
     } finally {

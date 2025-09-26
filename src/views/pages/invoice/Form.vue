@@ -190,7 +190,7 @@
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Produk & Layanan</div>
                                 <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Qty.</div>
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Satuan</div>
-                                <div class="col-span-3 p-3 text-center font-medium text-gray-700 dark:text-gray-300">Total</div>
+                                <div class="col-span-3 p-3 text-center font-medium text-gray-700 dark:text-gray-300">Sub Total</div>
                             </div>
 
                             <!-- Table Body -->
@@ -316,7 +316,7 @@
 
                             <!-- Subtotal After Discount Row -->
                             <div class="flex justify-between items-center border-b border-gray-300 dark:border-gray-500">
-                                <div class="p-3 text-center font-medium text-gray-700 dark:text-gray-300 w-full">Sub Total Setelah Diskon</div>
+                                <div class="p-3 text-center font-medium text-gray-700 dark:text-gray-300 w-full">Total Setelah Diskon</div>
                                 <div class="p-3 text-right font-medium text-gray-700 dark:text-gray-300 min-w-[204px] border-l border-gray-300 dark:border-gray-500">
                                     {{ formatCurrency(totalAfterDiscount) }}
                                 </div>
@@ -455,8 +455,16 @@ const mapPenawaranDetailToFakturKerja = (detail) => {
     const modul = detail.nama || detail.modul || '';
 
     // Parse numeric values
-    const qty = (parseFloat(detail.qty) || 1).toFixed(2);
-    const total = parseFloat(detail.total) || 0;
+    const qty = parseFloat(detail.qty) || 1;
+    let total = parseFloat(detail.total) || 0;
+
+    // Calculate harga_satuan from total if available, otherwise use provided harga_satuan
+    const hargaSatuan = total > 0 ? total / qty : parseFloat(detail.harga_satuan) || parseFloat(detail.harga) || 0;
+
+    // If no total was provided but we have harga_satuan, calculate total
+    if (total === 0 && hargaSatuan > 0) {
+        total = qty * hargaSatuan;
+    }
 
     // Ensure jenis_produk_id is properly converted to number or null
     let jenisProdukId = null;
@@ -474,11 +482,12 @@ const mapPenawaranDetailToFakturKerja = (detail) => {
         no: detail.no || 1,
         penawaran_id: detail.penawaran_id || form.value.penawaran_id,
         modul: modul,
-        qty: qty,
+        qty: qty.toFixed(2),
         satuan: detail.satuan || '',
+        harga_satuan: hargaSatuan,
         total: total,
         jenis_produk_id: jenisProdukId,
-        manualTotal: detail.manualTotal || false
+        manualTotal: true // Set to true to prevent automatic recalculation
     };
 
     console.log('Mapped detail:', mappedDetail);

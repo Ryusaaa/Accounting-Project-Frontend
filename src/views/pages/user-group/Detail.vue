@@ -108,8 +108,15 @@ onMounted(async () => {
                 </div>
                 <div class="flex flex-col gap-2 w-8/12">
                     <label for="status" class="font-medium">Status</label>
-                    <ToggleSwitch v-model="form.status" disabled />
-                    <span class="font-medium" :class="form.status ? 'text-green-500' : 'text-red-500'">
+                    <div class="relative inline-block w-12 h-6">
+                        <!-- Custom toggle switch dengan styling hijau -->
+                        <div class="w-12 h-6 rounded-full cursor-pointer" :class="form.status ? 'bg-green-500' : 'bg-gray-300'">
+                            <div class="absolute top-1 left-1 w-4 h-4 bg-white rounded-full shadow transform transition-transform duration-200" :class="form.status ? 'translate-x-6' : 'translate-x-0'"></div>
+                        </div>
+                        <!-- Overlay abu-abu normal -->
+                        <div class="absolute top-0 left-0 w-12 h-6 bg-gray-400 bg-opacity-30 rounded-full pointer-events-none"></div>
+                    </div>
+                    <span class="font-medium text-gray-500">
                         {{ form.status ? 'Aktif' : 'Tidak Aktif' }}
                     </span>
                 </div>
@@ -131,12 +138,32 @@ onMounted(async () => {
                                 <td class="py-3 px-6 border border-gray-300">{{ modul.nama }}</td>
                                 <td class="flex flex-row gap-8 py-3 px-6 border border-gray-300">
                                     <div class="flex items-center gap-2">
-                                        <Checkbox binary v-model="modul.allChecked" :inputId="'status-' + index" :name="'status-' + index" value="Status" size="large" disabled />
-                                        <label :for="'status-' + index" class="text-lg"> All </label>
+                                        <div class="relative">
+                                            <div
+                                                class="flex items-center justify-center w-6 h-6 rounded border-2 pointer-events-none"
+                                                :class="modul.allChecked ? 'bg-green-500 border-green-500' : 'bg-white border-gray-300'"
+                                                style="filter: brightness(0.7) contrast(1.2)"
+                                            >
+                                                <i v-if="modul.allChecked" class="pi pi-check text-white text-sm"></i>
+                                            </div>
+                                            <!-- Overlay abu-abu transparan -->
+                                            <div class="absolute inset-0 bg-gray-400 bg-opacity-20 rounded pointer-events-none"></div>
+                                        </div>
+                                        <label class="text-lg text-gray-500"> All </label>
                                     </div>
                                     <div class="flex items-center gap-2" v-for="(access, accessIndex) in modul.modul_access" :key="accessIndex">
-                                        <Checkbox v-model="access.status" binary :inputId="'access-' + index + '-' + accessIndex" name="status" value="Status" size="large" disabled />
-                                        <label :for="'access-' + index + '-' + accessIndex" class="text-lg">{{ access.identifiers }}</label>
+                                        <div class="relative">
+                                            <div
+                                                class="flex items-center justify-center w-6 h-6 rounded border-2 pointer-events-none"
+                                                :class="access.status ? 'bg-green-500 border-green-500' : 'bg-white border-gray-300'"
+                                                style="filter: brightness(0.7) contrast(1.2)"
+                                            >
+                                                <i v-if="access.status" class="pi pi-check text-white text-sm"></i>
+                                            </div>
+                                            <!-- Overlay abu-abu transparan -->
+                                            <div class="absolute inset-0 bg-gray-400 bg-opacity-20 rounded pointer-events-none"></div>
+                                        </div>
+                                        <label class="text-lg text-gray-500">{{ access.identifiers }}</label>
                                     </div>
                                 </td>
                             </tr>

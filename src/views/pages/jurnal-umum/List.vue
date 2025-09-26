@@ -339,9 +339,13 @@ const getData = async () => {
             params.end_date = formatDateForAPI(dateRange.value[1]);
         }
 
+        // Handle sorting for server-side fields
         if (sortField.value) {
-            params.sortBy = sortField.value; // hanya efektif untuk field jurnal
-            params.sortDesc = sortOrder.value === -1;
+            const sortableFields = ['entry_date', 'entry_no', 'reference'];
+            if (sortableFields.includes(sortField.value)) {
+                params.sortBy = sortField.value;
+                params.sortDesc = sortOrder.value === -1;
+            }
         }
 
         const response = await apiClient.get('/journal-entries', { params });
