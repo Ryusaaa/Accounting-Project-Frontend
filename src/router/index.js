@@ -414,6 +414,29 @@ const routes = [
                         meta: { permission: 'jenis-kontrak.edit' }
                     }
                 ]
+            },
+            {
+                path: '/config-jurnal-per-modul',
+                children: [
+                    {
+                        path: '',
+                        name: 'config-jurnal-per-modul_list',
+                        component: () => import('@/views/pages/config-jurnal-per-modul/List.vue'),
+                        meta: { permission: 'config-jurnal-per-modul.view' }
+                    },
+                    {
+                        path: 'add',
+                        name: 'config-jurnal-per-modul_add',
+                        component: () => import('@/views/pages/config-jurnal-per-modul/Form.vue'),
+                        meta: { permission: 'config-jurnal-per-modul.add' }
+                    },
+                    {
+                        path: ':id/edit',
+                        name: 'config-jurnal-per-modul_edit',
+                        component: () => import('@/views/pages/config-jurnal-per-modul/Form.vue'),
+                        meta: { permission: 'config-jurnal-per-modul.edit' }
+                    }
+                ]
             }
         ],
         meta: { requiresAuth: true }

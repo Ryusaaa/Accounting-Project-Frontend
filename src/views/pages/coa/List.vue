@@ -184,7 +184,6 @@ import Toolbar from 'primevue/toolbar';
 import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import * as XLSX from 'xlsx';
 
 const pagination = ref({ page: 1, rows: 10 });
 const filters = ref('');
@@ -304,40 +303,24 @@ const resetFilters = () => {
 const exportToExcel = async () => {
     exporting.value = true;
     try {
-        // Get all data for export
-        const response = await apiClient.get('/accounts', {
-            params: {
-                active: true,
-                rows: 10000, // Get all data
-                export: true
-            }
+        const response = await apiClient.get('/accounts-export', {
+            responseType: 'blob' // Important for file download
         });
 
-        const exportData = response.data.data.map((item, index) => ({
-            No: index + 1,
-            'Kode COA': item.code,
-            'Nama COA': item.name,
-            Parent: item.parent_name || '-',
-            Saldo: item.saldo || 0
-        }));
-
-        const worksheet = XLSX.utils.json_to_sheet(exportData);
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, 'Data COA');
-
-        // Auto-size columns
-        const colWidths = Object.keys(exportData[0] || {}).map((key) => ({
-            wch: Math.max(key.length, 15)
-        }));
-        worksheet['!cols'] = colWidths;
-
-        const fileName = `Data_COA_${new Date().toISOString().split('T')[0]}.xlsx`;
-        XLSX.writeFile(workbook, fileName);
+        // Create a URL for the blob and trigger download
+        const url = window.URL.createObjectURL(new Blob([response.data]));
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `Data_COA_${new Date().toISOString().split('T')[0]}.xlsx`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(url);
 
         toast.add({
             severity: 'success',
-            summary: 'Sukses',
-            detail: 'Data COA berhasil diexport!',
+            summary: 'Success',
+            detail: 'Data COA berhasil diexport',
             life: 3000
         });
     } catch (error) {
@@ -345,7 +328,7 @@ const exportToExcel = async () => {
         toast.add({
             severity: 'error',
             summary: 'Error',
-            detail: 'Gagal export data COA',
+            detail: 'Gagal mengexport data',
             life: 3000
         });
     } finally {
@@ -358,21 +341,37 @@ const onImportFileSelect = (event) => {
     importFile.value = event.files[0];
 };
 
-const downloadTemplate = () => {
-    const templateData = [
-        {
-            'Kode COA': '1000',
-            'Nama COA': 'Kas',
-            'Parent Code': '',
-            'Saldo Awal': '0'
-        }
-    ];
+const downloadTemplate = async () => {
+    try {
+        const response = await apiClient.get('/accounts-template', {
+            responseType: 'blob'
+        });
 
-    const worksheet = XLSX.utils.json_to_sheet(templateData);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Template COA');
+        // Create a URL for the blob and trigger download
+        const url = window.URL.createObjectURL(new Blob([response.data]));
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', 'Template_Import_COA.xlsx');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(url);
 
-    XLSX.writeFile(workbook, 'Template_Import_COA.xlsx');
+        toast.add({
+            severity: 'success',
+            summary: 'Success',
+            detail: 'Template berhasil didownload',
+            life: 3000
+        });
+    } catch (error) {
+        console.error('Error downloading template:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Gagal download template',
+            life: 3000
+        });
+    }
 };
 
 const importFromExcel = async () => {
@@ -380,40 +379,39 @@ const importFromExcel = async () => {
 
     importing.value = true;
     try {
-        const data = await importFile.value.arrayBuffer();
-        const workbook = XLSX.read(data, { type: 'array' });
-        const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-        const jsonData = XLSX.utils.sheet_to_json(worksheet);
+        const formData = new FormData();
+        formData.append('file', importFile.value);
 
-        // Validate and transform data
-        const transformedData = jsonData.map((row) => ({
-            code: row['Kode COA'],
-            name: row['Nama COA'],
-            parent_code: row['Parent Code'] || null,
-            saldo: parseFloat(row['Saldo Awal']) || 0
-        }));
-
-        // Send to backend
-        const response = await apiClient.post('/accounts/import', {
-            data: transformedData
+        const response = await apiClient.post('/accounts-import', formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data'
+            }
         });
 
-        if (response.status === 200) {
+        if (response.data.success) {
             toast.add({
                 severity: 'success',
-                summary: 'Sukses',
-                detail: `${transformedData.length} COA berhasil diimport!`,
+                summary: 'Success',
+                detail: response.data.message,
                 life: 3000
             });
             closeImportDialog();
-            getData();
+            getData(); // Refresh the table data
+        } else {
+            toast.add({
+                severity: 'error',
+                summary: 'Error',
+                detail: response.data.message,
+                life: 5000
+            });
         }
     } catch (error) {
         console.error('Error importing data:', error);
+        const errorMessage = error.response?.data?.message || 'Error importing data';
         toast.add({
             severity: 'error',
             summary: 'Error',
-            detail: error.response?.data?.message || 'Gagal import data COA',
+            detail: errorMessage,
             life: 5000
         });
     } finally {

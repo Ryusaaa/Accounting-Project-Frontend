@@ -1,0 +1,535 @@
+<template>
+    <div class="flex">
+        <div class="card flex flex-col gap-4 w-full">
+            <!-- Header -->
+            <header>
+                <div class="font-semibold text-xl">{{ id ? 'Edit' : 'Create' }} Config Jurnal Per Modul</div>
+            </header>
+
+            <!-- Error Global -->
+            <div v-if="errorMessage" class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 my-5 rounded relative" role="alert">
+                <strong class="font-bold">Error!</strong>
+                <span class="block">{{ errorMessage }}</span>
+            </div>
+
+            <!-- Form -->
+            <div class="flex flex-col gap-6 mb-5">
+                <!-- Row 1: Nama and Kode -->
+                <div class="flex gap-6">
+                    <!-- Nama -->
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="nama" class="required">Nama</label>
+                        <InputText id="nama" v-model="form.nama" placeholder="Nama Modul" />
+                        <p v-if="formErrors.nama" class="text-red-500 text-sm">{{ formErrors.nama }}</p>
+                    </div>
+
+                    <!-- Kode -->
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="kode" class="required">Kode</label>
+                        <InputText id="kode" v-model="form.kode" placeholder="Kode Modul" />
+                        <p v-if="formErrors.kode" class="text-red-500 text-sm">{{ formErrors.kode }}</p>
+                    </div>
+                </div>
+
+                <!-- Row 2: URL -->
+                <div class="flex gap-6">
+                    <!-- URL -->
+                    <div class="flex flex-col gap-2 w-full">
+                        <label for="url" class="required">URL</label>
+                        <InputText id="url" v-model="form.url" placeholder="Url" />
+                        <p v-if="formErrors.url" class="text-red-500 text-sm">{{ formErrors.url }}</p>
+                    </div>
+                </div>
+
+                <!-- Config COA Section -->
+                <div class="flex flex-col gap-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-lg font-semibold">Config COA</h3>
+                        <Button icon="pi pi-plus" label="Tambah Config" @click="addConfigCoa" class="bg-orange-500 hover:bg-orange-600 text-white" />
+                    </div>
+
+                    <!-- Config COA Table -->
+                    <div v-if="form.configs.length > 0" class="border border-gray-200 rounded-lg overflow-hidden">
+                        <div class="grid grid-cols-12 bg-gray-50 border-b border-gray-200 text-sm font-medium text-gray-700">
+                            <div class="col-span-4 px-4 py-3">COA <span class="text-red-500">*</span></div>
+                            <div class="col-span-3 px-4 py-3">Tipe <span class="text-red-500">*</span></div>
+                            <div class="col-span-3 px-4 py-3">Flag</div>
+                            <div class="col-span-2 px-4 py-3">Aksi</div>
+                        </div>
+
+                        <div v-for="(config, index) in form.configs" :key="index" class="grid grid-cols-12 border-b border-gray-200 last:border-b-0">
+                            <!-- COA -->
+                            <div class="col-span-4 px-4 py-3">
+                                <div class="flex gap-2">
+                                    <InputText v-model="config.coa_name" placeholder="Nama COA" readonly class="flex-1" :class="{ 'p-invalid': formErrors[`configs.${index}.coa_id`] }" />
+                                    <Button icon="pi pi-search" @click="openCoaModal(index)" size="small" class="bg-orange-500 hover:bg-orange-600 text-white" />
+                                </div>
+                                <p v-if="formErrors[`configs.${index}.coa_id`]" class="text-red-500 text-xs mt-1">
+                                    {{ formErrors[`configs.${index}.coa_id`] }}
+                                </p>
+                            </div>
+
+                            <!-- Tipe -->
+                            <div class="col-span-3 px-4 py-3">
+                                <Dropdown v-model="config.tipe" :options="tipeOptions" optionLabel="label" optionValue="value" placeholder="Pilih Tipe" class="w-full" :class="{ 'p-invalid': formErrors[`configs.${index}.tipe`] }" />
+                                <p v-if="formErrors[`configs.${index}.tipe`]" class="text-red-500 text-xs mt-1">
+                                    {{ formErrors[`configs.${index}.tipe`] }}
+                                </p>
+                            </div>
+
+                            <!-- Flag -->
+                            <div class="col-span-3 px-4 py-3">
+                                <div class="flex items-center">
+                                    <Checkbox v-model="config.is_conditional" :binary="true" inputId="`conditional_${index}`" />
+                                    <label :for="`conditional_${index}`" class="ml-2 text-sm">Is Conditional</label>
+                                </div>
+                            </div>
+
+                            <!-- Aksi -->
+                            <div class="col-span-2 px-4 py-3">
+                                <Button icon="pi pi-trash" @click="removeConfigCoa(index)" class="bg-green-500 hover:bg-green-600 !rounded-full !w-10 !h-10 !p-0 flex items-center justify-center text-lg" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Empty State -->
+                    <div v-else class="text-center py-8 text-gray-500">
+                        <i class="pi pi-info-circle text-2xl mb-2"></i>
+                        <p>Belum ada konfigurasi COA. Klik "Tambah Config" untuk menambahkan.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal COA -->
+            <Dialog v-model:visible="showCoaModal" :style="{ width: '800px' }" header="Daftar COA" :modal="true">
+                <div>
+                    <div class="flex justify-between items-center mb-4">
+                        <div class="flex items-center gap-2">
+                            <span>Show</span>
+                            <Dropdown v-model="rowsPerPage" :options="rowsPerPageOptions" class="w-20" @change="onRowsPerPageChange" />
+                            <span>entries</span>
+                        </div>
+                        <InputText v-model="coaSearch" placeholder="Search..." class="w-60" />
+                    </div>
+
+                    <DataTable
+                        :value="coaList"
+                        :paginator="true"
+                        :rows="rowsPerPage"
+                        :totalRecords="coaTotal"
+                        :loading="coaLoading"
+                        @page="onCoaPage"
+                        :lazy="true"
+                        selectionMode="single"
+                        v-model:selection="selectedCoa"
+                        :rowClass="getRowClass"
+                        @rowSelect="onRowSelect"
+                        :sortField="sortField"
+                        :sortOrder="sortOrder"
+                        @sort="onSort"
+                    >
+                        <Column field="no" header="No." style="width: 80px">
+                            <template #body="slotProps">
+                                {{ slotProps.index + 1 + coaPage * rowsPerPage }}
+                            </template>
+                        </Column>
+
+                        <Column field="code" header="Kode" :sortable="true">
+                            <template #body="slotProps">
+                                {{ slotProps.data.code }}
+                            </template>
+                        </Column>
+
+                        <Column field="name" header="Nama" :sortable="true">
+                            <template #body="slotProps">
+                                {{ slotProps.data.name }}
+                            </template>
+                        </Column>
+                    </DataTable>
+
+                    <div class="flex justify-end gap-2 mt-4">
+                        <Button label="Tutup" @click="closeCoaModal" severity="secondary" />
+                        <Button label="Pilih Data" @click="confirmCoa" :disabled="!selectedCoa" />
+                    </div>
+                </div>
+            </Dialog>
+
+            <!-- Footer -->
+            <footer class="flex flex-row gap-3 justify-end">
+                <Button type="button" icon="pi pi-times" label="Batal" severity="secondary" @click="router.push({ name: 'config-jurnal-per-modul_list' })" />
+                <Button type="button" icon="pi pi-check" :label="processing ? 'Mohon Tunggu...' : 'Simpan'" @click="handleSubmit" :disabled="processing" class="bg-orange-500 hover:bg-orange-600 text-white" />
+            </footer>
+        </div>
+    </div>
+</template>
+
+<script setup>
+import apiClient from '@/axios';
+import Button from 'primevue/button';
+import Checkbox from 'primevue/checkbox';
+import Column from 'primevue/column';
+import DataTable from 'primevue/datatable';
+import Dialog from 'primevue/dialog';
+import Dropdown from 'primevue/dropdown';
+import InputText from 'primevue/inputtext';
+import { useToast } from 'primevue/usetoast';
+import { onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import * as yup from 'yup';
+
+const form = ref({
+    nama: '',
+    kode: '',
+    url: '',
+    configs: []
+});
+
+// Tipe options untuk dropdown
+const tipeOptions = ref([
+    { label: 'Debit', value: 'debit' },
+    { label: 'Kredit', value: 'kredit' },
+    { label: 'Kas Masuk', value: 'kas_masuk' },
+    { label: 'Kas Keluar', value: 'kas_keluar' },
+    { label: 'Pendapatan', value: 'pendapatan' },
+    { label: 'Beban', value: 'beban' }
+]);
+
+// Daftar kode untuk validasi duplikat
+const existingCodes = ref([]);
+
+// COA Modal states
+const showCoaModal = ref(false);
+const coaSearch = ref('');
+const coaList = ref([]);
+const coaTotal = ref(0);
+const coaLoading = ref(false);
+const coaPage = ref(0);
+const selectedCoa = ref(null);
+const currentConfigIndex = ref(-1);
+
+// Sorting variables
+const sortField = ref('code');
+const sortOrder = ref(1); // 1 for ascending, -1 for descending
+
+// Rows per page options and state
+const rowsPerPageOptions = ref([5, 10, 25, 50]);
+const rowsPerPage = ref(5);
+
+const formErrors = ref({});
+const router = useRouter();
+const route = useRoute();
+const id = route.params?.id;
+const processing = ref(false);
+const toast = useToast();
+const errorMessage = ref('');
+
+/* =======================
+   CONFIG COA FUNCTIONS
+=========================*/
+
+const addConfigCoa = () => {
+    form.value.configs.push({
+        coa_id: null,
+        coa_name: '',
+        tipe: '',
+        is_conditional: false
+    });
+};
+
+const removeConfigCoa = (index) => {
+    form.value.configs.splice(index, 1);
+};
+
+/* =======================
+   COA MODAL LOGIC
+=========================*/
+
+const onRowsPerPageChange = () => {
+    coaPage.value = 0; // Reset to first page
+    fetchCoaList(0, coaSearch.value);
+};
+
+const fetchCoaList = async (page = 0, search = '') => {
+    coaLoading.value = true;
+    try {
+        const response = await apiClient.get('/accounts', {
+            params: {
+                search: search,
+                page: page + 1,
+                rows: rowsPerPage.value,
+                active: 1,
+                sortBy: sortField.value,
+                sortDesc: sortOrder.value === -1
+            }
+        });
+        coaList.value = response.data.data || [];
+        coaTotal.value = response.data.total || coaList.value.length;
+    } catch (e) {
+        coaList.value = [];
+        coaTotal.value = 0;
+    } finally {
+        coaLoading.value = false;
+    }
+};
+
+const onCoaPage = (event) => {
+    coaPage.value = event.page;
+    fetchCoaList(coaPage.value, coaSearch.value);
+};
+
+const onSort = (event) => {
+    sortField.value = event.sortField;
+    sortOrder.value = event.sortOrder;
+    fetchCoaList(coaPage.value, coaSearch.value);
+};
+
+const onRowSelect = (event) => {
+    selectedCoa.value = event.data;
+};
+
+const getRowClass = (data) => {
+    return selectedCoa.value && selectedCoa.value.id === data.id ? 'p-highlight' : '';
+};
+
+const openCoaModal = (index) => {
+    currentConfigIndex.value = index;
+    selectedCoa.value = null;
+    showCoaModal.value = true;
+    fetchCoaList();
+};
+
+const closeCoaModal = () => {
+    showCoaModal.value = false;
+    selectedCoa.value = null;
+    currentConfigIndex.value = -1;
+};
+
+const confirmCoa = () => {
+    if (selectedCoa.value && currentConfigIndex.value >= 0) {
+        form.value.configs[currentConfigIndex.value].coa_id = selectedCoa.value.id;
+        form.value.configs[currentConfigIndex.value].coa_name = selectedCoa.value.name;
+        showCoaModal.value = false;
+        selectedCoa.value = null;
+        currentConfigIndex.value = -1;
+    }
+};
+
+// Watch untuk search
+watch(coaSearch, (val) => {
+    coaPage.value = 0; // Reset ke halaman pertama saat search
+    fetchCoaList(coaPage.value, val);
+});
+
+/* =======================
+   VALIDATION
+=========================*/
+
+const getSchema = () => {
+    const configSchema = yup.object({
+        coa_id: yup.mixed().nullable().required('COA harus dipilih'),
+        tipe: yup.string().required('Tipe harus dipilih'),
+        is_conditional: yup.boolean()
+    });
+
+    return yup.object({
+        nama: yup.string().required('Nama harus diisi'),
+        kode: yup.string().required('Kode harus diisi'),
+        url: yup.string().url('Format URL tidak valid').required('URL harus diisi'),
+        configs: yup.array().of(configSchema).min(1, 'Minimal harus ada 1 konfigurasi COA')
+    });
+};
+
+const validateForm = async () => {
+    try {
+        await getSchema().validate(form.value, { abortEarly: false });
+        formErrors.value = {};
+
+        // Validasi kode duplikat
+        if (existingCodes.value.includes(form.value.kode.trim()) && (!id || form.value.kode.trim() !== originalCode.value)) {
+            formErrors.value.kode = 'Kode sudah digunakan, silakan pilih kode lain.';
+            errorMessage.value = 'Kode sudah digunakan, silakan pilih kode lain.';
+            return false;
+        }
+        return true;
+    } catch (err) {
+        const errors = {};
+        err.inner.forEach((error) => {
+            errors[error.path] = error.message;
+        });
+        formErrors.value = errors;
+        return false;
+    }
+};
+
+/* =======================
+   SUBMIT HANDLER
+=========================*/
+
+const handleSubmit = async () => {
+    if (processing.value) return;
+
+    processing.value = true;
+    errorMessage.value = '';
+
+    try {
+        const isValid = await validateForm();
+        if (!isValid) {
+            return;
+        }
+
+        const payload = {
+            nama: form.value.nama,
+            kode: form.value.kode,
+            url: form.value.url,
+            configs: form.value.configs.map((config) => ({
+                coa_id: config.coa_id,
+                tipe: config.tipe,
+                is_conditional: config.is_conditional
+            }))
+        };
+
+        console.log('Payload being sent:', payload);
+
+        let response;
+        if (id) {
+            response = await apiClient.put(`/config-jurnal-per-modul/${id}`, payload);
+        } else {
+            response = await apiClient.post('/config-jurnal-per-modul', payload);
+        }
+
+        console.log('Response received:', response);
+
+        toast.add({
+            severity: 'success',
+            summary: 'Sukses!',
+            detail: `Config jurnal berhasil ${id ? 'diperbarui' : 'disimpan'}!`,
+            life: 3000
+        });
+
+        router.push({ name: 'config_jurnal_list' });
+    } catch (error) {
+        console.error('Error saat submit:', error);
+
+        if (error.response) {
+            const serverMessage = error.response.data?.message || error.response.data?.error;
+            if (error.response.status === 422 && error.response.data?.errors) {
+                formErrors.value = error.response.data.errors;
+                errorMessage.value = 'Terdapat kesalahan validasi. Silakan periksa form kembali.';
+            } else {
+                errorMessage.value = serverMessage || `Error ${error.response.status}: Terjadi kesalahan pada server.`;
+            }
+        } else if (error.request) {
+            errorMessage.value = 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
+        } else {
+            errorMessage.value = error.message || 'Terjadi kesalahan! Silahkan hubungi admin.';
+        }
+
+        toast.add({
+            severity: 'error',
+            summary: 'Error!',
+            detail: errorMessage.value,
+            life: 5000
+        });
+    } finally {
+        processing.value = false;
+    }
+};
+
+/* =======================
+   LOAD DATA EDIT
+=========================*/
+
+const loadConfigJurnal = async () => {
+    try {
+        const response = await apiClient.get(`/config-jurnal-per-modul/${id}`);
+        if (response.status === 200) {
+            const data = response.data;
+            form.value.nama = data.nama;
+            form.value.kode = data.kode;
+            form.value.url = data.url;
+            form.value.configs = data.configs || [];
+
+            originalCode.value = data.kode;
+        }
+    } catch (error) {
+        console.error('Error loading config jurnal:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error!',
+            detail: 'Gagal memuat data config jurnal',
+            life: 3000
+        });
+        router.push({ name: 'config_jurnal_list' });
+    }
+};
+
+// Ambil semua kode untuk validasi duplikat
+const fetchAllCodes = async () => {
+    try {
+        const response = await apiClient.get('/config-jurnal-per-modul', {
+            params: {
+                rows: 1000,
+                active: 1
+            }
+        });
+        existingCodes.value = (response.data.data || []).map((item) => item.kode);
+    } catch (e) {
+        existingCodes.value = [];
+    }
+};
+
+const originalCode = ref('');
+
+onMounted(() => {
+    if (id) loadConfigJurnal();
+    fetchAllCodes();
+});
+</script>
+
+<style scoped>
+.card {
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    padding: 2rem;
+}
+
+.required::after {
+    content: ' *';
+    color: #ef4444;
+}
+
+/* Custom styling for orange buttons */
+:deep(.p-button.bg-orange-500) {
+    background-color: #22c55e !important;
+    border-color: #22c55e !important;
+}
+
+:deep(.p-button.bg-orange-500:hover) {
+    background-color: #1fa750 !important;
+    border-color: #1fa750 !important;
+}
+
+/* Grid responsive adjustments */
+@media (max-width: 768px) {
+    .grid.grid-cols-12 {
+        grid-template-columns: 1fr;
+    }
+
+    .col-span-4,
+    .col-span-3,
+    .col-span-2 {
+        grid-column: span 1;
+        border-bottom: 1px solid #e5e7eb;
+        padding-bottom: 0.5rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .col-span-4:last-child,
+    .col-span-3:last-child,
+    .col-span-2:last-child {
+        border-bottom: none;
+        margin-bottom: 0;
+    }
+}
+</style>

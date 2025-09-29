@@ -73,17 +73,6 @@
                     </template>
                 </Column>
 
-                <Column field="golongan_asset.nama_golongan" header="Golongan" :sortable="true" style="min-width: 8rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        <div class="text-left">
-                            <span v-if="slotProps.data.golongan_asset" class="font-medium">
-                                {{ slotProps.data.golongan_asset.nama_golongan }}
-                            </span>
-                            <span v-else class="text-gray-400">-</span>
-                        </div>
-                    </template>
-                </Column>
-
                 <Column field="kode_asset" header="Kode" :sortable="true" style="min-width: 5rem; white-space: nowrap">
                     <template #body="slotProps">
                         <div class="text-center font-medium">{{ slotProps.data.kode_asset }}</div>
@@ -93,6 +82,17 @@
                 <Column field="nama_asset" header="Nama Asset" :sortable="true" style="min-width: 10rem; white-space: nowrap">
                     <template #body="slotProps">
                         <div class="font-medium">{{ slotProps.data.nama_asset }}</div>
+                    </template>
+                </Column>
+
+                <Column field="golongan_asset.nama_golongan" header="Golongan" :sortable="true" style="min-width: 8rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="text-left">
+                            <span v-if="slotProps.data.golongan_asset" class="font-medium">
+                                {{ slotProps.data.golongan_asset.nama_golongan }}
+                            </span>
+                            <span v-else class="text-gray-400">-</span>
+                        </div>
                     </template>
                 </Column>
 
@@ -198,7 +198,6 @@ import Toolbar from 'primevue/toolbar';
 import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import * as XLSX from 'xlsx';
 
 const pagination = ref({ page: 1, rows: 10 });
 
@@ -362,37 +361,15 @@ const resetFilters = () => {
 const exportToExcel = async () => {
     exporting.value = true;
     try {
-        // Get all data for export
-        const response = await apiClient.get('/assets', {
-            params: {
-                active: true,
-                rows: 10000, // Get all data
-                export: true
-            }
-        });
-
-        const exportData = response.data.data.map((item, index) => ({
-            No: index + 1,
-            'Kode Asset': item.kode_asset,
-            'Nama Asset': item.nama_asset,
-            'Golongan Asset': item.golongan_asset?.nama_golongan || '-',
-            'Tanggal Perolehan': formatDate(item.tanggal_perolehan),
-            'Umur Asset': item.umur_asset,
-            'Nilai Perolehan': item.nilai_perolehan
-        }));
-
-        const worksheet = XLSX.utils.json_to_sheet(exportData);
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, 'Data Asset');
-
-        // Auto-size columns
-        const colWidths = Object.keys(exportData[0] || {}).map((key) => ({
-            wch: Math.max(key.length, 15)
-        }));
-        worksheet['!cols'] = colWidths;
-
-        const fileName = `Data_Asset_${new Date().toISOString().split('T')[0]}.xlsx`;
-        XLSX.writeFile(workbook, fileName);
+        const response = await apiClient.get('/assets-export', { responseType: 'blob' });
+        const url = window.URL.createObjectURL(new Blob([response.data]));
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', 'Daftar_Asset.xlsx');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(url);
 
         toast.add({
             severity: 'success',
@@ -418,23 +395,26 @@ const onImportFileSelect = (event) => {
     importFile.value = event.files[0];
 };
 
-const downloadTemplate = () => {
-    const templateData = [
-        {
-            'Kode Asset': 'AST001',
-            'Nama Asset': 'Contoh Asset',
-            'Golongan Asset ID': '1',
-            'Tanggal Perolehan': '01/01/2023',
-            'Umur Asset': '5',
-            'Nilai Perolehan': '1000000'
-        }
-    ];
-
-    const worksheet = XLSX.utils.json_to_sheet(templateData);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Template Asset');
-
-    XLSX.writeFile(workbook, 'Template_Import_Asset.xlsx');
+const downloadTemplate = async () => {
+    try {
+        const response = await apiClient.get('/assets-template', { responseType: 'blob' });
+        const url = window.URL.createObjectURL(new Blob([response.data]));
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', 'template-import-asset.xlsx');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(url);
+    } catch (error) {
+        console.error('Error downloading template:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Gagal mengunduh template',
+            life: 3000
+        });
+    }
 };
 
 const importFromExcel = async () => {
@@ -442,31 +422,20 @@ const importFromExcel = async () => {
 
     importing.value = true;
     try {
-        const data = await importFile.value.arrayBuffer();
-        const workbook = XLSX.read(data, { type: 'array' });
-        const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-        const jsonData = XLSX.utils.sheet_to_json(worksheet);
+        const formData = new FormData();
+        formData.append('file', importFile.value);
 
-        // Validate and transform data
-        const transformedData = jsonData.map((row) => ({
-            kode_asset: row['Kode Asset'],
-            nama_asset: row['Nama Asset'],
-            golongan_asset_id: parseInt(row['Golongan Asset ID']),
-            tanggal_perolehan: row['Tanggal Perolehan'], // Backend should handle date parsing
-            umur_asset: parseInt(row['Umur Asset']),
-            nilai_perolehan: parseFloat(row['Nilai Perolehan'])
-        }));
-
-        // Send to backend
-        const response = await apiClient.post('/assets/import', {
-            data: transformedData
+        const response = await apiClient.post('/assets-import', formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data'
+            }
         });
 
-        if (response.status === 200) {
+        if (response.data.success) {
             toast.add({
                 severity: 'success',
                 summary: 'Sukses',
-                detail: `${transformedData.length} asset berhasil diimport!`,
+                detail: response.data.message,
                 life: 3000
             });
             closeImportDialog();
