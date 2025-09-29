@@ -175,7 +175,10 @@ onMounted(() => {
                     </div>
                 </template>
                 <template #loading>
-                    <div class="text-center">Memuat Data Golongan Asset. Mohon tunggu...</div>
+                    <div class="text-center py-4">
+                        <i class="pi pi-spin pi-spinner text-2xl text-gray-400 mb-2"></i>
+                        <p>Memuat Data Golongan Asset. Mohon tunggu...</p>
+                    </div>
                 </template>
                 <Column header="No." style="min-width: 4rem">
                     <template #body="slotProps">

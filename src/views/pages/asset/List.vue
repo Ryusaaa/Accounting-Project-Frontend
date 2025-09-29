@@ -30,6 +30,12 @@
                 @sort="onSort"
                 @page="onPage"
             >
+                <template #loading>
+                    <div class="text-center py-4">
+                        <i class="pi pi-spin pi-spinner text-2xl text-gray-400 mb-2"></i>
+                        <p>Memuat Data Asset. Mohon tunggu...</p>
+                    </div>
+                </template>
                 <template #header>
                     <!-- Minimal Header -->
                     <div class="flex items-center justify-between mb-4">
@@ -320,12 +326,12 @@ const confirmDelete = (selected) => {
 const deleteAsset = async (id) => {
     deleting.value = true;
     try {
-        const response = await apiClient.put(`/assets/${id}`, { is_active: false });
+        const response = await apiClient.delete(`/assets/${id}`);
         if (response.status === 200) {
             toast.add({
                 severity: 'success',
                 summary: 'Sukses',
-                detail: 'Asset berhasil dinonaktifkan!',
+                detail: 'Asset berhasil dinonaktifkan',
                 life: 3000
             });
             deleteAssetDialog.value = false;

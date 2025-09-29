@@ -30,6 +30,12 @@
                 @sort="onSort"
                 @page="onPage"
             >
+                <template #loading>
+                    <div class="text-center py-4">
+                        <i class="pi pi-spin pi-spinner text-2xl text-gray-400 mb-2"></i>
+                        <p>Memuat Data COA. Mohon tunggu...</p>
+                    </div>
+                </template>
                 <template #header>
                     <!-- Minimal Header -->
                     <div class="flex items-center justify-between mb-4">

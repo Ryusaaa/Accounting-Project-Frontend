@@ -181,9 +181,9 @@ onMounted(() => {
                     </div>
                 </template>
                 <template #loading>
-                    <div class="text-center p-4">
-                        <i class="pi pi-spin pi-spinner text-2xl"></i>
-                        <p class="mt-2 m-0">Memuat Data User. Mohon tunggu...</p>
+                    <div class="text-center py-4">
+                        <i class="pi pi-spin pi-spinner text-2xl text-gray-400 mb-2"></i>
+                        <p>Memuat Data User. Mohon tunggu...</p>
                     </div>
                 </template>
                 <Column field="id" header="No." style="width: 3rem">

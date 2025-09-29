@@ -25,6 +25,12 @@
                 @sort="onSort"
                 @page="onPage"
             >
+                <template #loading>
+                    <div class="text-center py-4">
+                        <i class="pi pi-spin pi-spinner text-2xl text-gray-400 mb-2"></i>
+                        <p>Memuat Data Manajemen Kontrak. Mohon tunggu...</p>
+                    </div>
+                </template>
                 <template #header>
                     <!-- Minimal Header -->
                     <div class="flex items-center justify-between mb-4">
@@ -32,7 +38,7 @@
 
                         <!-- Compact Filter Row -->
                         <div class="flex items-center gap-3">
-                            <MonthRangePicker v-model="dateRangeFilter" placeholder="Rentang Bulan" class="w-44" @change="onDateRangeChange" />
+                            <MonthRangePicker v-model="dateRangeFilter" placeholder="Pilih Rentang Bulan" class="w-44" @change="onDateRangeChange" />
                             <Dropdown v-model="filters.jenisKontrak.value" :options="jenisKontrakOptions" optionLabel="nama" optionValue="id" placeholder="Semua Jenis" :showClear="true" class="w-40" />
                             <IconField>
                                 <InputIcon><i class="pi pi-search" /></InputIcon>
@@ -59,13 +65,6 @@
                             {{ hasActiveFilters ? 'Coba ubah atau reset filter untuk melihat lebih banyak data' : 'Belum ada kontrak yang ditambahkan ke sistem' }}
                         </p>
                         <Button v-if="hasActiveFilters" label="Reset Filter" outlined severity="secondary" @click="resetFilters" />
-                    </div>
-                </template>
-
-                <template #loading>
-                    <div class="text-center py-8">
-                        <ProgressSpinner style="width: 50px; height: 50px" strokeWidth="4" />
-                        <p class="mt-4 text-gray-600">Memuat Data Kontrak. Mohon tunggu...</p>
                     </div>
                 </template>
 

@@ -156,6 +156,12 @@ onMounted(() => {
                 @sort="onSort"
                 @page="onPage"
             >
+                <template #loading>
+                    <div class="text-center py-4">
+                        <i class="pi pi-spin pi-spinner text-2xl text-gray-400 mb-2"></i>
+                        <p>Memuat Data Jenis Kontrak. Mohon tunggu...</p>
+                    </div>
+                </template>
                 <template #header>
                     <div class="flex flex-wrap gap-2 items-center justify-between">
                         <h4 class="m-0">Daftar Jenis Kontrak</h4>
@@ -173,9 +179,6 @@ onMounted(() => {
                         <p class="text-gray-600">Data jenis kontrak tidak ditemukan.</p>
                         <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
                     </div>
-                </template>
-                <template #loading>
-                    <div class="text-center">Memuat Data Jenis Kontrak. Mohon tunggu...</div>
                 </template>
                 <Column header="No." style="min-width: 4rem">
                     <template #body="slotProps">
