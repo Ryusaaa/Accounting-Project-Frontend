@@ -15,9 +15,9 @@
                 dataKey="id"
                 :paginator="true"
                 :rows="pagination.rows"
-                :first="(pagination.page - 1) * pagination.rows"
+                :first="first"
                 paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
-                :rowsPerPageOptions="[10, 20, 50]"
+                :rowsPerPageOptions="[10, 20, 50, 100]"
                 currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} konfigurasi"
                 :sortField="sortField"
                 :sortOrder="sortOrder"
@@ -89,16 +89,16 @@
                     <template #body="slotProps">
                         <div class="flex gap-2">
                             <Button
-                                v-if="hasPermission('config_jurnal.edit')"
+                                v-if="hasPermission('config-jurnal-per-modul.edit')"
                                 icon="pi pi-pencil"
                                 outlined
                                 rounded
                                 size="small"
                                 severity="warning"
-                                @click="router.push({ name: 'config_jurnal_edit', params: { id: slotProps.data.id } })"
+                                @click="router.push({ name: 'config-jurnal-per-modul_edit', params: { id: slotProps.data.id } })"
                                 v-tooltip="'Edit'"
                             />
-                            <Button v-if="hasPermission('config_jurnal.delete')" icon="pi pi-trash" outlined rounded size="small" severity="danger" @click="confirmDelete(slotProps.data)" v-tooltip="'Hapus'" />
+                            <Button v-if="hasPermission('config-jurnal-per-modul.delete')" icon="pi pi-trash" outlined rounded size="small" severity="danger" @click="confirmDelete(slotProps.data)" v-tooltip="'Hapus'" />
                         </div>
                     </template>
                 </Column>
@@ -174,7 +174,8 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import * as XLSX from 'xlsx';
 
-const pagination = ref({ page: 1, rows: 10 });
+const rows = ref(10);
+const first = ref(0);
 const filters = ref('');
 const configData = ref([]);
 const configTotal = ref(0);
@@ -206,17 +207,13 @@ const getData = async () => {
         const params = {
             search: filters.value,
             active: true,
-            page: pagination.value.page,
-            rows: pagination.value.rows
+            page: Math.floor(first.value / rows.value) + 1,
+            rows: rows.value,
+            sortField: sortField.value,
+            sortOrder: sortOrder.value
         };
 
-        // Tambahkan parameter sorting jika ada
-        if (sortField.value) {
-            params.sortBy = sortField.value;
-            params.sortDesc = sortOrder.value === -1;
-        }
-
-        const response = await apiClient.get('/config-jurnal-per-modul', { params });
+        const response = await apiClient.get('/config-jurnal-moduls', { params });
         configData.value = response?.data?.data || [];
         configTotal.value = response?.data?.total || 0;
     } catch (error) {
@@ -238,14 +235,14 @@ const getData = async () => {
 const onSort = (event) => {
     sortField.value = event.sortField;
     sortOrder.value = event.sortOrder;
-    pagination.value.page = 1; // Reset ke halaman pertama saat sorting
+    first.value = 0; // Reset ke halaman pertama saat sorting
     getData();
 };
 
 // Handler untuk event pagination
 const onPage = (event) => {
-    pagination.value.page = event.page + 1; // PrimeVue menggunakan 0-based index
-    pagination.value.rows = event.rows;
+    first.value = event.first;
+    rows.value = event.rows;
     getData();
 };
 
@@ -257,7 +254,7 @@ const confirmDelete = (selected) => {
 const deleteConfig = async (id) => {
     deleting.value = true;
     try {
-        const response = await apiClient.delete(`/config-jurnal-per-modul/${id}`);
+        const response = await apiClient.delete(`/config-jurnal-moduls/${id}`);
         if (response.status === 200) {
             toast.add({
                 severity: 'success',
@@ -290,7 +287,7 @@ const openUrl = (url) => {
 
 const resetFilters = () => {
     filters.value = '';
-    pagination.value.page = 1;
+    first.value = 0;
     getData();
 };
 
@@ -299,7 +296,7 @@ const exportToExcel = async () => {
     exporting.value = true;
     try {
         // Get all data for export
-        const response = await apiClient.get('/config-jurnal-per-modul', {
+        const response = await apiClient.get('/config-jurnal-moduls', {
             params: {
                 active: true,
                 rows: 10000, // Get all data
@@ -385,7 +382,7 @@ const importFromExcel = async () => {
         }));
 
         // Send to backend
-        const response = await apiClient.post('/config-jurnal-per-modul/import', {
+        const response = await apiClient.post('/config-jurnal-moduls/import', {
             data: transformedData
         });
 
@@ -419,7 +416,7 @@ const closeImportDialog = () => {
 
 // Watchers
 watch(filters, () => {
-    pagination.value.page = 1;
+    first.value = 0; // Reset to first page when filter changes
     getData();
 });
 

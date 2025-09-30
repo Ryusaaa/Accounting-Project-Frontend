@@ -49,7 +49,7 @@
                     </div>
 
                     <!-- Config COA Table -->
-                    <div v-if="form.configs.length > 0" class="border border-gray-200 rounded-lg overflow-hidden">
+                    <div v-if="form.details.length > 0" class="border border-gray-200 rounded-lg overflow-hidden">
                         <div class="grid grid-cols-12 bg-gray-50 border-b border-gray-200 text-sm font-medium text-gray-700">
                             <div class="col-span-4 px-4 py-3">COA <span class="text-red-500">*</span></div>
                             <div class="col-span-3 px-4 py-3">Tipe <span class="text-red-500">*</span></div>
@@ -57,30 +57,30 @@
                             <div class="col-span-2 px-4 py-3">Aksi</div>
                         </div>
 
-                        <div v-for="(config, index) in form.configs" :key="index" class="grid grid-cols-12 border-b border-gray-200 last:border-b-0">
+                        <div v-for="(detail, index) in form.details" :key="index" class="grid grid-cols-12 border-b border-gray-200 last:border-b-0">
                             <!-- COA -->
                             <div class="col-span-4 px-4 py-3">
                                 <div class="flex gap-2">
-                                    <InputText v-model="config.coa_name" placeholder="Nama COA" readonly class="flex-1" :class="{ 'p-invalid': formErrors[`configs.${index}.coa_id`] }" />
+                                    <InputText v-model="detail.nama_coa" placeholder="Nama COA" readonly class="flex-1" :class="{ 'p-invalid': formErrors[`details.${index}.account_id`] }" />
                                     <Button icon="pi pi-search" @click="openCoaModal(index)" size="small" class="bg-orange-500 hover:bg-orange-600 text-white" />
                                 </div>
-                                <p v-if="formErrors[`configs.${index}.coa_id`]" class="text-red-500 text-xs mt-1">
-                                    {{ formErrors[`configs.${index}.coa_id`] }}
+                                <p v-if="formErrors[`details.${index}.account_id`]" class="text-red-500 text-xs mt-1">
+                                    {{ formErrors[`details.${index}.account_id`] }}
                                 </p>
                             </div>
 
                             <!-- Tipe -->
                             <div class="col-span-3 px-4 py-3">
-                                <Dropdown v-model="config.tipe" :options="tipeOptions" optionLabel="label" optionValue="value" placeholder="Pilih Tipe" class="w-full" :class="{ 'p-invalid': formErrors[`configs.${index}.tipe`] }" />
-                                <p v-if="formErrors[`configs.${index}.tipe`]" class="text-red-500 text-xs mt-1">
-                                    {{ formErrors[`configs.${index}.tipe`] }}
+                                <Dropdown v-model="detail.tipe" :options="tipeOptions" optionLabel="label" optionValue="value" placeholder="Pilih Tipe" class="w-full" :class="{ 'p-invalid': formErrors[`details.${index}.tipe`] }" />
+                                <p v-if="formErrors[`details.${index}.tipe`]" class="text-red-500 text-xs mt-1">
+                                    {{ formErrors[`details.${index}.tipe`] }}
                                 </p>
                             </div>
 
                             <!-- Flag -->
                             <div class="col-span-3 px-4 py-3">
                                 <div class="flex items-center">
-                                    <Checkbox v-model="config.is_conditional" :binary="true" inputId="`conditional_${index}`" />
+                                    <Checkbox v-model="detail.is_conditional" :binary="true" :inputId="`conditional_${index}`" />
                                     <label :for="`conditional_${index}`" class="ml-2 text-sm">Is Conditional</label>
                                 </div>
                             </div>
@@ -181,17 +181,13 @@ const form = ref({
     nama: '',
     kode: '',
     url: '',
-    configs: []
+    details: [] // Disesuaikan dengan struktur backend
 });
 
 // Tipe options untuk dropdown
 const tipeOptions = ref([
     { label: 'Debit', value: 'debit' },
-    { label: 'Kredit', value: 'kredit' },
-    { label: 'Kas Masuk', value: 'kas_masuk' },
-    { label: 'Kas Keluar', value: 'kas_keluar' },
-    { label: 'Pendapatan', value: 'pendapatan' },
-    { label: 'Beban', value: 'beban' }
+    { label: 'Kredit', value: 'kredit' }
 ]);
 
 // Daftar kode untuk validasi duplikat
@@ -228,16 +224,16 @@ const errorMessage = ref('');
 =========================*/
 
 const addConfigCoa = () => {
-    form.value.configs.push({
-        coa_id: null,
-        coa_name: '',
+    form.value.details.push({
+        account_id: null,
+        nama_coa: '',
         tipe: '',
         is_conditional: false
     });
 };
 
 const removeConfigCoa = (index) => {
-    form.value.configs.splice(index, 1);
+    form.value.details.splice(index, 1);
 };
 
 /* =======================
@@ -252,14 +248,13 @@ const onRowsPerPageChange = () => {
 const fetchCoaList = async (page = 0, search = '') => {
     coaLoading.value = true;
     try {
-        const response = await apiClient.get('/accounts', {
+        const response = await apiClient.get('/config-jurnal-moduls/accounts/list', {
             params: {
                 search: search,
                 page: page + 1,
-                rows: rowsPerPage.value,
-                active: 1,
-                sortBy: sortField.value,
-                sortDesc: sortOrder.value === -1
+                per_page: rowsPerPage.value,
+                sort_by: 'code',
+                sort_desc: sortOrder.value === -1
             }
         });
         coaList.value = response.data.data || [];
@@ -306,8 +301,8 @@ const closeCoaModal = () => {
 
 const confirmCoa = () => {
     if (selectedCoa.value && currentConfigIndex.value >= 0) {
-        form.value.configs[currentConfigIndex.value].coa_id = selectedCoa.value.id;
-        form.value.configs[currentConfigIndex.value].coa_name = selectedCoa.value.name;
+        form.value.details[currentConfigIndex.value].account_id = selectedCoa.value.id;
+        form.value.details[currentConfigIndex.value].nama_coa = selectedCoa.value.name; // Menggunakan name dari response
         showCoaModal.value = false;
         selectedCoa.value = null;
         currentConfigIndex.value = -1;
@@ -326,16 +321,20 @@ watch(coaSearch, (val) => {
 
 const getSchema = () => {
     const configSchema = yup.object({
-        coa_id: yup.mixed().nullable().required('COA harus dipilih'),
-        tipe: yup.string().required('Tipe harus dipilih'),
-        is_conditional: yup.boolean()
+        account_id: yup.mixed().nullable().required('COA harus dipilih'),
+        nama_coa: yup.string().required('Nama COA harus diisi'),
+        tipe: yup.string().oneOf(['debit', 'kredit'], 'Tipe harus debit atau kredit').required('Tipe harus dipilih'),
+        is_conditional: yup.boolean().required('Is conditional harus dipilih')
     });
 
     return yup.object({
         nama: yup.string().required('Nama harus diisi'),
         kode: yup.string().required('Kode harus diisi'),
-        url: yup.string().url('Format URL tidak valid').required('URL harus diisi'),
-        configs: yup.array().of(configSchema).min(1, 'Minimal harus ada 1 konfigurasi COA')
+        url: yup
+            .string()
+            .matches(/^[a-z0-9-_\/]+$/, 'URL hanya boleh berisi huruf kecil, angka, dash (-), underscore (_) dan slash (/)')
+            .required('URL harus diisi'),
+        details: yup.array().of(configSchema).min(1, 'Minimal harus ada 1 konfigurasi COA')
     });
 };
 
@@ -381,10 +380,11 @@ const handleSubmit = async () => {
             nama: form.value.nama,
             kode: form.value.kode,
             url: form.value.url,
-            configs: form.value.configs.map((config) => ({
-                coa_id: config.coa_id,
-                tipe: config.tipe,
-                is_conditional: config.is_conditional
+            details: form.value.details.map((detail) => ({
+                account_id: detail.account_id,
+                nama_coa: detail.nama_coa,
+                tipe: detail.tipe,
+                is_conditional: detail.is_conditional
             }))
         };
 
@@ -392,9 +392,9 @@ const handleSubmit = async () => {
 
         let response;
         if (id) {
-            response = await apiClient.put(`/config-jurnal-per-modul/${id}`, payload);
+            response = await apiClient.put(`/config-jurnal-moduls/${id}`, payload);
         } else {
-            response = await apiClient.post('/config-jurnal-per-modul', payload);
+            response = await apiClient.post('/config-jurnal-moduls', payload);
         }
 
         console.log('Response received:', response);
@@ -406,7 +406,7 @@ const handleSubmit = async () => {
             life: 3000
         });
 
-        router.push({ name: 'config_jurnal_list' });
+        router.push({ name: 'config-jurnal-per-modul_list' });
     } catch (error) {
         console.error('Error saat submit:', error);
 
@@ -441,13 +441,19 @@ const handleSubmit = async () => {
 
 const loadConfigJurnal = async () => {
     try {
-        const response = await apiClient.get(`/config-jurnal-per-modul/${id}`);
+        const response = await apiClient.get(`/config-jurnal-moduls/${id}`);
         if (response.status === 200) {
             const data = response.data;
             form.value.nama = data.nama;
             form.value.kode = data.kode;
             form.value.url = data.url;
-            form.value.configs = data.configs || [];
+            form.value.details =
+                data.details.map((detail) => ({
+                    account_id: detail.account_id,
+                    nama_coa: detail.nama_coa,
+                    tipe: detail.tipe,
+                    is_conditional: detail.is_conditional
+                })) || [];
 
             originalCode.value = data.kode;
         }
@@ -466,7 +472,7 @@ const loadConfigJurnal = async () => {
 // Ambil semua kode untuk validasi duplikat
 const fetchAllCodes = async () => {
     try {
-        const response = await apiClient.get('/config-jurnal-per-modul', {
+        const response = await apiClient.get('/config-jurnal-moduls', {
             params: {
                 rows: 1000,
                 active: 1
