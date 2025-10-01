@@ -145,6 +145,29 @@ const routes = [
                 ]
             },
             {
+                path: '/kategori-biaya',
+                children: [
+                    {
+                        path: '',
+                        name: 'kategori_biaya_list',
+                        component: () => import('@/views/pages/kategori-biaya/List.vue'),
+                        meta: { permission: 'kategori-biaya.view' }
+                    },
+                    {
+                        path: 'add',
+                        name: 'kategori_biaya_add',
+                        component: () => import('@/views/pages/kategori-biaya/Form.vue'),
+                        meta: { permission: 'kategori-biaya.add' }
+                    },
+                    {
+                        path: ':id/edit',
+                        name: 'kategori_biaya_edit',
+                        component: () => import('@/views/pages/kategori-biaya/Form.vue'),
+                        meta: { permission: 'kategori-biaya.edit' }
+                    }
+                ]
+            },
+            {
                 path: '/jurnal-umum',
                 children: [
                     {
