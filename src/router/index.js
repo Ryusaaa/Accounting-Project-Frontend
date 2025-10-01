@@ -111,6 +111,17 @@ const routes = [
                 ]
             },
             {
+                path: '/laporan-transaksi-mingguan',
+                children: [
+                    {
+                        path: '',
+                        name: 'laporan_transaksi_mingguan',
+                        component: () => import('@/views/pages/laporan-transaksi-mingguan/List.vue'),
+                        meta: { permission: 'laporan-transaksi-mingguan.view' }
+                    }
+                ]
+            },
+            {
                 path: '/coa',
                 children: [
                     {

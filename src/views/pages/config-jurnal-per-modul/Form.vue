@@ -1,168 +1,3 @@
-<template>
-    <div class="flex">
-        <div class="card flex flex-col gap-4 w-full">
-            <!-- Header -->
-            <header>
-                <div class="font-semibold text-xl">{{ id ? 'Edit' : 'Create' }} Config Jurnal Per Modul</div>
-            </header>
-
-            <!-- Error Global -->
-            <div v-if="errorMessage" class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 my-5 rounded relative" role="alert">
-                <strong class="font-bold">Error!</strong>
-                <span class="block">{{ errorMessage }}</span>
-            </div>
-
-            <!-- Form -->
-            <div class="flex flex-col gap-6 mb-5">
-                <!-- Row 1: Nama and Kode -->
-                <div class="flex gap-6">
-                    <!-- Nama -->
-                    <div class="flex flex-col gap-2 w-1/2">
-                        <label for="nama" class="required">Nama</label>
-                        <InputText id="nama" v-model="form.nama" placeholder="Nama Modul" />
-                        <p v-if="formErrors.nama" class="text-red-500 text-sm">{{ formErrors.nama }}</p>
-                    </div>
-
-                    <!-- Kode -->
-                    <div class="flex flex-col gap-2 w-1/2">
-                        <label for="kode" class="required">Kode</label>
-                        <InputText id="kode" v-model="form.kode" placeholder="Kode Modul" />
-                        <p v-if="formErrors.kode" class="text-red-500 text-sm">{{ formErrors.kode }}</p>
-                    </div>
-                </div>
-
-                <!-- Row 2: URL -->
-                <div class="flex gap-6">
-                    <!-- URL -->
-                    <div class="flex flex-col gap-2 w-full">
-                        <label for="url" class="required">URL</label>
-                        <InputText id="url" v-model="form.url" placeholder="Url" />
-                        <p v-if="formErrors.url" class="text-red-500 text-sm">{{ formErrors.url }}</p>
-                    </div>
-                </div>
-
-                <!-- Config COA Section -->
-                <div class="flex flex-col gap-4">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-lg font-semibold">Config COA</h3>
-                        <Button icon="pi pi-plus" label="Tambah Config" @click="addConfigCoa" class="bg-orange-500 hover:bg-orange-600 text-white" />
-                    </div>
-
-                    <!-- Config COA Table -->
-                    <div v-if="form.details.length > 0" class="border border-gray-200 rounded-lg overflow-hidden">
-                        <div class="grid grid-cols-12 bg-gray-50 border-b border-gray-200 text-sm font-medium text-gray-700">
-                            <div class="col-span-4 px-4 py-3">COA <span class="text-red-500">*</span></div>
-                            <div class="col-span-3 px-4 py-3">Tipe <span class="text-red-500">*</span></div>
-                            <div class="col-span-3 px-4 py-3">Flag</div>
-                            <div class="col-span-2 px-4 py-3">Aksi</div>
-                        </div>
-
-                        <div v-for="(detail, index) in form.details" :key="index" class="grid grid-cols-12 border-b border-gray-200 last:border-b-0">
-                            <!-- COA -->
-                            <div class="col-span-4 px-4 py-3">
-                                <div class="flex gap-2">
-                                    <InputText v-model="detail.nama_coa" placeholder="Nama COA" readonly class="flex-1" :class="{ 'p-invalid': formErrors[`details.${index}.account_id`] }" />
-                                    <Button icon="pi pi-search" @click="openCoaModal(index)" size="small" class="bg-orange-500 hover:bg-orange-600 text-white" />
-                                </div>
-                                <p v-if="formErrors[`details.${index}.account_id`]" class="text-red-500 text-xs mt-1">
-                                    {{ formErrors[`details.${index}.account_id`] }}
-                                </p>
-                            </div>
-
-                            <!-- Tipe -->
-                            <div class="col-span-3 px-4 py-3">
-                                <Dropdown v-model="detail.tipe" :options="tipeOptions" optionLabel="label" optionValue="value" placeholder="Pilih Tipe" class="w-full" :class="{ 'p-invalid': formErrors[`details.${index}.tipe`] }" />
-                                <p v-if="formErrors[`details.${index}.tipe`]" class="text-red-500 text-xs mt-1">
-                                    {{ formErrors[`details.${index}.tipe`] }}
-                                </p>
-                            </div>
-
-                            <!-- Flag -->
-                            <div class="col-span-3 px-4 py-3">
-                                <div class="flex items-center">
-                                    <Checkbox v-model="detail.is_conditional" :binary="true" :inputId="`conditional_${index}`" />
-                                    <label :for="`conditional_${index}`" class="ml-2 text-sm">Is Conditional</label>
-                                </div>
-                            </div>
-
-                            <!-- Aksi -->
-                            <div class="col-span-2 px-4 py-3">
-                                <Button icon="pi pi-trash" @click="removeConfigCoa(index)" class="bg-green-500 hover:bg-green-600 !rounded-full !w-10 !h-10 !p-0 flex items-center justify-center text-lg" />
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Empty State -->
-                    <div v-else class="text-center py-8 text-gray-500">
-                        <i class="pi pi-info-circle text-2xl mb-2"></i>
-                        <p>Belum ada konfigurasi COA. Klik "Tambah Config" untuk menambahkan.</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Modal COA -->
-            <Dialog v-model:visible="showCoaModal" :style="{ width: '800px' }" header="Daftar COA" :modal="true">
-                <div>
-                    <div class="flex justify-between items-center mb-4">
-                        <div class="flex items-center gap-2">
-                            <span>Show</span>
-                            <Dropdown v-model="rowsPerPage" :options="rowsPerPageOptions" class="w-20" @change="onRowsPerPageChange" />
-                            <span>entries</span>
-                        </div>
-                        <InputText v-model="coaSearch" placeholder="Search..." class="w-60" />
-                    </div>
-
-                    <DataTable
-                        :value="coaList"
-                        :paginator="true"
-                        :rows="rowsPerPage"
-                        :totalRecords="coaTotal"
-                        :loading="coaLoading"
-                        @page="onCoaPage"
-                        :lazy="true"
-                        selectionMode="single"
-                        v-model:selection="selectedCoa"
-                        :rowClass="getRowClass"
-                        @rowSelect="onRowSelect"
-                        :sortField="sortField"
-                        :sortOrder="sortOrder"
-                        @sort="onSort"
-                    >
-                        <Column field="no" header="No." style="width: 80px">
-                            <template #body="slotProps">
-                                {{ slotProps.index + 1 + coaPage * rowsPerPage }}
-                            </template>
-                        </Column>
-
-                        <Column field="code" header="Kode" :sortable="true">
-                            <template #body="slotProps">
-                                {{ slotProps.data.code }}
-                            </template>
-                        </Column>
-
-                        <Column field="name" header="Nama" :sortable="true">
-                            <template #body="slotProps">
-                                {{ slotProps.data.name }}
-                            </template>
-                        </Column>
-                    </DataTable>
-
-                    <div class="flex justify-end gap-2 mt-4">
-                        <Button label="Tutup" @click="closeCoaModal" severity="secondary" />
-                        <Button label="Pilih Data" @click="confirmCoa" :disabled="!selectedCoa" />
-                    </div>
-                </div>
-            </Dialog>
-
-            <!-- Footer -->
-            <footer class="flex flex-row gap-3 justify-end">
-                <Button type="button" icon="pi pi-times" label="Batal" severity="secondary" @click="router.push({ name: 'config-jurnal-per-modul_list' })" />
-                <Button type="button" icon="pi pi-check" :label="processing ? 'Mohon Tunggu...' : 'Simpan'" @click="handleSubmit" :disabled="processing" class="bg-orange-500 hover:bg-orange-600 text-white" />
-            </footer>
-        </div>
-    </div>
-</template>
-
 <script setup>
 import apiClient from '@/axios';
 import Button from 'primevue/button';
@@ -330,10 +165,7 @@ const getSchema = () => {
     return yup.object({
         nama: yup.string().required('Nama harus diisi'),
         kode: yup.string().required('Kode harus diisi'),
-        url: yup
-            .string()
-            .matches(/^[a-z0-9-_\/]+$/, 'URL hanya boleh berisi huruf kecil, angka, dash (-), underscore (_) dan slash (/)')
-            .required('URL harus diisi'),
+        url: yup.string().required('URL harus diisi'),
         details: yup.array().of(configSchema).min(1, 'Minimal harus ada 1 konfigurasi COA')
     });
 };
@@ -491,6 +323,170 @@ onMounted(() => {
     fetchAllCodes();
 });
 </script>
+<template>
+    <div class="flex">
+        <div class="card flex flex-col gap-4 w-full">
+            <!-- Header -->
+            <header>
+                <div class="font-semibold text-xl">{{ id ? 'Edit' : 'Create' }} Config Jurnal Per Modul</div>
+            </header>
+
+            <!-- Error Global -->
+            <div v-if="errorMessage" class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 my-5 rounded relative" role="alert">
+                <strong class="font-bold">Error!</strong>
+                <span class="block">{{ errorMessage }}</span>
+            </div>
+
+            <!-- Form -->
+            <div class="flex flex-col gap-6 mb-5">
+                <!-- Row 1: Nama and Kode -->
+                <div class="flex gap-6">
+                    <!-- Nama -->
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="nama" class="required">Nama</label>
+                        <InputText id="nama" v-model="form.nama" placeholder="Nama Modul" />
+                        <p v-if="formErrors.nama" class="text-red-500 text-sm">{{ formErrors.nama }}</p>
+                    </div>
+
+                    <!-- Kode -->
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="kode" class="required">Kode</label>
+                        <InputText id="kode" v-model="form.kode" placeholder="Kode Modul" />
+                        <p v-if="formErrors.kode" class="text-red-500 text-sm">{{ formErrors.kode }}</p>
+                    </div>
+                </div>
+
+                <!-- Row 2: URL -->
+                <div class="flex gap-6">
+                    <!-- URL -->
+                    <div class="flex flex-col gap-2 w-full">
+                        <label for="url" class="required">URL</label>
+                        <InputText id="url" v-model="form.url" placeholder="Url" />
+                        <p v-if="formErrors.url" class="text-red-500 text-sm">{{ formErrors.url }}</p>
+                    </div>
+                </div>
+
+                <!-- Config COA Section -->
+                <div class="flex flex-col gap-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-lg font-semibold">Config COA</h3>
+                        <Button icon="pi pi-plus" label="Tambah Config" @click="addConfigCoa" class="bg-orange-500 hover:bg-orange-600 text-white" />
+                    </div>
+
+                    <!-- Config COA Table -->
+                    <div v-if="form.details.length > 0" class="border border-gray-200 rounded-lg overflow-hidden">
+                        <div class="grid grid-cols-12 bg-gray-50 border-b border-gray-200 text-sm font-medium text-gray-700">
+                            <div class="col-span-4 px-4 py-3">COA <span class="text-red-500">*</span></div>
+                            <div class="col-span-3 px-4 py-3">Tipe <span class="text-red-500">*</span></div>
+                            <div class="col-span-3 px-4 py-3">Flag</div>
+                            <div class="col-span-2 px-4 py-3">Aksi</div>
+                        </div>
+
+                        <div v-for="(detail, index) in form.details" :key="index" class="grid grid-cols-12 border-b border-gray-200 last:border-b-0">
+                            <!-- COA -->
+                            <div class="col-span-4 px-4 py-3">
+                                <div class="flex gap-2">
+                                    <InputText v-model="detail.nama_coa" placeholder="Nama COA" readonly class="flex-1" :class="{ 'p-invalid': formErrors[`details.${index}.account_id`] }" />
+                                    <Button icon="pi pi-search" @click="openCoaModal(index)" size="small" class="bg-orange-500 hover:bg-orange-600 text-white" />
+                                </div>
+                                <p v-if="formErrors[`details.${index}.account_id`]" class="text-red-500 text-xs mt-1">
+                                    {{ formErrors[`details.${index}.account_id`] }}
+                                </p>
+                            </div>
+
+                            <!-- Tipe -->
+                            <div class="col-span-3 px-4 py-3">
+                                <Dropdown v-model="detail.tipe" :options="tipeOptions" optionLabel="label" optionValue="value" placeholder="Pilih Tipe" class="w-full" :class="{ 'p-invalid': formErrors[`details.${index}.tipe`] }" />
+                                <p v-if="formErrors[`details.${index}.tipe`]" class="text-red-500 text-xs mt-1">
+                                    {{ formErrors[`details.${index}.tipe`] }}
+                                </p>
+                            </div>
+
+                            <!-- Flag -->
+                            <div class="col-span-3 px-4 py-3">
+                                <div class="flex items-center">
+                                    <Checkbox v-model="detail.is_conditional" :binary="true" :inputId="`conditional_${index}`" />
+                                    <label :for="`conditional_${index}`" class="ml-2 text-sm">Is Conditional</label>
+                                </div>
+                            </div>
+
+                            <!-- Aksi -->
+                            <div class="col-span-2 px-4 py-3">
+                                <Button icon="pi pi-trash" @click="removeConfigCoa(index)" class="bg-green-500 hover:bg-green-600 !rounded-full !w-10 !h-10 !p-0 flex items-center justify-center text-lg" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Empty State -->
+                    <div v-else class="text-center py-8 text-gray-500">
+                        <i class="pi pi-info-circle text-2xl mb-2"></i>
+                        <p>Belum ada konfigurasi COA. Klik "Tambah Config" untuk menambahkan.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal COA -->
+            <Dialog v-model:visible="showCoaModal" :style="{ width: '800px' }" header="Daftar COA" :modal="true">
+                <div>
+                    <div class="flex justify-between items-center mb-4">
+                        <div class="flex items-center gap-2">
+                            <span>Show</span>
+                            <Dropdown v-model="rowsPerPage" :options="rowsPerPageOptions" class="w-20" @change="onRowsPerPageChange" />
+                            <span>entries</span>
+                        </div>
+                        <InputText v-model="coaSearch" placeholder="Search..." class="w-60" />
+                    </div>
+
+                    <DataTable
+                        :value="coaList"
+                        :paginator="true"
+                        :rows="rowsPerPage"
+                        :totalRecords="coaTotal"
+                        :loading="coaLoading"
+                        @page="onCoaPage"
+                        :lazy="true"
+                        selectionMode="single"
+                        v-model:selection="selectedCoa"
+                        :rowClass="getRowClass"
+                        @rowSelect="onRowSelect"
+                        :sortField="sortField"
+                        :sortOrder="sortOrder"
+                        @sort="onSort"
+                    >
+                        <Column field="no" header="No." style="width: 80px">
+                            <template #body="slotProps">
+                                {{ slotProps.index + 1 + coaPage * rowsPerPage }}
+                            </template>
+                        </Column>
+
+                        <Column field="code" header="Kode" :sortable="true">
+                            <template #body="slotProps">
+                                {{ slotProps.data.code }}
+                            </template>
+                        </Column>
+
+                        <Column field="name" header="Nama" :sortable="true">
+                            <template #body="slotProps">
+                                {{ slotProps.data.name }}
+                            </template>
+                        </Column>
+                    </DataTable>
+
+                    <div class="flex justify-end gap-2 mt-4">
+                        <Button label="Tutup" @click="closeCoaModal" severity="secondary" />
+                        <Button label="Pilih Data" @click="confirmCoa" :disabled="!selectedCoa" />
+                    </div>
+                </div>
+            </Dialog>
+
+            <!-- Footer -->
+            <footer class="flex flex-row gap-3 justify-end">
+                <Button type="button" icon="pi pi-times" label="Batal" severity="secondary" @click="router.push({ name: 'config-jurnal-per-modul_list' })" />
+                <Button type="button" icon="pi pi-check" :label="processing ? 'Mohon Tunggu...' : 'Simpan'" @click="handleSubmit" :disabled="processing" class="bg-orange-500 hover:bg-orange-600 text-white" />
+            </footer>
+        </div>
+    </div>
+</template>
 
 <style scoped>
 .card {
