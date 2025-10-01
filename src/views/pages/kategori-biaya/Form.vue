@@ -31,24 +31,72 @@
                     </div>
                 </div>
 
-                <!-- Row 2: COA Dropdown -->
+                <!-- Row 2: COA Selection -->
                 <div class="flex gap-6">
                     <div class="flex flex-col gap-2 w-full">
-                        <label for="coa_id" class="required">COA</label>
-                        <Dropdown
-                            id="coa_id"
-                            v-model="form.coa_id"
-                            :options="coaList"
-                            optionLabel="name"
-                            optionValue="id"
-                            placeholder="Pilih COA"
-                            :filter="true"
-                            class="w-full"
-                        />
+                        <label for="coa" class="required">COA</label>
+                        <div class="flex gap-2">
+                            <InputText id="coa" v-model="coaName" placeholder="COA" readonly class="flex-1" />
+                            <Button icon="pi pi-search" @click="openCoaModal" />
+                        </div>
                         <p v-if="formErrors.coa_id" class="text-red-500 text-sm">{{ formErrors.coa_id }}</p>
                     </div>
                 </div>
             </div>
+
+            <!-- Modal COA -->
+            <Dialog v-model:visible="showCoaModal" :style="{ width: '800px' }" header="Daftar COA" :modal="true">
+                <div>
+                    <div class="flex justify-between items-center mb-4">
+                        <div class="flex items-center gap-2">
+                            <span>Show</span>
+                            <Dropdown v-model="rowsPerPage" :options="rowsPerPageOptions" class="w-20" @change="onRowsPerPageChange" />
+                            <span>entries</span>
+                        </div>
+                        <InputText v-model="coaSearch" placeholder="Search..." class="w-60" />
+                    </div>
+
+                    <DataTable
+                        :value="coaList"
+                        :paginator="true"
+                        :rows="rowsPerPage"
+                        :totalRecords="coaTotal"
+                        :loading="coaLoading"
+                        @page="onCoaPage"
+                        :lazy="true"
+                        selectionMode="single"
+                        v-model:selection="selectedCoa"
+                        :rowClass="getRowClass"
+                        @rowSelect="onRowSelect"
+                        :sortField="sortField"
+                        :sortOrder="sortOrder"
+                        @sort="onSort"
+                    >
+                        <Column field="no" header="No." style="width: 80px">
+                            <template #body="slotProps">
+                                {{ slotProps.index + 1 + coaPage * rowsPerPage }}
+                            </template>
+                        </Column>
+
+                        <Column field="code" header="Kode" :sortable="true">
+                            <template #body="slotProps">
+                                {{ slotProps.data.code }}
+                            </template>
+                        </Column>
+
+                        <Column field="name" header="Nama" :sortable="true">
+                            <template #body="slotProps">
+                                {{ slotProps.data.name }}
+                            </template>
+                        </Column>
+                    </DataTable>
+
+                    <div class="flex justify-end gap-2 mt-4">
+                        <Button label="Tutup" @click="closeCoaModal" severity="secondary" />
+                        <Button label="Pilih Data" @click="confirmCoa" :disabled="!selectedCoa" />
+                    </div>
+                </div>
+            </Dialog>
 
             <!-- Footer -->
             <footer class="flex flex-row gap-3 justify-end">
@@ -61,10 +109,13 @@
 
 <script setup>
 import apiClient from '@/axios';
+import Dialog from 'primevue/dialog';
+import DataTable from 'primevue/datatable';
+import Column from 'primevue/column';
 import Dropdown from 'primevue/dropdown';
 import InputText from 'primevue/inputtext';
 import { useToast } from 'primevue/usetoast';
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import * as yup from 'yup';
 
@@ -74,7 +125,23 @@ const form = ref({
     coa_id: null
 });
 
+const coaName = ref('');
+const showCoaModal = ref(false);
+const coaSearch = ref('');
 const coaList = ref([]);
+const coaTotal = ref(0);
+const coaLoading = ref(false);
+const coaPage = ref(0);
+const selectedCoa = ref(null);
+
+// Sorting variables
+const sortField = ref('code');
+const sortOrder = ref(1); // 1 for ascending, -1 for descending
+
+// Rows per page options and state
+const rowsPerPageOptions = ref([5, 10, 25, 50]);
+const rowsPerPage = ref(5);
+
 const formErrors = ref({});
 const router = useRouter();
 const route = useRoute();
@@ -109,18 +176,29 @@ const validateForm = async () => {
 };
 
 /* =======================
-   DATA FETCHING
+   COA MODAL LOGIC
 =========================*/
 
-const fetchCoaList = async () => {
+const onRowsPerPageChange = () => {
+    coaPage.value = 0; // Reset to first page
+    fetchCoaList(0, coaSearch.value);
+};
+
+const fetchCoaList = async (page = 0, search = '') => {
+    coaLoading.value = true;
     try {
         const response = await apiClient.get('/accounts', {
             params: {
-                rows: 1000, // Ambil semua COA aktif
-                active: 1
+                search: search,
+                page: page + 1,
+                rows: rowsPerPage.value,
+                active: 1,
+                sortBy: sortField.value,
+                sortDesc: sortOrder.value === -1
             }
         });
         coaList.value = response.data.data || [];
+        coaTotal.value = response.data.total || coaList.value.length;
     } catch (e) {
         toast.add({
             severity: 'error',
@@ -129,8 +207,60 @@ const fetchCoaList = async () => {
             life: 3000
         });
         coaList.value = [];
+        coaTotal.value = 0;
+    } finally {
+        coaLoading.value = false;
     }
 };
+
+const onCoaPage = (event) => {
+    coaPage.value = event.page;
+    fetchCoaList(coaPage.value, coaSearch.value);
+};
+
+const onSort = (event) => {
+    sortField.value = event.sortField;
+    sortOrder.value = event.sortOrder;
+    fetchCoaList(coaPage.value, coaSearch.value);
+};
+
+const onRowSelect = (event) => {
+    selectedCoa.value = event.data;
+};
+
+const getRowClass = (data) => {
+    return selectedCoa.value && selectedCoa.value.id === data.id ? 'p-highlight' : '';
+};
+
+const openCoaModal = () => {
+    selectedCoa.value = null;
+    showCoaModal.value = true;
+    fetchCoaList();
+};
+
+const closeCoaModal = () => {
+    showCoaModal.value = false;
+    selectedCoa.value = null;
+};
+
+const confirmCoa = () => {
+    if (selectedCoa.value) {
+        form.value.coa_id = selectedCoa.value.id;
+        coaName.value = selectedCoa.value.name;
+        showCoaModal.value = false;
+        selectedCoa.value = null;
+    }
+};
+
+// Watch untuk search
+watch(coaSearch, (val) => {
+    coaPage.value = 0; // Reset ke halaman pertama saat search
+    fetchCoaList(coaPage.value, val);
+});
+
+/* =======================
+   SUBMIT HANDLER
+=========================*/
 
 const handleSubmit = async () => {
     if (processing.value) return;
@@ -200,6 +330,18 @@ const loadData = async () => {
             form.value.kode_kategori_biaya = data.kode_kategori_biaya;
             form.value.nama_kategori_biaya = data.nama_kategori_biaya;
             form.value.coa_id = data.coa_id;
+            
+            // Set nama COA untuk display
+            coaName.value = data.coa_name || (data.coa && (data.coa.name || data.coa.nama)) || '';
+            
+            // Set selected COA untuk highlight di modal
+            if (form.value.coa_id) {
+                selectedCoa.value = {
+                    id: form.value.coa_id,
+                    name: coaName.value,
+                    code: data.coa_code || ''
+                };
+            }
         }
     } catch (error) {
         console.error('Error loading data:', error);
@@ -214,7 +356,6 @@ const loadData = async () => {
 };
 
 onMounted(() => {
-    fetchCoaList();
     if (id) {
         loadData();
     }
