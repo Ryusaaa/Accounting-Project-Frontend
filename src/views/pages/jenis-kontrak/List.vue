@@ -27,7 +27,9 @@ const getData = async () => {
         const params = {
             search: filters.value,
             page: pagination.value.page,
-            per_page: pagination.value.rows
+            per_page: pagination.value.rows,
+            sort_by: sortField.value,
+            sort_direction: sortOrder.value === 1 ? 'asc' : 'desc'
         };
         const response = await apiClient.get('/jenis-kontrak', { params });
         let data;
@@ -65,7 +67,6 @@ const updateKontrakTypeStatus = async (kontrakId, newStatus) => {
     statusUpdating.value[kontrakId] = true;
 
     try {
-        // Use the correct endpoint paths as defined in the API routes
         const response = await apiClient.patch(`/jenis-kontrak/${kontrakId}/${newStatus === 'active' ? 'activate' : 'deactivate'}`);
 
         if (response.status === 200) {
@@ -107,7 +108,7 @@ const deleteKontrakType = async (id) => {
     deleting.value = true;
     try {
         const response = await apiClient.delete(`/jenis-kontrak/${id}`);
-        if (response.status === 204) {
+        if (response.status === 200) {
             toast.add({ severity: 'success', summary: 'Sukses', detail: 'Jenis Kontrak berhasil dihapus!', life: 3000 });
             deleteDialog.value = false;
             kontrakType.value = {};

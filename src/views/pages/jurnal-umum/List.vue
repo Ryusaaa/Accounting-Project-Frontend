@@ -213,16 +213,16 @@ const exportPDF = async () => {
 
 const pagination = ref({ page: 1, rows: 10 });
 const filters = ref('');
-const dateRange = ref(null); // Array [startDate, endDate] - sama seperti sebelumnya
+const dateRange = ref(null);
 const jurnalData = ref([]);
 const jurnalTotal = ref(0);
 const loading = ref(false);
 const toast = useToast();
 const router = useRouter();
 
-// Sorting variables (server-side untuk field jurnal)
-const sortField = ref(null);
-const sortOrder = ref(null);
+// Sorting variables
+const sortField = ref('entry_date');
+const sortOrder = ref(-1); // Default descending
 
 // Format date for API (YYYY-MM-DD)
 const formatDateForAPI = (date) => {
@@ -238,10 +238,9 @@ const isDateInRange = (dateStr, startDate, endDate) => {
     const start = new Date(startDate);
     const end = new Date(endDate);
 
-    // Set time to start/end of day for accurate comparison
     start.setHours(0, 0, 0, 0);
     end.setHours(23, 59, 59, 999);
-    date.setHours(12, 0, 0, 0); // Set to noon to avoid timezone issues
+    date.setHours(12, 0, 0, 0);
 
     return date >= start && date <= end;
 };
@@ -282,11 +281,11 @@ const filteredJurnalData = computed(() => {
     return data;
 });
 
-// 🔥 FLATTEN: Ubah tiap journal.lines menjadi baris sendiri
+// FLATTEN: Ubah tiap journal.lines menjadi baris sendiri
 const expandedJurnalData = computed(() => {
     return filteredJurnalData.value.flatMap((journal) =>
         (journal.lines || []).map((line) => ({
-            id: `${journal.id}-${line.id}`, // unique key untuk tabel
+            id: `${journal.id}-${line.id}`,
             entry_date: journal.entry_date,
             entry_no: journal.entry_no,
             reference: journal.reference,
@@ -304,7 +303,7 @@ const expandedJurnalData = computed(() => {
 // total baris hasil flatten (buat paginator)
 const expandedTotal = computed(() => expandedJurnalData.value.length);
 
-// Grand totals (tetap hitung dari data terfilter semua lines)
+// Grand totals
 const grandTotalDebit = computed(() => {
     return filteredJurnalData.value.reduce((sum, journal) => sum + getTotalDebit(journal.lines), 0);
 });
@@ -335,11 +334,11 @@ const getData = async () => {
 
         // Add date range parameters
         if (dateRange.value && dateRange.value.length === 2) {
-            params.start_date = formatDateForAPI(dateRange.value[0]);
-            params.end_date = formatDateForAPI(dateRange.value[1]);
+            params.date_from = formatDateForAPI(dateRange.value[0]);
+            params.date_to = formatDateForAPI(dateRange.value[1]);
         }
 
-        // Handle sorting for server-side fields
+        // Handle sorting - kirim ke backend
         if (sortField.value) {
             const sortableFields = ['entry_date', 'entry_no', 'reference'];
             if (sortableFields.includes(sortField.value)) {
@@ -350,7 +349,7 @@ const getData = async () => {
 
         const response = await apiClient.get('/journal-entries', { params });
         jurnalData.value = response?.data?.data || [];
-        jurnalTotal.value = response?.data?.total || 0; // total jurnal (info)
+        jurnalTotal.value = response?.data?.total || 0;
     } catch (error) {
         console.error('API Error:', error);
         toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal memuat data jurnal', life: 3000 });
@@ -360,7 +359,6 @@ const getData = async () => {
 };
 
 const onSort = (event) => {
-    // Catatan: sorting server-side hanya berlaku untuk field jurnal (entry_date, entry_no, reference)
     sortField.value = event.sortField;
     sortOrder.value = event.sortOrder;
     pagination.value.page = 1;
@@ -396,7 +394,6 @@ const showConfirm = ref(false);
 const jurnalToDeactivate = ref(null);
 
 const confirmDeactivate = (row) => {
-    // row bisa dari flattened => bawa id jurnal & entry_no
     jurnalToDeactivate.value = {
         id: row.journal_id ?? row.id,
         entry_no: row.entry_no,
@@ -421,31 +418,11 @@ const onDeactivate = async () => {
 
 // Handler untuk MonthRangePicker
 const onMonthRangeChange = (range) => {
-    dateRange.value = range; // Langsung assign ke dateRange yang sudah ada
-};
-
-// Quick date range shortcuts untuk fallback
-const setDateRange = (days) => {
-    const today = new Date();
-    const startDate = new Date(today);
-    startDate.setDate(today.getDate() - days);
-    dateRange.value = [startDate, today];
-};
-
-const setCurrentMonth = () => {
-    const today = new Date();
-    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-    const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-    dateRange.value = [firstDay, lastDay];
-};
-
-const clearDateRange = () => {
-    dateRange.value = null;
+    dateRange.value = range;
 };
 </script>
 
 <style scoped>
-/* Styling untuk MonthRangePicker yang lebih clean */
 :deep(.p-inputtext) {
     font-size: 14px;
     padding: 0.75rem;
@@ -464,7 +441,6 @@ const clearDateRange = () => {
     box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.2);
 }
 
-/* Dark mode untuk input */
 :deep(.dark .p-inputtext) {
     background-color: #374151;
     border-color: #4b5563;
@@ -474,10 +450,5 @@ const clearDateRange = () => {
 :deep(.dark .p-inputtext:focus) {
     border-color: #3b82f6;
     box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.2);
-}
-
-/* Remove old date picker styles */
-:deep(.date-range-picker) {
-    display: none;
 }
 </style>
