@@ -107,6 +107,12 @@ const routes = [
                         name: 'user_edit',
                         component: () => import('@/views/pages/user/Form.vue'),
                         meta: { permission: 'user.edit' }
+                    },
+                    {
+                        path: ':id/detail',
+                        name: 'user_detail',
+                        component: () => import('@/views/pages/user/Detail.vue'),
+                        meta: { permission: 'user.detail' }
                     }
                 ]
             },

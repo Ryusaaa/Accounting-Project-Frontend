@@ -203,6 +203,7 @@ onMounted(() => {
                 <Column header="Action" style="min-width: 12rem">
                     <template #body="slotProps">
                         <div class="flex gap-2">
+                            <Button v-if="hasPermission('user.detail')" icon="pi pi-eye" outlined rounded severity="info" size="small" @click="router.push({ name: 'user_detail', params: { id: slotProps.data.id } })" v-tooltip.top="'Detail User'" />
                             <Button v-if="hasPermission('user.edit')" icon="pi pi-pencil" outlined rounded severity="success" size="small" @click="router.push({ name: 'user_edit', params: { id: slotProps.data.id } })" v-tooltip.top="'Edit User'" />
                             <Button v-if="hasPermission('user.delete')" icon="pi pi-trash" outlined rounded severity="danger" size="small" @click="confirmDelete(slotProps.data)" v-tooltip.top="'Hapus User'" />
                         </div>
