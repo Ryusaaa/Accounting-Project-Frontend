@@ -471,6 +471,17 @@ const routes = [
                         meta: { permission: 'config-jurnal-per-modul.edit' }
                     }
                 ]
+            },
+            {
+                path: '/laporan-rekap-pajak',
+                children: [
+                    {
+                        path: '',
+                        name: 'laporan-rekap-pajak_list',
+                        component: () => import('@/views/pages/laporan-rekap-pajak/List.vue'),
+                        meta: { permission: 'laporan-rekap-pajak.view' }
+                    }
+                ]
             }
         ],
         meta: { requiresAuth: true }
