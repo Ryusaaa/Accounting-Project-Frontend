@@ -8,7 +8,7 @@
                         <h1 class="text-2xl font-semibold text-gray-900 dark:text-white mb-1">Detail Pengadaan Barang</h1>
                         <p class="text-gray-600 dark:text-gray-300">Informasi lengkap pengadaan barang</p>
                     </div>
-                    <Tag :value="String(data?.status || 'DRAFT').toUpperCase()" :severity="getStatusSeverity(data?.status)" />
+                    <Tag :value="getStatusLabel(data?.status || 'DRAFT')" :severity="getStatusSeverity(data?.status)" />
                 </div>
             </div>
 
@@ -54,40 +54,101 @@
 
                 <!-- Detail table -->
                 <div class="bg-white dark:bg-gray-800 dark:text-gray-100 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-                    <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700 bg-gradient-to-r from-gray-50 dark:bg-gray-800 to-white">
+                    <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700 bg-gradient-to-r from-gray-50 dark:from-gray-800 to-white">
                         <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-100">Detail Pengeluaran Biaya</h2>
                     </div>
 
                     <div class="overflow-x-auto">
-                        <div class="grid grid-cols-12 bg-gradient-to-r from-green-600 to-green-700 text-white px-6 py-4 font-semibold text-sm tracking-wide dark:from-green-700 dark:to-green-800">
+                        <!-- Desktop Header -->
+                        <div class="hidden lg:grid lg:grid-cols-12 bg-gradient-to-r from-green-600 to-green-700 text-white px-6 py-4 font-semibold text-sm tracking-wide dark:from-green-700 dark:to-green-800">
                             <div class="col-span-1 text-center">No.</div>
                             <div class="col-span-2">Kategori</div>
-                            <div class="col-span-2">Biaya</div>
                             <div class="col-span-2">Jenis & Deskripsi</div>
+                            <div class="col-span-1 text-center">Harga Satuan</div>
                             <div class="col-span-1 text-center">Jumlah</div>
                             <div class="col-span-1 text-center">Satuan</div>
                             <div class="col-span-2 text-right">Total Biaya</div>
+                            <div class="col-span-1 text-center">Validasi</div>
                             <div class="col-span-1 text-center">Status</div>
                         </div>
 
                         <div class="divide-y divide-gray-100 dark:divide-gray-700">
-                            <div v-for="(item, idx) in data.details" :key="idx" class="grid grid-cols-12 px-6 py-4 hover:bg-blue-50 dark:hover:bg-gray-700 transition-all duration-200 group">
-                                <div class="col-span-1 flex items-center justify-center">{{ idx + 1 }}</div>
-                                <div class="col-span-2 flex items-center">{{ item.kategori || '-' }}</div>
-                                <div class="col-span-2 flex items-center">{{ item.nama_biaya || '-' }}</div>
-                                <div class="col-span-2">
-                                    {{ item.jenis }}
-                                    <div class="text-sm text-gray-500 dark:text-gray-400">{{ item.deskripsi || '-' }}</div>
+                            <div v-for="(item, idx) in data.details" :key="idx" class="transition-all duration-200 hover:bg-green-50 dark:hover:bg-gray-700 group">
+                                <!-- Desktop Layout -->
+                                <div class="hidden lg:grid lg:grid-cols-12 px-6 py-4 items-center">
+                                    <div class="col-span-1 text-center font-medium text-gray-700 dark:text-gray-300">{{ idx + 1 }}</div>
+                                    <div class="col-span-2">
+                                        <span class="font-medium text-gray-900 dark:text-gray-100">{{ item.kategori || '-' }}</span>
+                                    </div>
+                                    <div class="col-span-2">
+                                        <div class="space-y-1">
+                                            <div class="font-semibold text-gray-900 dark:text-gray-100">{{ item.jenis || item.nama_biaya || '-' }}</div>
+                                            <div class="text-sm text-gray-500 dark:text-gray-400 leading-tight">{{ item.deskripsi || '-' }}</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-span-1 text-center">
+                                        <span class="font-medium text-gray-900 dark:text-gray-100">{{ formatCurrency(item.raw?.harga || 0) }}</span>
+                                    </div>
+                                    <div class="col-span-1 text-center">
+                                        <span class="font-medium text-blue-600 dark:text-blue-400">{{ item.jumlah || '-' }}</span>
+                                    </div>
+                                    <div class="col-span-1 text-center">
+                                        <span class="text-gray-600 dark:text-gray-400">{{ item.satuan || '-' }}</span>
+                                    </div>
+                                    <div class="col-span-2 text-right">
+                                        <span class="font-bold text-green-600 dark:text-green-400">{{ formatCurrency(item.total_biaya) }}</span>
+                                    </div>
+                                    <div class="col-span-1 text-center">
+                                        <span class="text-sm text-gray-700 dark:text-gray-300">{{ getValidationLabel(item) }}</span>
+                                    </div>
+                                    <div class="col-span-1 text-center">
+                                        <Tag :value="getItemStatusLabel(item)" :severity="getItemStatusSeverity(item)" class="text-xs" />
+                                    </div>
                                 </div>
-                                <div class="col-span-1 flex items-center justify-center">{{ item.jumlah }}</div>
-                                <div class="col-span-1 flex items-center justify-center">{{ item.satuan || '-' }}</div>
-                                <div class="col-span-2 flex items-center justify-end">{{ formatCurrency(item.total_biaya) }}</div>
-                                <div class="col-span-1 flex items-center justify-center">
-                                    <Tag :value="String(item.status || (item.validasi ? 'Terverifikasi' : 'Belum')).toUpperCase()" :severity="getStatusSeverity(item.status ?? (item.validasi ? 'Terverifikasi' : 'Belum'))" />
+
+                                <!-- Mobile Layout -->
+                                <div class="lg:hidden p-4 space-y-3">
+                                    <div class="flex justify-between items-start">
+                                        <span class="bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200 px-3 py-1 rounded-full text-sm font-medium">#{{ idx + 1 }}</span>
+                                        <span class="font-bold text-green-600 dark:text-green-400">{{ formatCurrency(item.total_biaya) }}</span>
+                                    </div>
+
+                                    <div class="space-y-2">
+                                        <div>
+                                            <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Kategori</span>
+                                            <div class="font-medium text-gray-900 dark:text-gray-100">{{ item.kategori || '-' }}</div>
+                                        </div>
+
+                                        <div>
+                                            <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Jenis & Deskripsi</span>
+                                            <div class="font-semibold text-gray-900 dark:text-gray-100">{{ item.jenis || item.nama_biaya || '-' }}</div>
+                                            <div class="text-sm text-gray-500 dark:text-gray-400">{{ item.deskripsi || '-' }}</div>
+                                        </div>
+
+                                        <div class="grid grid-cols-2 gap-4 pt-2">
+                                            <div>
+                                                <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Harga Satuan</span>
+                                                <div class="font-medium text-gray-900 dark:text-gray-100">{{ formatCurrency(item.raw?.harga || 0) }}</div>
+                                            </div>
+                                            <div>
+                                                <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Jumlah</span>
+                                                <div class="font-medium text-blue-600 dark:text-blue-400">{{ item.jumlah || '-' }} {{ item.satuan || '' }}</div>
+                                            </div>
+                                        </div>
+
+                                        <div class="pt-2 border-t border-gray-200 dark:border-gray-600 flex justify-between items-center">
+                                            <div>
+                                                <div class="text-xs text-gray-500 dark:text-gray-400">Validasi</div>
+                                                <div class="font-medium">{{ getValidationLabel(item) }}</div>
+                                            </div>
+                                            <Tag :value="getItemStatusLabel(item)" :severity="getItemStatusSeverity(item)" class="text-xs" />
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
 
+                        <!-- Empty State -->
                         <div v-if="!data.details || data.details.length === 0" class="flex flex-col items-center justify-center py-16 px-6">
                             <div class="w-16 h-16 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center mb-4">
                                 <svg class="w-8 h-8 text-gray-400 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -95,7 +156,7 @@
                                         stroke-linecap="round"
                                         stroke-linejoin="round"
                                         stroke-width="2"
-                                        d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2 2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
+                                        d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
                                     />
                                 </svg>
                             </div>
@@ -172,13 +233,71 @@ const formatDate = (date) => {
     return `${d.getDate().toString().padStart(2, '0')}-${(d.getMonth() + 1).toString().padStart(2, '0')}-${d.getFullYear()}`;
 };
 
+const getStatusLabel = (status) => {
+    const statusMap = {
+        approve: 'DISETUJUI',
+        approved: 'DISETUJUI',
+        reject: 'DITOLAK',
+        rejected: 'DITOLAK',
+        postpone: 'DITUNDA',
+        transfer: 'DITRANSFER',
+        pending: 'MENUNGGU',
+        draft: 'DRAFT'
+    };
+    const s = String(status || 'draft').toLowerCase();
+    return statusMap[s] || status?.toUpperCase() || 'DRAFT';
+};
+
 const getStatusSeverity = (status) => {
-    if (status === null || status === undefined) return 'secondary';
-    const s = String(status).toLowerCase();
-    if (s.includes('paid') || s.includes('approve') || s.includes('approved') || s.includes('disetujui') || s === 'true') return 'success';
-    if (s.includes('pending') || s.includes('menunggu') || s.includes('waiting')) return 'warning';
-    if (s.includes('reject') || s.includes('rejected') || s.includes('ditolak')) return 'danger';
-    if (s.includes('transfer') || s.includes('transferred')) return 'info';
+    const s = String(status || '').toLowerCase();
+    if (s.includes('approve') || s.includes('disetujui')) return 'success';
+    if (s.includes('reject') || s.includes('ditolak')) return 'danger';
+    if (s.includes('tunda') || s.includes('postpone')) return 'warn';
+    if (s.includes('transfer')) return 'info';
+    if (s.includes('pending') || s.includes('menunggu')) return 'warn';
+    return 'secondary';
+};
+
+const getValidationLabel = (item) => {
+    if (!item || !item.raw) return 'Belum';
+    const raw = item.raw;
+    if (raw.bod_id) return 'BOD';
+    if (raw.finance_id) return 'FINANCE';
+    if (raw.pic_id) return 'PIC';
+    return 'Belum';
+};
+
+const getItemStatusLabel = (item) => {
+    if (!item || !item.raw) return 'BELUM';
+    const raw = item.raw;
+
+    if (raw.bod_status) {
+        if (raw.bod_status === 'setujui') return 'DISETUJUI';
+        if (raw.bod_status === 'tolak') return 'DITOLAK';
+        if (raw.bod_status === 'tunda') return 'DITUNDA';
+        if (raw.bod_status === 'transfer') return 'DITRANSFER';
+    }
+    if (raw.finance_status) {
+        if (raw.finance_status === 'setujui') return 'DISETUJUI';
+        if (raw.finance_status === 'tolak') return 'DITOLAK';
+        if (raw.finance_status === 'tunda') return 'DITUNDA';
+        if (raw.finance_status === 'transfer') return 'DITRANSFER';
+    }
+    if (raw.pic_status) {
+        if (raw.pic_status === 'setujui') return 'DISETUJUI';
+        if (raw.pic_status === 'tolak') return 'DITOLAK';
+        if (raw.pic_status === 'tunda') return 'DITUNDA';
+        if (raw.pic_status === 'transfer') return 'DITRANSFER';
+    }
+    return 'BELUM';
+};
+
+const getItemStatusSeverity = (item) => {
+    const label = getItemStatusLabel(item);
+    if (label.includes('DISETUJUI')) return 'success';
+    if (label.includes('DITOLAK')) return 'danger';
+    if (label.includes('DITUNDA')) return 'warn';
+    if (label.includes('DITRANSFER')) return 'info';
     return 'secondary';
 };
 
@@ -254,7 +373,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* Reuse small helpers from other detail pages */
 .transition-colors {
     transition:
         background-color 0.15s ease-in-out,
