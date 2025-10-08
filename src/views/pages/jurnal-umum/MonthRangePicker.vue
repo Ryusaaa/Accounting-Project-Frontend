@@ -1,105 +1,3 @@
-<template>
-    <div class="month-range-picker">
-        <div class="relative">
-            <!-- Input Display -->
-            <div @click="toggleDropdown" class="p-inputtext p-component flex items-center justify-between cursor-pointer" :class="{ 'p-focus': isOpen, 'p-disabled': disabled }">
-                <span v-if="!selectedRange && !dateRange" class="text-gray-500">{{ placeholder }}</span>
-                <span v-else-if="selectionMode === 'month'" class="font-medium">
-                    {{ formatDisplayText(selectedRange?.start, selectedRange?.end) }}
-                </span>
-                <span v-else-if="selectionMode === 'date'" class="font-medium">
-                    {{ formatDateRange(dateRange) }}
-                </span>
-                <i class="pi pi-calendar text-gray-400 ml-2"></i>
-            </div>
-
-            <!-- Dropdown Panel -->
-            <div v-show="isOpen" class="month-picker-panel absolute top-full left-0 mt-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-xl z-50" style="min-width: 420px">
-                <div class="p-4">
-                    <!-- Mode Toggle -->
-                    <div class="flex mb-4 bg-gray-100 dark:bg-gray-700 rounded-lg p-1">
-                        <button
-                            @click="switchMode('month')"
-                            :class="['flex-1 px-3 py-2 text-sm font-medium rounded-md transition-all', selectionMode === 'month' ? 'bg-green-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-gray-100']"
-                        >
-                            <i class="pi pi-calendar mr-2"></i>
-                            Rentang Bulan
-                        </button>
-                        <button
-                            @click="switchMode('date')"
-                            :class="['flex-1 px-3 py-2 text-sm font-medium rounded-md transition-all', selectionMode === 'date' ? 'bg-green-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-gray-100']"
-                        >
-                            <i class="pi pi-calendar-plus mr-2"></i>
-                            Rentang Tanggal
-                        </button>
-                    </div>
-
-                    <!-- Month Selection Mode -->
-                    <div v-if="selectionMode === 'month'">
-                        <!-- Header dengan tahun selector -->
-                        <div class="flex items-center justify-between mb-4">
-                            <button @click="changeYear(-1)" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
-                                <i class="pi pi-chevron-left text-sm"></i>
-                            </button>
-                            <h3 class="text-lg font-semibold dark:text-white">{{ currentYear }}</h3>
-                            <button @click="changeYear(1)" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
-                                <i class="pi pi-chevron-right text-sm"></i>
-                            </button>
-                        </div>
-
-                        <!-- Grid bulan -->
-                        <div class="grid grid-cols-3 gap-2 mb-4">
-                            <button v-for="(month, index) in months" :key="index" @click="selectMonth(index)" class="month-btn p-3 text-sm rounded-lg border transition-all duration-200" :class="getMonthClass(index)">
-                                {{ month }}
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Date Selection Mode -->
-                    <div v-else-if="selectionMode === 'date'">
-                        <div class="date-picker-container">
-                            <Calendar v-model="dateRange" selectionMode="range" :manualInput="false" placeholder="Pilih Rentang Tanggal" showIcon iconDisplay="input" dateFormat="dd/mm/yy" showButtonBar :inline="true" class="w-full" />
-                        </div>
-                    </div>
-
-                    <!-- Quick shortcuts -->
-                    <div class="border-t border-gray-200 dark:border-gray-600 pt-3">
-                        <div class="text-xs text-gray-600 dark:text-gray-400 mb-2 font-medium">Quick Select:</div>
-                        <div class="flex flex-wrap gap-2">
-                            <button
-                                v-for="shortcut in currentShortcuts"
-                                :key="shortcut.label"
-                                @click="applyShortcut(shortcut)"
-                                class="px-3 py-1 text-xs rounded-full bg-green-50 text-green-600 hover:bg-green-100 dark:bg-green-900 dark:text-green-300 dark:hover:bg-green-800 transition-colors"
-                            >
-                                {{ shortcut.label }}
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Footer buttons -->
-                    <div class="border-t border-gray-200 dark:border-gray-600 pt-3 mt-3 flex justify-between">
-                        <button @click="clearSelection" class="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors">Clear</button>
-                        <div class="flex gap-2">
-                            <button @click="closeDropdown" class="px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors">Cancel</button>
-                            <button @click="applySelection" :disabled="!canApply" class="px-4 py-2 text-sm bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">Apply</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Selection info -->
-                <div v-if="hasSelection" class="px-4 py-2 bg-gray-50 dark:bg-gray-700 border-t border-gray-200 dark:border-gray-600 text-xs text-gray-600 dark:text-gray-300">
-                    <span v-if="selectionMode === 'month'"> Selected: {{ formatDisplayText(tempSelection.start, tempSelection.end) }} </span>
-                    <span v-else-if="selectionMode === 'date' && dateRange && dateRange.length === 2"> Selected: {{ formatDateRange(dateRange) }} </span>
-                </div>
-            </div>
-        </div>
-
-        <!-- Backdrop -->
-        <div v-if="isOpen" @click="closeDropdown" class="fixed inset-0 z-40"></div>
-    </div>
-</template>
-
 <script setup>
 import Calendar from 'primevue/calendar';
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
@@ -440,6 +338,108 @@ watch(
     { deep: true }
 );
 </script>
+
+<template>
+    <div class="month-range-picker">
+        <div class="relative">
+            <!-- Input Display -->
+            <div @click="toggleDropdown" class="p-inputtext p-component flex items-center justify-between cursor-pointer" :class="{ 'p-focus': isOpen, 'p-disabled': disabled }">
+                <span v-if="!selectedRange && !dateRange" class="text-gray-500">{{ placeholder }}</span>
+                <span v-else-if="selectionMode === 'month'" class="font-medium">
+                    {{ formatDisplayText(selectedRange?.start, selectedRange?.end) }}
+                </span>
+                <span v-else-if="selectionMode === 'date'" class="font-medium">
+                    {{ formatDateRange(dateRange) }}
+                </span>
+                <i class="pi pi-calendar text-gray-400 ml-2"></i>
+            </div>
+
+            <!-- Dropdown Panel -->
+            <div v-show="isOpen" class="month-picker-panel absolute top-full left-0 mt-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-xl z-50" style="min-width: 420px">
+                <div class="p-4">
+                    <!-- Mode Toggle -->
+                    <div class="flex mb-4 bg-gray-100 dark:bg-gray-700 rounded-lg p-1">
+                        <button
+                            @click="switchMode('month')"
+                            :class="['flex-1 px-3 py-2 text-sm font-medium rounded-md transition-all', selectionMode === 'month' ? 'bg-green-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-gray-100']"
+                        >
+                            <i class="pi pi-calendar mr-2"></i>
+                            Rentang Bulan
+                        </button>
+                        <button
+                            @click="switchMode('date')"
+                            :class="['flex-1 px-3 py-2 text-sm font-medium rounded-md transition-all', selectionMode === 'date' ? 'bg-green-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-gray-100']"
+                        >
+                            <i class="pi pi-calendar-plus mr-2"></i>
+                            Rentang Tanggal
+                        </button>
+                    </div>
+
+                    <!-- Month Selection Mode -->
+                    <div v-if="selectionMode === 'month'">
+                        <!-- Header dengan tahun selector -->
+                        <div class="flex items-center justify-between mb-4">
+                            <button @click="changeYear(-1)" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+                                <i class="pi pi-chevron-left text-sm"></i>
+                            </button>
+                            <h3 class="text-lg font-semibold dark:text-white">{{ currentYear }}</h3>
+                            <button @click="changeYear(1)" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+                                <i class="pi pi-chevron-right text-sm"></i>
+                            </button>
+                        </div>
+
+                        <!-- Grid bulan -->
+                        <div class="grid grid-cols-3 gap-2 mb-4">
+                            <button v-for="(month, index) in months" :key="index" @click="selectMonth(index)" class="month-btn p-3 text-sm rounded-lg border transition-all duration-200" :class="getMonthClass(index)">
+                                {{ month }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Date Selection Mode -->
+                    <div v-else-if="selectionMode === 'date'">
+                        <div class="date-picker-container">
+                            <Calendar v-model="dateRange" selectionMode="range" :manualInput="false" placeholder="Pilih Rentang Tanggal" showIcon iconDisplay="input" dateFormat="dd/mm/yy" showButtonBar :inline="true" class="w-full" />
+                        </div>
+                    </div>
+
+                    <!-- Quick shortcuts -->
+                    <div class="border-t border-gray-200 dark:border-gray-600 pt-3">
+                        <div class="text-xs text-gray-600 dark:text-gray-400 mb-2 font-medium">Quick Select:</div>
+                        <div class="flex flex-wrap gap-2">
+                            <button
+                                v-for="shortcut in currentShortcuts"
+                                :key="shortcut.label"
+                                @click="applyShortcut(shortcut)"
+                                class="px-3 py-1 text-xs rounded-full bg-green-50 text-green-600 hover:bg-green-100 dark:bg-green-900 dark:text-green-300 dark:hover:bg-green-800 transition-colors"
+                            >
+                                {{ shortcut.label }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Footer buttons -->
+                    <div class="border-t border-gray-200 dark:border-gray-600 pt-3 mt-3 flex justify-between">
+                        <button @click="clearSelection" class="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors">Clear</button>
+                        <div class="flex gap-2">
+                            <button @click="closeDropdown" class="px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors">Cancel</button>
+                            <button @click="applySelection" :disabled="!canApply" class="px-4 py-2 text-sm bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">Apply</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Selection info -->
+                <div v-if="hasSelection" class="px-4 py-2 bg-gray-50 dark:bg-gray-700 border-t border-gray-200 dark:border-gray-600 text-xs text-gray-600 dark:text-gray-300">
+                    <span v-if="selectionMode === 'month'"> Selected: {{ formatDisplayText(tempSelection.start, tempSelection.end) }} </span>
+                    <span v-else-if="selectionMode === 'date' && dateRange && dateRange.length === 2"> Selected: {{ formatDateRange(dateRange) }} </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Backdrop -->
+        <div v-if="isOpen" @click="closeDropdown" class="fixed inset-0 z-40"></div>
+    </div>
+</template>
 
 <style scoped>
 .month-range-picker {

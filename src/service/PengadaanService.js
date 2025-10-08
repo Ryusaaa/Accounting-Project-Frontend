@@ -82,7 +82,96 @@ export const PengadaanService = {
     },
 
     async approve(id, payload = {}) {
-        return makeRequest(buildUrl(`/pengadaan-barang/${id}/approve`), 'post', payload);
+        // Call system-diantara for approval
+        const approvalResponse = await makeRequest(buildUrl(`/pengadaan-barang/${id}/approve`), 'post', payload);
+        
+        // If approval successful, trigger journal creation in accounting system
+        if (approvalResponse.status === 200 || approvalResponse.data?.status === 200) {
+            try {
+                // Get pengadaan data
+                const pengadaanData = await this.get(id);
+                
+                // Log pengadaan data for debugging
+                console.log('Pengadaan data:', pengadaanData);
+                
+                // Get kategori biaya from the first detail
+                const firstDetail = pengadaanData?.data?.details?.[0];
+                console.log('First detail:', firstDetail);
+
+                let kategoriBiayaId = firstDetail?.raw?.kategori_biaya_id;
+                console.log('Found kategori_biaya_id:', kategoriBiayaId);
+                
+                if (!kategoriBiayaId) {
+                    throw new Error('No kategori biaya found in pengadaan details');
+                }
+
+                // Call accounting system to generate journal
+                const accountingUrl = 'http://localhost:8000/api'; // Hardcode untuk testing
+                console.log('Accounting URL:', accountingUrl);
+                
+                const plain = axios.create();
+                
+                const journalData = {
+                    pengadaan_id: id,
+                    no_pengadaan: pengadaanData?.data?.nomor_pengadaan || pengadaanData?.data?.no_pengadaan,
+                    tanggal: pengadaanData?.data?.tanggal,
+                    total_amount: pengadaanData?.data?.total_keseluruhan || pengadaanData?.data?.total,
+                    kategori_biaya_id: kategoriBiayaId,
+                    details: pengadaanData.data.details,
+                    // Tambahkan journal entry lines berdasarkan kategori biaya
+                    lines: pengadaanData.data.details.map(detail => ({
+                        kategori_biaya_id: detail.raw.kategori_biaya_id,
+                        amount: parseFloat(detail.raw.total),
+                        description: `${detail.nama_biaya || detail.deskripsi} - ${detail.raw.jenis_deskripsi || ''}`,
+                        raw: detail.raw
+                    }))
+                };
+
+                // Log data being sent
+                console.log('Sending journal data:', journalData);
+
+                // Validate required fields before sending
+                const requiredFields = ['pengadaan_id', 'no_pengadaan', 'tanggal', 'total_amount', 'kategori_biaya_id', 'lines'];
+                const missingFields = requiredFields.filter(field => !journalData[field]);
+                
+                if (missingFields.length > 0) {
+                    throw new Error(`Missing required fields: ${missingFields.join(', ')}`);
+                }
+
+                // Validate each line has required fields
+                if (journalData.lines.length === 0) {
+                    throw new Error('Journal must have at least one line');
+                }
+                
+                journalData.lines.forEach((line, index) => {
+                    const requiredLineFields = ['kategori_biaya_id', 'amount', 'description'];
+                    const missingLineFields = requiredLineFields.filter(field => !line[field]);
+                    if (missingLineFields.length > 0) {
+                        throw new Error(`Line ${index + 1} missing fields: ${missingLineFields.join(', ')}`);
+                    }
+                });
+                
+                try {
+                    console.log('Attempting to call accounting system...');
+                    const response = await plain.post(`${accountingUrl}/pengadaan-barang/generate-journal`, journalData);
+                    console.log('Accounting system response:', response);
+                } catch (error) {
+                    console.error('Error calling accounting system:', {
+                        message: error.message,
+                        response: error.response?.data,
+                        status: error.response?.status,
+                        url: `${accountingUrl}/pengadaan-barang/generate-journal`,
+                        data: journalData
+                    });
+                    throw error;
+                }
+            } catch (error) {
+                console.error('Failed to generate journal:', error);
+                // Don't throw error here, just log it since the approval was successful
+            }
+        }
+
+        return approvalResponse;
     },
 
     async reject(id, payload = {}) {

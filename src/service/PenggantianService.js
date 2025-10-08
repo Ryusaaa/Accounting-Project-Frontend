@@ -90,6 +90,106 @@ export const PenggantianService = {
     });
   },
 
+  async approve(id, payload = {}) {
+    // First, approve the penggantian
+    const approvalResponse = await makeRequest(buildUrl(`/penggantian/${id}/approve`), 'post', payload);
+    
+    // If approval successful, generate journal entries
+    if (approvalResponse.status === 200 || approvalResponse.data?.status === 200) {
+      try {
+        // Get penggantian data
+        const penggantianData = await this.get(id);
+        
+        // Log penggantian data for debugging
+        console.log('Penggantian data:', penggantianData);
+        
+        // Get kategori biaya from the first detail
+        const firstDetail = penggantianData?.data?.details?.[0];
+        console.log('First detail:', firstDetail);
+
+        let kategoriBiayaId = firstDetail?.raw?.kategori_biaya_id;
+        console.log('Found kategori_biaya_id:', kategoriBiayaId);
+
+        if (!kategoriBiayaId) {
+          throw new Error('No kategori biaya found in penggantian details');
+        }
+
+        // Call accounting system to generate journal
+        const accountingUrl = import.meta.env.VITE_API_ACCOUNTING_BASE_URL || 'http://localhost:8000/api';
+        console.log('Accounting URL:', accountingUrl);
+        
+        const plain = axios.create();
+        
+        const journalData = {
+          penggantian_id: id,
+          no_penggantian: penggantianData?.data?.nomor_penggantian || penggantianData?.data?.no_penggantian,
+          tanggal: penggantianData?.data?.tanggal,
+          total_amount: penggantianData?.data?.total_keseluruhan || penggantianData?.data?.total,
+          kategori_biaya_id: kategoriBiayaId,
+          details: penggantianData.data.details,
+          lines: penggantianData.data.details.map(detail => ({
+            kategori_biaya_id: detail.raw.kategori_biaya_id,
+            amount: parseFloat(detail.raw.total),
+            description: `${detail.nama_biaya || detail.deskripsi} - ${detail.raw.jenis_deskripsi || ''}`,
+            raw: detail.raw
+          }))
+        };
+
+        // Log data being sent
+        console.log('Sending journal data:', journalData);
+
+        // Validate required fields before sending
+        const requiredFields = ['penggantian_id', 'no_penggantian', 'tanggal', 'total_amount', 'kategori_biaya_id', 'lines'];
+        const missingFields = requiredFields.filter(field => !journalData[field]);
+        
+        if (missingFields.length > 0) {
+          throw new Error(`Missing required fields: ${missingFields.join(', ')}`);
+        }
+
+        // Validate each line has required fields
+        if (journalData.lines.length === 0) {
+          throw new Error('Journal must have at least one line');
+        }
+        
+        journalData.lines.forEach((line, index) => {
+          const requiredLineFields = ['kategori_biaya_id', 'amount', 'description'];
+          const missingLineFields = requiredLineFields.filter(field => !line[field]);
+          if (missingLineFields.length > 0) {
+            throw new Error(`Line ${index + 1} missing fields: ${missingLineFields.join(', ')}`);
+          }
+        });
+        
+        try {
+          console.log('Attempting to call accounting system...');
+          const response = await plain.post(`${accountingUrl}/penggantian/generate-journal`, journalData);
+          console.log('Accounting system response:', response);
+        } catch (error) {
+          console.error('Error calling accounting system:', {
+            message: error.message,
+            response: error.response?.data,
+            status: error.response?.status,
+            url: `${accountingUrl}/penggantian/generate-journal`,
+            data: journalData
+          });
+          throw error;
+        }
+      } catch (error) {
+        console.error('Failed to generate journal:', error);
+        // Don't throw error here, just log it since the approval was successful
+      }
+    }
+
+    return approvalResponse;
+  },
+
+  async reject(id, payload = {}) {
+    return makeRequest(buildUrl(`/penggantian/${id}/reject`), 'post', payload);
+  },
+
+  async postpone(id, payload = {}) {
+    return makeRequest(buildUrl(`/penggantian/${id}/postpone`), 'post', payload);
+  },
+
   exportPdf(id) { return this.exportDetailPdf(id); },
   exportExcel(id) { return this.exportDetailExcel(id); }
 };

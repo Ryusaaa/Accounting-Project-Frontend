@@ -1,140 +1,3 @@
-<template>
-    <div>
-        <div class="card">
-            <Toolbar class="mb-6">
-                <template #end>
-                    <Button label="Tambah Baru" icon="pi pi-plus" class="mr-2" @click="router.push({ name: 'jurnal-umum-add' })" v-if="hasPermission('jurnal-umum.add')" />
-                </template>
-            </Toolbar>
-
-            <DataTable
-                :value="expandedJurnalData"
-                :totalRecords="expandedTotal"
-                :lazy="true"
-                :loading="loading"
-                dataKey="id"
-                :paginator="true"
-                :rows="pagination.rows"
-                :first="(pagination.page - 1) * pagination.rows"
-                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
-                :rowsPerPageOptions="[10, 20, 50]"
-                currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} baris"
-                :sortField="sortField"
-                :sortOrder="sortOrder"
-                @sort="onSort"
-                @page="onPage"
-            >
-                <template #header>
-                    <div class="flex flex-wrap gap-2 items-center justify-between">
-                        <h4 class="m-0">Daftar Jurnal Umum</h4>
-                        <div class="flex flex-wrap gap-2 items-center">
-                            <!-- Month Range Picker (Komponen Baru) -->
-                            <div class="flex items-center gap-2">
-                                <MonthRangePicker v-model="dateRange" @change="onMonthRangeChange" placeholder="Pilih Rentang Bulan" class="w-64" />
-                            </div>
-
-                            <IconField>
-                                <InputIcon><i class="pi pi-search" /></InputIcon>
-                                <InputText v-model="filters" placeholder="Search..." />
-                            </IconField>
-                            <Button label="Export PDF" icon="pi pi-file-pdf" class="p-button-danger" @click="exportPDF" :disabled="loading" />
-                            <Button label="Export Excel" icon="pi pi-file-excel" class="p-button-success" @click="exportExcel" :disabled="loading" />
-                        </div>
-                    </div>
-                </template>
-
-                <template #empty>
-                    <div class="text-center py-4">
-                        <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
-                        <p class="text-gray-600">Data Jurnal Umum tidak ditemukan.</p>
-                        <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
-                    </div>
-                </template>
-                <template #loading>
-                    <div class="text-center">Memuat Data Jurnal. Mohon tunggu...</div>
-                </template>
-
-                <Column header="No." style="min-width: 3rem; text-align: center; white-space: nowrap">
-                    <template #body="slotProps">
-                        {{ slotProps.index + 1 + (pagination.page - 1) * pagination.rows }}
-                    </template>
-                </Column>
-
-                <Column field="entry_date" header="Tanggal" sortable style="min-width: 7rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        {{ slotProps.data.entry_date ? new Date(slotProps.data.entry_date).toLocaleDateString('id-ID') : '-' }}
-                    </template>
-                </Column>
-
-                <Column field="entry_no" header="Nomor Referal" sortable style="min-width: 8rem; white-space: nowrap" />
-                <Column field="reference" header="Keterangan" sortable style="min-width: 14rem; white-space: nowrap" />
-
-                <Column field="account_name" header="Nama COA" style="min-width: 12rem; white-space: nowrap" />
-                <Column field="account_code" header="Code COA" style="min-width: 7rem; white-space: nowrap" />
-
-                <Column field="debit" header="Debit" style="min-width: 7rem; text-align: right; white-space: nowrap">
-                    <template #body="slotProps">
-                        {{ slotProps.data.debit ? `Rp ${Number(slotProps.data.debit).toLocaleString('id-ID', { maximumFractionDigits: 0 })}` : '-' }}
-                    </template>
-                </Column>
-
-                <Column field="credit" header="Credit" style="min-width: 7rem; text-align: right; white-space: nowrap">
-                    <template #body="slotProps">
-                        {{ slotProps.data.credit ? `Rp ${Number(slotProps.data.credit).toLocaleString('id-ID', { maximumFractionDigits: 0 })}` : '-' }}
-                    </template>
-                </Column>
-
-                <Column header="Aksi" style="min-width: 8rem; text-align: center; white-space: nowrap">
-                    <template #body="slotProps">
-                        <Button
-                            icon="pi pi-pencil"
-                            outlined
-                            rounded
-                            severity="success"
-                            class="p-button-sm mr-2"
-                            title="Edit"
-                            @click="router.push({ name: 'jurnal-umum-edit', params: { id: slotProps.data.journal_id } })"
-                            v-if="hasPermission('jurnal-umum.edit') && slotProps.data.is_active"
-                        />
-                        <Button icon="pi pi-trash" outlined rounded severity="danger" class="p-button-sm" title="Nonaktifkan" @click="confirmDeactivate(slotProps.data)" v-if="hasPermission('jurnal-umum.delete') && slotProps.data.is_active" />
-                        <span v-if="!slotProps.data.is_active" class="text-xs text-red-500">Nonaktif</span>
-                    </template>
-                </Column>
-            </DataTable>
-
-            <!-- Total Summary -->
-            <div class="mt-4 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                <div class="flex items-center text-base">
-                    <div>
-                        <span class="font-medium dark:text-gray-200">Total Debit: </span>
-                        <span class="font-bold text-green-600 dark:text-green-400">{{ formatCurrency(grandTotalDebit) }}</span>
-                    </div>
-                    <div class="mx-6">
-                        <span class="font-medium dark:text-gray-200">Total Credit: </span>
-                        <span class="font-bold text-blue-600 dark:text-blue-400">{{ formatCurrency(grandTotalCredit) }}</span>
-                    </div>
-                    <div v-if="dateRange && dateRange.length === 2" class="mx-6 text-sm text-gray-500">Periode: {{ dateRange[0].toLocaleDateString('id-ID') }} - {{ dateRange[1].toLocaleDateString('id-ID') }}</div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Modal Konfirmasi Nonaktif -->
-        <Dialog v-model:visible="showConfirm" :style="{ width: '450px' }" header="Konfirmasi Nonaktifkan" :modal="true" :closable="true">
-            <div class="flex items-center gap-4">
-                <i class="pi pi-exclamation-triangle !text-3xl" />
-                <span v-if="jurnalToDeactivate">
-                    Apakah anda yakin ingin menonaktifkan jurnal <b>{{ jurnalToDeactivate.entry_no }}</b
-                    >?
-                </span>
-            </div>
-            <template #footer>
-                <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="showConfirm = false" />
-                <Button :label="'Ya, Nonaktifkan'" icon="pi pi-check" @click="onDeactivate" :disabled="loading" />
-            </template>
-        </Dialog>
-    </div>
-</template>
-
 <script setup>
 import apiClient from '@/axios';
 import { hasPermission } from '@/store/permission';
@@ -215,14 +78,13 @@ const pagination = ref({ page: 1, rows: 10 });
 const filters = ref('');
 const dateRange = ref(null);
 const jurnalData = ref([]);
-const jurnalTotal = ref(0);
 const loading = ref(false);
 const toast = useToast();
 const router = useRouter();
 
 // Sorting variables
 const sortField = ref('entry_date');
-const sortOrder = ref(-1); // Default descending
+const sortOrder = ref(-1); // -1 for descending, 1 for ascending
 
 // Format date for API (YYYY-MM-DD)
 const formatDateForAPI = (date) => {
@@ -254,9 +116,9 @@ const getTotalCredit = (lines) => {
     return lines?.reduce((sum, line) => sum + (Number(line.credit) || 0), 0) || 0;
 };
 
-// Filter data berdasarkan date range (fallback client-side)
-const filteredJurnalData = computed(() => {
-    let data = jurnalData.value;
+// Apply filters, sorting, and pagination on the client side
+const filteredAndSortedData = computed(() => {
+    let data = [...jurnalData.value];
 
     // Filter date range
     if (dateRange.value && dateRange.value.length === 2) {
@@ -278,12 +140,30 @@ const filteredJurnalData = computed(() => {
         );
     }
 
+    // Apply sorting
+    if (sortField.value) {
+        data.sort((a, b) => {
+            let valA = a[sortField.value];
+            let valB = b[sortField.value];
+
+            // Handle date comparison
+            if (sortField.value === 'entry_date') {
+                valA = new Date(valA).getTime();
+                valB = new Date(valB).getTime();
+            }
+
+            if (valA < valB) return -1 * sortOrder.value;
+            if (valA > valB) return 1 * sortOrder.value;
+            return 0;
+        });
+    }
+
     return data;
 });
 
 // FLATTEN: Ubah tiap journal.lines menjadi baris sendiri
-const expandedJurnalData = computed(() => {
-    return filteredJurnalData.value.flatMap((journal) =>
+const allExpandedData = computed(() => {
+    return filteredAndSortedData.value.flatMap((journal) =>
         (journal.lines || []).map((line) => ({
             id: `${journal.id}-${line.id}`,
             entry_date: journal.entry_date,
@@ -300,15 +180,23 @@ const expandedJurnalData = computed(() => {
     );
 });
 
-// total baris hasil flatten (buat paginator)
-const expandedTotal = computed(() => expandedJurnalData.value.length);
+// Paginate the expanded data
+const expandedJurnalData = computed(() => {
+    const start = (pagination.value.page - 1) * pagination.value.rows;
+    const end = start + pagination.value.rows;
+
+    return {
+        data: allExpandedData.value.slice(start, end),
+        total: allExpandedData.value.length
+    };
+});
 
 // Grand totals
 const grandTotalDebit = computed(() => {
-    return filteredJurnalData.value.reduce((sum, journal) => sum + getTotalDebit(journal.lines), 0);
+    return allExpandedData.value.reduce((sum, row) => sum + (row.debit || 0), 0);
 });
 const grandTotalCredit = computed(() => {
-    return filteredJurnalData.value.reduce((sum, journal) => sum + getTotalCredit(journal.lines), 0);
+    return allExpandedData.value.reduce((sum, row) => sum + (row.credit || 0), 0);
 });
 
 const formatCurrency = (amount) => {
@@ -323,33 +211,15 @@ const getData = async () => {
     loading.value = true;
     try {
         const params = {
-            page: pagination.value.page,
-            rows: pagination.value.rows,
             is_active: 1
         };
 
-        if (filters.value && filters.value.trim() !== '') {
-            params.search = filters.value;
-        }
-
-        // Add date range parameters
-        if (dateRange.value && dateRange.value.length === 2) {
-            params.date_from = formatDateForAPI(dateRange.value[0]);
-            params.date_to = formatDateForAPI(dateRange.value[1]);
-        }
-
-        // Handle sorting - kirim ke backend
-        if (sortField.value) {
-            const sortableFields = ['entry_date', 'entry_no', 'reference'];
-            if (sortableFields.includes(sortField.value)) {
-                params.sortBy = sortField.value;
-                params.sortDesc = sortOrder.value === -1;
-            }
-        }
-
         const response = await apiClient.get('/journal-entries', { params });
-        jurnalData.value = response?.data?.data || [];
-        jurnalTotal.value = response?.data?.total || 0;
+        if (response?.data?.data) {
+            jurnalData.value = response.data.data;
+        } else {
+            jurnalData.value = [];
+        }
     } catch (error) {
         console.error('API Error:', error);
         toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal memuat data jurnal', life: 3000 });
@@ -361,14 +231,17 @@ const getData = async () => {
 const onSort = (event) => {
     sortField.value = event.sortField;
     sortOrder.value = event.sortOrder;
-    pagination.value.page = 1;
-    getData();
+    pagination.value.page = 1; // Reset to first page when sorting changes
 };
 
 const onPage = (event) => {
-    pagination.value.page = event.page + 1;
+    const prevRows = pagination.value.rows; // simpan dulu
+    pagination.value.page = Math.floor(event.first / event.rows) + 1;
     pagination.value.rows = event.rows;
-    getData();
+
+    if (event.rows !== prevRows) {
+        pagination.value.page = 1; // reset saat rows berubah
+    }
 };
 
 // debounce watch
@@ -421,6 +294,148 @@ const onMonthRangeChange = (range) => {
     dateRange.value = range;
 };
 </script>
+
+<template>
+    <div>
+        <div class="card">
+            <Toolbar class="mb-6">
+                <template #end>
+                    <Button label="Tambah Baru" icon="pi pi-plus" class="mr-2" @click="router.push({ name: 'jurnal-umum-add' })" v-if="hasPermission('jurnal-umum.add')" />
+                </template>
+            </Toolbar>
+
+            <DataTable
+                :value="expandedJurnalData.data"
+                :totalRecords="expandedJurnalData.total"
+                :lazy="true"
+                :loading="loading"
+                dataKey="id"
+                :paginator="true"
+                :rows="pagination.rows"
+                :first="(pagination.page - 1) * pagination.rows"
+                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
+                :rowsPerPageOptions="[10, 20, 50]"
+                currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} baris"
+                :alwaysShowPaginator="true"
+                :sortField="sortField"
+                :sortOrder="sortOrder"
+                @sort="onSort"
+                @page="onPage"
+                responsiveLayout="scroll"
+                sortMode="single"
+                removableSort
+                scrollHeight="flex"
+            >
+                <template #header>
+                    <div class="flex flex-wrap gap-2 items-center justify-between">
+                        <h4 class="m-0">Daftar Jurnal Umum</h4>
+                        <div class="flex flex-wrap gap-2 items-center">
+                            <!-- Month Range Picker (Komponen Baru) -->
+                            <div class="flex items-center gap-2">
+                                <MonthRangePicker v-model="dateRange" @change="onMonthRangeChange" placeholder="Pilih Rentang Bulan" class="w-64" />
+                            </div>
+
+                            <IconField>
+                                <InputIcon><i class="pi pi-search" /></InputIcon>
+                                <InputText v-model="filters" placeholder="Search..." />
+                            </IconField>
+                            <Button label="Export PDF" icon="pi pi-file-pdf" class="p-button-danger" @click="exportPDF" :disabled="loading" />
+                            <Button label="Export Excel" icon="pi pi-file-excel" class="p-button-success" @click="exportExcel" :disabled="loading" />
+                        </div>
+                    </div>
+                </template>
+
+                <template #empty>
+                    <div class="text-center py-4">
+                        <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
+                        <p class="text-gray-600">Data Jurnal Umum tidak ditemukan.</p>
+                        <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
+                    </div>
+                </template>
+                <template #loading>
+                    <div class="text-center">Memuat Data Jurnal. Mohon tunggu...</div>
+                </template>
+
+                <Column header="No." style="min-width: 3rem; text-align: center; white-space: nowrap">
+                    <template #body="slotProps">
+                        {{ slotProps.index + 1 + (pagination.page - 1) * pagination.rows }}
+                    </template>
+                </Column>
+
+                <Column field="entry_date" header="Tanggal" :sortable="true" style="min-width: 7rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        {{ slotProps.data.entry_date ? new Date(slotProps.data.entry_date).toLocaleDateString('id-ID') : '-' }}
+                    </template>
+                </Column>
+
+                <Column field="entry_no" header="Nomor Referal" :sortable="true" style="min-width: 8rem; white-space: nowrap" />
+                <Column field="reference" header="Keterangan" :sortable="true" style="min-width: 14rem; white-space: nowrap" />
+
+                <Column field="account_name" header="Nama COA" style="min-width: 12rem; white-space: nowrap" />
+                <Column field="account_code" header="Code COA" style="min-width: 7rem; white-space: nowrap" />
+
+                <Column field="debit" header="Debit" style="min-width: 7rem; text-align: right; white-space: nowrap">
+                    <template #body="slotProps">
+                        {{ slotProps.data.debit ? `Rp ${Number(slotProps.data.debit).toLocaleString('id-ID', { maximumFractionDigits: 0 })}` : '-' }}
+                    </template>
+                </Column>
+
+                <Column field="credit" header="Credit" style="min-width: 7rem; text-align: right; white-space: nowrap">
+                    <template #body="slotProps">
+                        {{ slotProps.data.credit ? `Rp ${Number(slotProps.data.credit).toLocaleString('id-ID', { maximumFractionDigits: 0 })}` : '-' }}
+                    </template>
+                </Column>
+
+                <Column header="Aksi" style="min-width: 8rem; text-align: center; white-space: nowrap">
+                    <template #body="slotProps">
+                        <Button
+                            icon="pi pi-pencil"
+                            outlined
+                            rounded
+                            severity="success"
+                            class="p-button-sm mr-2"
+                            title="Edit"
+                            @click="router.push({ name: 'jurnal-umum-edit', params: { id: slotProps.data.journal_id } })"
+                            v-if="hasPermission('jurnal-umum.edit') && slotProps.data.is_active"
+                        />
+                        <Button icon="pi pi-trash" outlined rounded severity="danger" class="p-button-sm" title="Nonaktifkan" @click="confirmDeactivate(slotProps.data)" v-if="hasPermission('jurnal-umum.delete') && slotProps.data.is_active" />
+                        <span v-if="!slotProps.data.is_active" class="text-xs text-red-500">Nonaktif</span>
+                    </template>
+                </Column>
+            </DataTable>
+
+            <!-- Total Summary -->
+            <div class="mt-4 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                <div class="flex items-center text-base">
+                    <div>
+                        <span class="font-medium dark:text-gray-200">Total Debit: </span>
+                        <span class="font-bold text-green-600 dark:text-green-400">{{ formatCurrency(grandTotalDebit) }}</span>
+                    </div>
+                    <div class="mx-6">
+                        <span class="font-medium dark:text-gray-200">Total Credit: </span>
+                        <span class="font-bold text-blue-600 dark:text-blue-400">{{ formatCurrency(grandTotalCredit) }}</span>
+                    </div>
+                    <div v-if="dateRange && dateRange.length === 2" class="mx-6 text-sm text-gray-500">Periode: {{ dateRange[0].toLocaleDateString('id-ID') }} - {{ dateRange[1].toLocaleDateString('id-ID') }}</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Konfirmasi Nonaktif -->
+        <Dialog v-model:visible="showConfirm" :style="{ width: '450px' }" header="Konfirmasi Nonaktifkan" :modal="true" :closable="true">
+            <div class="flex items-center gap-4">
+                <i class="pi pi-exclamation-triangle !text-3xl" />
+                <span v-if="jurnalToDeactivate">
+                    Apakah anda yakin ingin menonaktifkan jurnal <b>{{ jurnalToDeactivate.entry_no }}</b
+                    >?
+                </span>
+            </div>
+            <template #footer>
+                <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="showConfirm = false" />
+                <Button :label="'Ya, Nonaktifkan'" icon="pi pi-check" @click="onDeactivate" :disabled="loading" />
+            </template>
+        </Dialog>
+    </div>
+</template>
 
 <style scoped>
 :deep(.p-inputtext) {
