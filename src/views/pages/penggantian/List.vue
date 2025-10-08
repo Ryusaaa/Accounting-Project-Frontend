@@ -228,7 +228,7 @@ const getSeverity = (status) => {
     if (s.includes('pending') || s.includes('menunggu')) return 'secondary';
     if (s.includes('approve') || s.includes('disetujui') || s.includes('setujui')) return 'success';
     if (s.includes('reject') || s.includes('ditolak') || s.includes('tolak')) return 'danger';
-    if (s.includes('tunda') || s.includes('postpone')) return 'warning';
+    if (s.includes('tunda') || s.includes('postpone')) return 'warn';
     if (s.includes('transfer')) return 'info';
 
     return 'secondary';
@@ -241,6 +241,21 @@ const getTagProps = (row) => {
         value: statusName.toUpperCase(), 
         severity: getSeverity(status) 
     };
+};
+
+const getDialogIconClass = (action) => {
+    switch(action) {
+        case 'approve':
+            return 'pi pi-check-circle text-4xl text-green-500';
+        case 'reject':
+            return 'pi pi-times-circle text-4xl text-red-500';
+        case 'postpone':
+            return 'pi pi-clock text-4xl text-yellow-500';
+        case 'transfer':
+            return 'pi pi-send text-4xl text-blue-500';
+        default:
+            return 'pi pi-exclamation-triangle text-4xl text-orange-500';
+    }
 };
 
 // Watch untuk auto-refresh saat filter atau pagination berubah
@@ -383,12 +398,12 @@ onMounted(() => {
                                 />
                                 <Button 
                                     label="Tunda" 
-                                    icon="pi pi-pause"
-                                    severity="warning" 
+                                    icon="pi pi-clock"
+                                    severity="warn" 
                                     size="small" 
                                     :loading="processingId === slotProps.data.id" 
                                     @click="confirmAction(slotProps.data, 'postpone')"
-                                    class="w-full"
+                                    class="w-full btn-postpone"
                                 />
                                 <Button 
                                     label="Transfer" 
@@ -421,7 +436,7 @@ onMounted(() => {
             :draggable="false"
         >
             <div class="flex items-center gap-4" v-if="itemToConfirm">
-                <i class="pi pi-exclamation-triangle text-4xl text-orange-500" />
+                <i :class="getDialogIconClass(actionToConfirm)" />
                 <div class="flex-1">
                     <p class="mb-2">
                         Apakah Anda yakin ingin
@@ -449,6 +464,7 @@ onMounted(() => {
                     :label="`Ya, ${getStatusName(actionToConfirm)}`" 
                     icon="pi pi-check" 
                     :severity="getSeverity(actionToConfirm)" 
+                    :class="actionToConfirm === 'postpone' ? 'btn-confirm-postpone' : ''"
                     @click="onConfirmAction"
                     autofocus
                 />
@@ -463,12 +479,50 @@ onMounted(() => {
     font-weight: 600;
 }
 
-:deep(.p-datatable .p-datatable-tbody > tr:hover) {
+:deep(.p-datatable .p-datatable-tbody > tr > hover) {
     background-color: #f8f9fa;
 }
 
 :deep(.p-button.p-button-sm) {
     font-size: 0.875rem;
     padding: 0.5rem 0.75rem;
+}
+
+/* Custom styling untuk tombol Tunda dengan warna kuning */
+.btn-postpone {
+    background-color: #f59e0b !important;
+    border-color: #f59e0b !important;
+    color: white !important;
+}
+
+.btn-postpone:hover {
+    background-color: #d97706 !important;
+    border-color: #d97706 !important;
+}
+
+.btn-postpone:active,
+.btn-postpone:focus {
+    background-color: #b45309 !important;
+    border-color: #b45309 !important;
+    box-shadow: 0 0 0 0.2rem rgba(245, 158, 11, 0.5) !important;
+}
+
+/* Custom styling untuk tombol konfirmasi Tunda di dialog */
+.btn-confirm-postpone {
+    background-color: #f59e0b !important;
+    border-color: #f59e0b !important;
+    color: white !important;
+}
+
+.btn-confirm-postpone:hover {
+    background-color: #d97706 !important;
+    border-color: #d97706 !important;
+}
+
+.btn-confirm-postpone:active,
+.btn-confirm-postpone:focus {
+    background-color: #b45309 !important;
+    border-color: #b45309 !important;
+    box-shadow: 0 0 0 0.2rem rgba(245, 158, 11, 0.5) !important;
 }
 </style>
