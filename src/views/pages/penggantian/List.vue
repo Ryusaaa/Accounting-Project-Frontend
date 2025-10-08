@@ -8,8 +8,8 @@ import { useRouter } from 'vue-router';
 const router = useRouter();
 const pagination = ref({ page: 0, rows: 10 });
 const filters = ref('');
-const sortField = ref('id');
-const sortOrder = ref(1);
+const sortField = ref('created_at');
+const sortOrder = ref(-1);
 const dataList = ref([]);
 const total = ref(0);
 const loading = ref(false);
@@ -21,35 +21,6 @@ const showConfirmDialog = ref(false);
 const itemToConfirm = ref(null);
 const actionToConfirm = ref('');
 
-// Store processed items with action type
-const getProcessedItems = () => {
-    const stored = localStorage.getItem('penggantian_processed_items');
-    return stored ? JSON.parse(stored) : {};
-};
-
-const setProcessedItem = (id, action, status) => {
-    // Clean up old stored items first (older than 24 hours)
-    const processed = getProcessedItems();
-    const now = new Date().getTime();
-    const oneDay = 24 * 60 * 60 * 1000; // 24 hours in milliseconds
-
-    // Remove old entries
-    Object.keys(processed).forEach((key) => {
-        if (now - processed[key].timestamp > oneDay) {
-            delete processed[key];
-        }
-    });
-
-    // Add new item
-    processed[id] = {
-        action,
-        status,
-        timestamp: now
-    };
-
-    localStorage.setItem('penggantian_processed_items', JSON.stringify(processed));
-};
-
 const getData = async () => {
     loading.value = true;
     try {
@@ -57,51 +28,25 @@ const getData = async () => {
             search: filters.value,
             page: pagination.value.page + 1,
             perPage: pagination.value.rows,
-            sortBy: sortField.value,
-            sortDesc: sortOrder.value === -1
+            sortField: sortField.value,
+            sortOrder: sortOrder.value
         });
 
         const newData = response?.data?.data || response?.data || [];
-        const processedItems = getProcessedItems();
-
-        // Apply processed status from localStorage only if not validated
-        if (Array.isArray(newData)) {
-            newData.forEach((newItem) => {
-                const processedInfo = processedItems[newItem.id];
-                // Only apply local status if the item is not validated or has pending status
-                if (processedInfo && (!newItem.is_validated || newItem.status === 'pending' || !newItem.status)) {
-                    Object.assign(newItem, {
-                        status: processedInfo.status,
-                        status_name: getStatusName(processedInfo.action),
-                        approval_status: processedInfo.status,
-                        status_label: getStatusName(processedInfo.action),
-                        status_label_name: getStatusName(processedInfo.action),
-                        _processed: true,
-                        _processed_action: processedInfo.action,
-                        _local_status: processedInfo.status
-                    });
-                }
-            });
-        }
-
-        const sortedData = [...newData].sort((a, b) => {
-            const getStatusPriority = (item) => {
-                if (!item.status || item.status === 'pending') return 1;
-                if (item.status === 'reject' || item._processed_action === 'reject') return -1;
-                return 0;
-            };
-
-            const priorityA = getStatusPriority(a);
-            const priorityB = getStatusPriority(b);
-
-            return priorityB - priorityA;
-        });
-
-        dataList.value = sortedData;
+        
+        // Status sudah dari database, tidak perlu localStorage lagi
+        dataList.value = Array.isArray(newData) ? newData : [];
         total.value = response?.data?.total ?? (Array.isArray(response?.data) ? response.data.length : 0);
+        
+        console.log('Data loaded:', dataList.value.length, 'items');
     } catch (error) {
-        console.error(error);
-        toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal memuat data penggantian', life: 3000 });
+        console.error('Error loading data:', error);
+        toast.add({ 
+            severity: 'error', 
+            summary: 'Error', 
+            detail: 'Gagal memuat data penggantian', 
+            life: 3000 
+        });
     } finally {
         loading.value = false;
     }
@@ -112,19 +57,30 @@ const getStatusName = (action) => {
         approve: 'Disetujui',
         reject: 'Ditolak',
         postpone: 'Ditunda',
-        transfer: 'Ditransfer'
+        transfer: 'Ditransfer',
+        pending: 'Menunggu'
     };
     return statusMap[action] || action;
 };
 
 const handleAction = async (row, action) => {
-    if (!row || !row.id) return;
+    if (!row || !row.id) {
+        toast.add({ 
+            severity: 'warn', 
+            summary: 'Peringatan', 
+            detail: 'Data tidak valid', 
+            life: 3000 
+        });
+        return;
+    }
 
     processingId.value = row.id;
 
     try {
         let response;
         const payload = { user_id: 28 };
+
+        console.log(`Processing ${action} for penggantian ID:`, row.id);
 
         switch (action) {
             case 'approve':
@@ -134,57 +90,34 @@ const handleAction = async (row, action) => {
                 response = await PenggantianService.reject(row.id, payload);
                 break;
             case 'postpone':
-                response = (await PenggantianService.postpone?.(row.id, payload)) || (await PenggantianService.approve(row.id, { ...payload, action: 'postpone' }));
+                response = await PenggantianService.postpone(row.id, payload);
                 break;
             case 'transfer':
-                response = (await PenggantianService.transfer?.(row.id, payload)) || (await PenggantianService.approve(row.id, { ...payload, action: 'transfer' }));
+                response = await PenggantianService.transfer(row.id, payload);
                 break;
+            default:
+                throw new Error('Invalid action');
         }
 
         if (response?.data?.status === 200 || response?.status === 200) {
             toast.add({
                 severity: 'success',
                 summary: 'Sukses',
-                detail: `Penggantian ${getStatusName(action).toLowerCase()}`,
+                detail: `Penggantian berhasil ${getStatusName(action).toLowerCase()}`,
                 life: 3000
             });
 
-            // Update local status and persist it
-            const index = dataList.value.findIndex((item) => item.id === row.id);
-            if (index !== -1) {
-                const updatedItem = {
-                    ...dataList.value[index],
-                    status: action,
-                    status_name: getStatusName(action),
-                    approval_status: action,
-                    status_label: getStatusName(action),
-                    status_label_name: getStatusName(action),
-                    _processed: true,
-                    _processed_action: action,
-                    _local_status: action,
-                    is_validated: true // Add this flag to indicate validation state
-                };
-
-                dataList.value[index] = updatedItem;
-                setProcessedItem(row.id, action, action);
-
-                // Store the validated state separately
-                const validatedItems = JSON.parse(localStorage.getItem('penggantian_validated_items') || '{}');
-                validatedItems[row.id] = {
-                    status: action,
-                    timestamp: new Date().getTime()
-                };
-                localStorage.setItem('penggantian_validated_items', JSON.stringify(validatedItems));
-            }
-
-            await getData();
+            // Refresh data dari server untuk mendapatkan status terbaru
+            setTimeout(() => getData(), 1000);
+        } else {
+            throw new Error('Unexpected response');
         }
     } catch (err) {
         console.error(`${action} error:`, err);
         toast.add({
             severity: 'error',
             summary: 'Error',
-            detail: `Gagal ${action} penggantian`,
+            detail: err.response?.data?.message || `Gagal ${getStatusName(action).toLowerCase()} penggantian`,
             life: 3000
         });
     } finally {
@@ -193,6 +126,7 @@ const handleAction = async (row, action) => {
 };
 
 const viewDetail = (row) => {
+    if (!row || !row.id) return;
     router.push(`/penggantian/${row.id}`);
 };
 
@@ -217,27 +151,22 @@ const closeConfirmDialog = () => {
 };
 
 const canProcessRow = (row) => {
-    // Check if the item has been validated
-    const validatedItems = JSON.parse(localStorage.getItem('penggantian_validated_items') || '{}');
-    if (validatedItems[row.id]) return false;
-
-    // Check if the item is already processed
-    if (row._processed || row.is_validated) return false;
-
-    const status = getStatus(row);
-    const sLower = String(status || '').toLowerCase();
-    const pendingKeywords = ['pending', 'menunggu', 'waiting', 'awaiting', 'belum'];
-
-    for (const kw of pendingKeywords) {
-        if (sLower === kw || sLower.includes(kw)) return true;
+    // Cek dari database apakah sudah divalidasi
+    if (row.is_validated === true || row.is_validated === 1) {
+        return false;
     }
-
-    return !status || status === '-' || status === 'pending';
+    
+    const status = getStatus(row);
+    const statusLower = String(status || '').toLowerCase();
+    
+    // Hanya bisa diproses jika status pending atau kosong
+    return statusLower === 'pending' || statusLower === 'menunggu' || !status || status === '-';
 };
 
 const onPageChange = (event) => {
     pagination.value.page = event.page;
     pagination.value.rows = event.rows;
+    getData();
 };
 
 const onSort = (event) => {
@@ -250,7 +179,8 @@ const formatDate = (val) => {
     if (!val) return '-';
     try {
         const d = new Date(val);
-        return d.toLocaleDateString();
+        const options = { year: 'numeric', month: 'long', day: 'numeric' };
+        return d.toLocaleDateString('id-ID', options);
     } catch (e) {
         return val;
     }
@@ -274,7 +204,9 @@ const getValue = (row, keys) => {
             try {
                 const v = k(row);
                 if (v !== null && v !== undefined && v !== '') return v;
-            } catch (e) {}
+            } catch (e) {
+                console.error('Error in function key:', e);
+            }
         } else if (typeof k === 'string') {
             const v = resolvePath(row, k);
             if (v !== null && v !== undefined && v !== '') return v;
@@ -294,20 +226,27 @@ const getSeverity = (status) => {
     const s = String(status || '').toLowerCase();
 
     if (s.includes('pending') || s.includes('menunggu')) return 'secondary';
-    if (s.includes('approve') || s.includes('disetujui')) return 'success';
-    if (s.includes('reject') || s.includes('ditolak')) return 'danger';
+    if (s.includes('approve') || s.includes('disetujui') || s.includes('setujui')) return 'success';
+    if (s.includes('reject') || s.includes('ditolak') || s.includes('tolak')) return 'danger';
     if (s.includes('tunda') || s.includes('postpone')) return 'warning';
     if (s.includes('transfer')) return 'info';
 
-    return 'info';
+    return 'secondary';
 };
 
 const getTagProps = (row) => {
     const status = getStatus(row);
-    return { value: status.toUpperCase(), severity: getSeverity(status) };
+    const statusName = getStatusName(status);
+    return { 
+        value: statusName.toUpperCase(), 
+        severity: getSeverity(status) 
+    };
 };
 
-watch([pagination, filters], () => getData(), { deep: true });
+// Watch untuk auto-refresh saat filter atau pagination berubah
+watch([pagination, filters], () => {
+    getData();
+}, { deep: true });
 
 onMounted(() => {
     getData();
@@ -329,67 +268,142 @@ onMounted(() => {
                 :rowsPerPageOptions="[5, 10, 25]"
                 @page="onPageChange"
                 @sort="onSort"
+                class="p-datatable-sm"
             >
                 <template #header>
                     <div class="flex items-center justify-between">
-                        <h4 class="m-0">Penggantian</h4>
+                        <h4 class="m-0 font-bold text-xl">Penggantian</h4>
                         <div class="flex items-center gap-2">
-                            <InputText v-model="filters" placeholder="Search..." />
+                            <span class="p-input-icon-left">
+                                <i class="pi pi-search" />
+                                <InputText 
+                                    v-model="filters" 
+                                    placeholder="Cari penggantian..." 
+                                    class="w-full md:w-72"
+                                />
+                            </span>
                         </div>
                     </div>
                 </template>
 
                 <template #empty>
-                    <div class="text-center">Data tidak ditemukan.</div>
+                    <div class="text-center py-6">
+                        <i class="pi pi-inbox text-4xl text-gray-400 mb-3"></i>
+                        <p class="text-gray-500">Data penggantian tidak ditemukan.</p>
+                    </div>
                 </template>
 
-                <Column header="No." style="width: 4rem">
+                <template #loading>
+                    <div class="text-center py-6">
+                        <i class="pi pi-spin pi-spinner text-4xl text-primary mb-3"></i>
+                        <p class="text-gray-500">Memuat data...</p>
+                    </div>
+                </template>
+
+                <Column header="No." style="width: 4rem" frozen>
                     <template #body="slotProps">
-                        <span>{{ pagination.page * pagination.rows + slotProps.index + 1 }}</span>
+                        <span class="font-medium">{{ pagination.page * pagination.rows + slotProps.index + 1 }}</span>
                     </template>
                 </Column>
-                <Column field="tanggal" header="Tanggal" sortable>
+
+                <Column field="tanggal" header="Tanggal" sortable style="min-width: 10rem">
                     <template #body="slotProps">
                         <span>{{ formatDate(slotProps.data.tanggal) }}</span>
                     </template>
                 </Column>
-                <Column header="Nomor Penggantian" sortable>
+
+                <Column field="nomor_penggantian" header="Nomor Penggantian" sortable style="min-width: 12rem">
                     <template #body="slotProps">
-                        <span>{{ getValue(slotProps.data, ['nomor_penggantian', 'no_penggantian', 'nomor', 'document_no', 'no']) }}</span>
+                        <span class="font-medium text-primary">
+                            {{ getValue(slotProps.data, ['nomor_penggantian', 'no_penggantian', 'nomor', 'document_no', 'no']) }}
+                        </span>
                     </template>
                 </Column>
-                <Column header="Pemohon">
+
+                <Column field="pemohon" header="Pemohon" sortable style="min-width: 12rem">
                     <template #body="slotProps">
                         <span>{{ getValue(slotProps.data, ['pemohon', 'requester', 'applicant', 'user', 'user.name']) }}</span>
                     </template>
                 </Column>
-                <Column header="Departemen">
+
+                <Column field="departemen" header="Departemen" sortable style="min-width: 12rem">
                     <template #body="slotProps">
                         <span>{{ getValue(slotProps.data, ['departemen_nama', 'departemen', 'department', 'dept', 'department.name']) }}</span>
                     </template>
                 </Column>
+
                 <Column header="Status" style="min-width: 10rem">
                     <template #body="slotProps">
-                        <Tag v-bind="getTagProps(slotProps.data)" class="text-xs font-semibold" />
+                        <Tag v-bind="getTagProps(slotProps.data)" class="text-xs font-semibold px-3" />
                     </template>
                 </Column>
-                <Column header="Tujuan Utama">
-                    <template #body="slotProps">
-                        <span>{{ getValue(slotProps.data, ['tujuan_pengadaan_name', 'tujuan', 'purpose', 'tujuan_penggantian', 'tujuan.name']) }}</span>
-                    </template>
-                </Column>
-                <Column header="Aksi" style="min-width: 12rem">
-                    <template #body="slotProps">
-                        <div class="flex gap-2 items-start">
-                            <!-- Left side: Detail Icon -->
-                            <Button icon="pi pi-eye" outlined rounded severity="info" size="small" title="Lihat Detail" @click="viewDetail(slotProps.data)" />
 
-                            <!-- Right side: Vertical stack of other actions -->
+                <Column header="Tujuan Utama" style="min-width: 15rem">
+                    <template #body="slotProps">
+                        <span class="text-sm">
+                            {{ getValue(slotProps.data, ['tujuan_pengadaan_name', 'tujuan', 'purpose', 'tujuan_penggantian', 'tujuan.name']) }}
+                        </span>
+                    </template>
+                </Column>
+
+                <Column header="Aksi" style="min-width: 14rem" frozen alignFrozen="right">
+                    <template #body="slotProps">
+                        <div class="flex gap-2 items-start flex-wrap">
+                            <!-- Detail Button -->
+                            <Button 
+                                icon="pi pi-eye" 
+                                outlined 
+                                rounded 
+                                severity="info" 
+                                size="small" 
+                                title="Lihat Detail" 
+                                @click="viewDetail(slotProps.data)"
+                                class="flex-shrink-0"
+                            />
+
+                            <!-- Action Buttons - hanya tampil jika bisa diproses -->
                             <div class="flex flex-col gap-2" v-if="canProcessRow(slotProps.data)">
-                                <Button label="Setujui" severity="success" size="small" :loading="processingId === slotProps.data.id" @click="confirmAction(slotProps.data, 'approve')" />
-                                <Button label="Tolak" severity="danger" size="small" :loading="processingId === slotProps.data.id" @click="confirmAction(slotProps.data, 'reject')" />
-                                <Button label="Tunda" severity="warning" size="small" class="button-yellow" :loading="processingId === slotProps.data.id" @click="confirmAction(slotProps.data, 'postpone')" />
-                                <Button label="Transfer" severity="info" size="small" :loading="processingId === slotProps.data.id" @click="confirmAction(slotProps.data, 'transfer')" />
+                                <Button 
+                                    label="Setujui" 
+                                    icon="pi pi-check"
+                                    severity="success" 
+                                    size="small" 
+                                    :loading="processingId === slotProps.data.id" 
+                                    @click="confirmAction(slotProps.data, 'approve')"
+                                    class="w-full"
+                                />
+                                <Button 
+                                    label="Tolak" 
+                                    icon="pi pi-times"
+                                    severity="danger" 
+                                    size="small" 
+                                    :loading="processingId === slotProps.data.id" 
+                                    @click="confirmAction(slotProps.data, 'reject')"
+                                    class="w-full"
+                                />
+                                <Button 
+                                    label="Tunda" 
+                                    icon="pi pi-pause"
+                                    severity="warning" 
+                                    size="small" 
+                                    :loading="processingId === slotProps.data.id" 
+                                    @click="confirmAction(slotProps.data, 'postpone')"
+                                    class="w-full"
+                                />
+                                <Button 
+                                    label="Transfer" 
+                                    icon="pi pi-send"
+                                    severity="info" 
+                                    size="small" 
+                                    :loading="processingId === slotProps.data.id" 
+                                    @click="confirmAction(slotProps.data, 'transfer')"
+                                    class="w-full"
+                                />
+                            </div>
+
+                            <!-- Status indicator jika sudah divalidasi -->
+                            <div v-else class="text-xs text-gray-500 italic">
+                                Sudah diproses
                             </div>
                         </div>
                     </template>
@@ -397,23 +411,64 @@ onMounted(() => {
             </DataTable>
         </div>
 
-        <Dialog v-model:visible="showConfirmDialog" :style="{ width: '450px' }" header="Konfirmasi Tindakan" :modal="true" :closable="true">
+        <!-- Confirmation Dialog -->
+        <Dialog 
+            v-model:visible="showConfirmDialog" 
+            :style="{ width: '450px' }" 
+            header="Konfirmasi Tindakan" 
+            :modal="true" 
+            :closable="true"
+            :draggable="false"
+        >
             <div class="flex items-center gap-4" v-if="itemToConfirm">
-                <i class="pi pi-exclamation-triangle text-3xl text-orange-500" />
-                <span>
-                    Apakah Anda yakin ingin
-                    <b>{{ getStatusName(actionToConfirm).toLowerCase() }}</b>
-                    penggantian nomor:
-                    <b>{{ getValue(itemToConfirm, ['nomor_penggantian', 'no_penggantian', 'nomor', 'document_no', 'no']) }}</b
-                    >?
-                    <br />
-                    <small class="text-gray-500">Aksi ini akan memproses data.</small>
-                </span>
+                <i class="pi pi-exclamation-triangle text-4xl text-orange-500" />
+                <div class="flex-1">
+                    <p class="mb-2">
+                        Apakah Anda yakin ingin
+                        <strong class="text-primary">{{ getStatusName(actionToConfirm).toLowerCase() }}</strong>
+                        penggantian dengan nomor:
+                    </p>
+                    <p class="font-bold text-lg mb-2">
+                        {{ getValue(itemToConfirm, ['nomor_penggantian', 'no_penggantian', 'nomor', 'document_no', 'no']) }}
+                    </p>
+                    <small class="text-gray-500">
+                        <i class="pi pi-info-circle mr-1"></i>
+                        Tindakan ini akan memproses data dan tidak dapat dibatalkan.
+                    </small>
+                </div>
             </div>
             <template #footer>
-                <Button label="Batal" icon="pi pi-times" text @click="closeConfirmDialog" />
-                <Button :label="`Ya, ${getStatusName(actionToConfirm)}`" icon="pi pi-check" :severity="getSeverity(actionToConfirm)" @click="onConfirmAction" />
+                <Button 
+                    label="Batal" 
+                    icon="pi pi-times" 
+                    text 
+                    @click="closeConfirmDialog"
+                    severity="secondary"
+                />
+                <Button 
+                    :label="`Ya, ${getStatusName(actionToConfirm)}`" 
+                    icon="pi pi-check" 
+                    :severity="getSeverity(actionToConfirm)" 
+                    @click="onConfirmAction"
+                    autofocus
+                />
             </template>
         </Dialog>
     </div>
 </template>
+
+<style scoped>
+:deep(.p-datatable .p-datatable-thead > tr > th) {
+    background-color: #f8f9fa;
+    font-weight: 600;
+}
+
+:deep(.p-datatable .p-datatable-tbody > tr:hover) {
+    background-color: #f8f9fa;
+}
+
+:deep(.p-button.p-button-sm) {
+    font-size: 0.875rem;
+    padding: 0.5rem 0.75rem;
+}
+</style>

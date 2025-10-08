@@ -49,11 +49,30 @@ const makeRequest = async (url, method, payload = {}) => {
 };
 
 export const PenggantianService = {
+  // =====================================================
+  // UPDATE METHOD LIST - TAMBAHKAN PARAMETER SORTING
+  // =====================================================
   list(params = {}) {
     const plain = axios.create();
     const headers = { Accept: 'application/json' };
     if (SYSTEM_API_KEY) headers['X-API-KEY'] = SYSTEM_API_KEY;
-    return plain.get(buildUrl('/penggantian'), { params, headers, withCredentials: false });
+    
+    // Pastikan parameter sortField dan sortOrder dikirim
+    const queryParams = {
+      search: params.search || '',
+      page: params.page || 1,
+      perPage: params.perPage || 10,
+      sortField: params.sortField || 'id',
+      sortOrder: params.sortOrder || -1
+    };
+    
+    console.log('PenggantianService.list params:', queryParams); // Untuk debugging
+    
+    return plain.get(buildUrl('/penggantian'), { 
+      params: queryParams, 
+      headers, 
+      withCredentials: false 
+    });
   },
 
   get(id) {
@@ -61,6 +80,44 @@ export const PenggantianService = {
     const headers = { Accept: 'application/json' };
     if (SYSTEM_API_KEY) headers['X-API-KEY'] = SYSTEM_API_KEY;
     return plain.get(buildUrl(`/penggantian/${id}`), { headers, withCredentials: false });
+  },
+
+  async approve(id, payload = {}) {
+    return makeRequest(buildUrl(`/penggantian/${id}/approve`), 'post', payload);
+  },
+
+  async reject(id, payload = {}) {
+    return makeRequest(buildUrl(`/penggantian/${id}/reject`), 'post', payload);
+  },
+
+  async postpone(id, payload = {}) {
+    try {
+      return await makeRequest(buildUrl(`/penggantian/${id}/postpone`), 'post', payload);
+    } catch (error) {
+      if (error.response?.status === 404) {
+        return makeRequest(buildUrl(`/penggantian/${id}/update-status`), 'post', {
+          ...payload,
+          status: 'postponed',
+          action: 'postpone'
+        });
+      }
+      throw error;
+    }
+  },
+
+  async transfer(id, payload = {}) {
+    try {
+      return await makeRequest(buildUrl(`/penggantian/${id}/transfer`), 'post', payload);
+    } catch (error) {
+      if (error.response?.status === 404) {
+        return makeRequest(buildUrl(`/penggantian/${id}/update-status`), 'post', {
+          ...payload,
+          status: 'transferred',
+          action: 'transfer'
+        });
+      }
+      throw error;
+    }
   },
 
   exportDetailPdf(id) {
