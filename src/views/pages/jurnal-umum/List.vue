@@ -163,8 +163,26 @@ const filteredAndSortedData = computed(() => {
 
 // FLATTEN: Ubah tiap journal.lines menjadi baris sendiri
 const allExpandedData = computed(() => {
-    return filteredAndSortedData.value.flatMap((journal) =>
-        (journal.lines || []).map((line) => ({
+    return filteredAndSortedData.value.flatMap((journal) => {
+        // If no lines, create a single row with journal data
+        if (!journal.lines || journal.lines.length === 0) {
+            return [{
+                id: `${journal.id}-0`,
+                entry_date: journal.entry_date,
+                entry_no: journal.entry_no,
+                reference: journal.reference,
+                is_active: journal.is_active,
+                journal_id: journal.id,
+                line_id: 0,
+                account_name: '-',
+                account_code: '-',
+                debit: 0,
+                credit: 0,
+                modul: journal.modul
+            }];
+        }
+        // Map each line to a row
+        return journal.lines.map((line) => ({
             id: `${journal.id}-${line.id}`,
             entry_date: journal.entry_date,
             entry_no: journal.entry_no,
@@ -175,9 +193,10 @@ const allExpandedData = computed(() => {
             account_name: line.account?.name || '-',
             account_code: line.account?.code || '-',
             debit: Number(line.debit) || 0,
-            credit: Number(line.credit) || 0
-        }))
-    );
+            credit: Number(line.credit) || 0,
+            modul: journal.modul
+        }));
+    });
 });
 
 // Paginate the expanded data
@@ -205,6 +224,16 @@ const formatCurrency = (amount) => {
         currency: 'IDR',
         minimumFractionDigits: 0
     }).format(amount || 0);
+};
+
+const formatModulName = (modul) => {
+    if (!modul) return '-';
+    const moduleMap = {
+        'invoice': 'Invoice',
+        'pengadaan-barang': 'Pengadaan Barang',
+        'penggantian': 'Penggantian'
+    };
+    return moduleMap[modul] || modul.charAt(0).toUpperCase() + modul.slice(1).replace(/-/g, ' ');
 };
 
 const getData = async () => {
@@ -370,6 +399,11 @@ const onMonthRangeChange = (range) => {
 
                 <Column field="entry_no" header="Nomor Referal" :sortable="true" style="min-width: 8rem; white-space: nowrap" />
                 <Column field="reference" header="Keterangan" :sortable="true" style="min-width: 14rem; white-space: nowrap" />
+                <Column field="modul" header="Sumber" :sortable="true" style="min-width: 8rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        {{ formatModulName(slotProps.data.modul) }}
+                    </template>
+                </Column>
 
                 <Column field="account_name" header="Nama COA" style="min-width: 12rem; white-space: nowrap" />
                 <Column field="account_code" header="Code COA" style="min-width: 7rem; white-space: nowrap" />

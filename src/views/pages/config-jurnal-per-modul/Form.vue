@@ -19,6 +19,9 @@ const form = ref({
     details: [] // Disesuaikan dengan struktur backend
 });
 
+// Available condition handlers
+const conditionHandlers = ref([]);
+
 // Tipe options untuk dropdown
 const tipeOptions = ref([
     { label: 'Debit', value: 'debit' },
@@ -59,12 +62,16 @@ const errorMessage = ref('');
 =========================*/
 
 const addConfigCoa = () => {
-    form.value.details.push({
+    const newConfig = {
         account_id: null,
         nama_coa: '',
         tipe: '',
-        is_conditional: false
-    });
+        is_conditional: false,
+        condition_handler: null,
+        condition_config: {} // Always an empty object, never an array
+    };
+    form.value.details.push(newConfig);
+    console.log('Added new config:', newConfig);
 };
 
 const removeConfigCoa = (index) => {
@@ -159,35 +166,97 @@ const getSchema = () => {
         account_id: yup.mixed().nullable().required('COA harus dipilih'),
         nama_coa: yup.string().required('Nama COA harus diisi'),
         tipe: yup.string().oneOf(['debit', 'kredit'], 'Tipe harus debit atau kredit').required('Tipe harus dipilih'),
-        is_conditional: yup.boolean().required('Is conditional harus dipilih')
+        is_conditional: yup.boolean().default(false),
+        condition_handler: yup
+            .string()
+            .nullable()
+            .transform((value) => (value === '' ? null : value))
+            .when('is_conditional', {
+                is: true,
+                then: (schema) => schema.required('Condition handler harus dipilih jika Is Conditional diaktifkan'),
+                otherwise: (schema) => schema.nullable()
+            }),
+        condition_config: yup
+            .mixed()
+            .transform((value) => {
+                // Convert array or null to empty object
+                return Array.isArray(value) || value == null ? {} : value;
+            })
+            .default({})
     });
 
     return yup.object({
         nama: yup.string().required('Nama harus diisi'),
         kode: yup.string().required('Kode harus diisi'),
         url: yup.string().required('URL harus diisi'),
+        condition_handler: yup
+            .string()
+            .nullable()
+            .transform((value) => (value === '' ? null : value)),
+        condition_config: yup
+            .mixed()
+            .transform((value) => {
+                // Convert array or null to empty object
+                return Array.isArray(value) || value == null ? {} : value;
+            })
+            .default({}),
         details: yup.array().of(configSchema).min(1, 'Minimal harus ada 1 konfigurasi COA')
     });
 };
 
 const validateForm = async () => {
     try {
-        await getSchema().validate(form.value, { abortEarly: false });
+        const schema = getSchema();
+
+        // Log form data before validation
+        console.log('Form data before validation:', JSON.stringify(form.value, null, 2));
+
+        // Validate the form
+        const validationResult = await schema.validate(form.value, {
+            abortEarly: false,
+            strict: false,
+            stripUnknown: true
+        });
+
         formErrors.value = {};
+        console.log('Validation passed:', JSON.stringify(validationResult, null, 2));
 
         // Validasi kode duplikat
-        if (existingCodes.value.includes(form.value.kode.trim()) && (!id || form.value.kode.trim() !== originalCode.value)) {
-            formErrors.value.kode = 'Kode sudah digunakan, silakan pilih kode lain.';
-            errorMessage.value = 'Kode sudah digunakan, silakan pilih kode lain.';
-            return false;
+        if (id) {
+            // Edit mode
+            if (form.value.kode.trim() !== originalCode.value && existingCodes.value.includes(form.value.kode.trim())) {
+                formErrors.value.kode = 'Kode sudah digunakan, silakan pilih kode lain.';
+                errorMessage.value = 'Kode sudah digunakan, silakan pilih kode lain.';
+                return false;
+            }
+        } else {
+            // Create mode
+            if (existingCodes.value.includes(form.value.kode.trim())) {
+                formErrors.value.kode = 'Kode sudah digunakan, silakan pilih kode lain.';
+                errorMessage.value = 'Kode sudah digunakan, silakan pilih kode lain.';
+                return false;
+            }
         }
+
+        // Log final validation state
+        console.log('Validation successful, no errors found');
+        errorMessage.value = '';
         return true;
     } catch (err) {
+        console.error('Validation error details:', err);
+
         const errors = {};
+        const errorDetails = [];
+
         err.inner.forEach((error) => {
             errors[error.path] = error.message;
+            errorDetails.push(`${error.path}: ${error.message}`);
         });
+
         formErrors.value = errors;
+        console.log('Validation errors:', errorDetails);
+
+        errorMessage.value = 'Ada beberapa field yang belum valid:\n' + errorDetails.join('\n');
         return false;
     }
 };
@@ -205,6 +274,7 @@ const handleSubmit = async () => {
     try {
         const isValid = await validateForm();
         if (!isValid) {
+            processing.value = false;
             return;
         }
 
@@ -216,7 +286,9 @@ const handleSubmit = async () => {
                 account_id: detail.account_id,
                 nama_coa: detail.nama_coa,
                 tipe: detail.tipe,
-                is_conditional: detail.is_conditional
+                is_conditional: detail.is_conditional,
+                condition_handler: detail.is_conditional ? detail.condition_handler : null,
+                condition_config: detail.is_conditional ? detail.condition_config || {} : {}
             }))
         };
 
@@ -241,6 +313,7 @@ const handleSubmit = async () => {
         router.push({ name: 'config-jurnal-per-modul_list' });
     } catch (error) {
         console.error('Error saat submit:', error);
+        console.log('Error details:', error.response?.data);
 
         if (error.response) {
             const serverMessage = error.response.data?.message || error.response.data?.error;
@@ -276,18 +349,28 @@ const loadConfigJurnal = async () => {
         const response = await apiClient.get(`/config-jurnal-moduls/${id}`);
         if (response.status === 200) {
             const data = response.data;
-            form.value.nama = data.nama;
-            form.value.kode = data.kode;
-            form.value.url = data.url;
-            form.value.details =
-                data.details.map((detail) => ({
-                    account_id: detail.account_id,
-                    nama_coa: detail.nama_coa,
-                    tipe: detail.tipe,
-                    is_conditional: detail.is_conditional
-                })) || [];
 
-            originalCode.value = data.kode;
+            // Set form values
+            form.value = {
+                nama: data.nama || '',
+                kode: data.kode || '',
+                url: data.url || '',
+                details: (data.details || []).map((detail) => ({
+                    account_id: detail.account_id,
+                    nama_coa: detail.nama_coa || '',
+                    tipe: detail.tipe || '',
+                    is_conditional: detail.is_conditional || false,
+                    condition_handler: detail.condition_handler || null,
+                    condition_config: Array.isArray(detail.condition_config) || !detail.condition_config ? {} : detail.condition_config
+                }))
+            };
+
+            // Store original code for edit validation
+            originalCode.value = data.kode || '';
+
+            console.log('Loaded config jurnal:', form.value);
+            formErrors.value = {}; // Clear any existing errors
+            errorMessage.value = ''; // Clear any error message
         }
     } catch (error) {
         console.error('Error loading config jurnal:', error);
@@ -297,7 +380,7 @@ const loadConfigJurnal = async () => {
             detail: 'Gagal memuat data config jurnal',
             life: 3000
         });
-        router.push({ name: 'config_jurnal_list' });
+        router.push({ name: 'config-jurnal-per-modul_list' });
     }
 };
 
@@ -316,11 +399,33 @@ const fetchAllCodes = async () => {
     }
 };
 
+const fetchConditionHandlers = async () => {
+    try {
+        const response = await apiClient.get('/journal-conditions/handlers');
+        if (response.data.status === 'success') {
+            conditionHandlers.value = response.data.data.map((handler) => ({
+                label: handler.name,
+                value: handler.identifier,
+                description: handler.description
+            }));
+        }
+    } catch (error) {
+        console.error('Error fetching condition handlers:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error!',
+            detail: 'Gagal memuat daftar condition handlers',
+            life: 3000
+        });
+    }
+};
+
 const originalCode = ref('');
 
 onMounted(() => {
     if (id) loadConfigJurnal();
     fetchAllCodes();
+    fetchConditionHandlers();
 });
 </script>
 <template>
@@ -402,11 +507,36 @@ onMounted(() => {
                                 </p>
                             </div>
 
-                            <!-- Flag -->
+                            <!-- Flag & Condition -->
                             <div class="col-span-3 px-4 py-3">
-                                <div class="flex items-center">
-                                    <Checkbox v-model="detail.is_conditional" :binary="true" :inputId="`conditional_${index}`" />
-                                    <label :for="`conditional_${index}`" class="ml-2 text-sm">Is Conditional</label>
+                                <div class="flex flex-col gap-2">
+                                    <div class="flex items-center">
+                                        <Checkbox v-model="detail.is_conditional" :binary="true" :inputId="`conditional_${index}`" />
+                                        <label :for="`conditional_${index}`" class="ml-2 text-sm">Is Conditional</label>
+                                    </div>
+
+                                    <!-- Condition Handler Dropdown - only shows when is_conditional is true -->
+                                    <div v-if="detail.is_conditional" class="mt-2">
+                                        <Dropdown
+                                            v-model="detail.condition_handler"
+                                            :options="conditionHandlers"
+                                            optionLabel="label"
+                                            optionValue="value"
+                                            placeholder="Pilih Condition Handler"
+                                            class="w-full"
+                                            :class="{ 'p-invalid': formErrors[`details.${index}.condition_handler`] }"
+                                        >
+                                            <template #option="slotProps">
+                                                <div class="flex flex-col">
+                                                    <div>{{ slotProps.option.label }}</div>
+                                                    <small class="text-gray-500">{{ slotProps.option.description }}</small>
+                                                </div>
+                                            </template>
+                                        </Dropdown>
+                                        <p v-if="formErrors[`details.${index}.condition_handler`]" class="text-red-500 text-xs mt-1">
+                                            {{ formErrors[`details.${index}.condition_handler`] }}
+                                        </p>
+                                    </div>
                                 </div>
                             </div>
 

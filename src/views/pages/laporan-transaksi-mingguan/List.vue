@@ -2,7 +2,6 @@
 import apiClient from '@/axios';
 import { getCurrentWeekRange } from '@/utils/dateUtils';
 import Button from 'primevue/button';
-import Calendar from 'primevue/calendar';
 import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
 import Dialog from 'primevue/dialog';
@@ -64,9 +63,7 @@ const statusOptions = ref([
 ]);
 
 // Account options
-const accountOptions = ref([
-    { label: 'All Accounts', value: null }
-]);
+const accountOptions = ref([{ label: 'All Accounts', value: null }]);
 
 // Fetch COA List for modal
 const fetchCoaList = async (page = 0, search = '') => {
@@ -203,12 +200,12 @@ const formatDate = (value) => {
         // Parse the ISO date string manually to avoid timezone issues
         const [datePart] = value.split('T');
         const [year, month, day] = datePart.split('-').map(Number);
-        
+
         // Create date object using UTC components
         const date = new Date(Date.UTC(year, month - 1, day));
-        
+
         if (isNaN(date.getTime())) return '-';
-        
+
         return new Intl.DateTimeFormat('id-ID', {
             year: 'numeric',
             month: 'long',
@@ -264,7 +261,16 @@ onMounted(async () => {
                         <label class="text-sm font-medium">Account</label>
                         <div class="flex gap-2 items-center">
                             <Button type="button" icon="pi pi-search" @click="openCoaModal" :loading="coaLoading" class="p-button-secondary w-64" :label="selectedCoaName || 'Pilih Account'" />
-                            <Button v-if="filters.account_id" type="button" icon="pi pi-times" @click="filters.account_id = null; selectedCoaName = ''" class="p-button-danger p-button-text" />
+                            <Button
+                                v-if="filters.account_id"
+                                type="button"
+                                icon="pi pi-times"
+                                @click="
+                                    filters.account_id = null;
+                                    selectedCoaName = '';
+                                "
+                                class="p-button-danger p-button-text"
+                            />
                         </div>
                     </div>
                     <div class="flex flex-col gap-2">
@@ -304,15 +310,15 @@ onMounted(async () => {
             </div>
 
             <!-- Transactions Table with consistent styling -->
-            <DataTable 
-                :value="transactions" 
-                :loading="loading" 
-                dataKey="id" 
-                class="border rounded-lg overflow-hidden shadow-sm" 
-                :rowHover="true" 
-                :stripedRows="true" 
-                paginator 
-                :rows="10" 
+            <DataTable
+                :value="transactions"
+                :loading="loading"
+                dataKey="id"
+                class="border rounded-lg overflow-hidden shadow-sm"
+                :rowHover="true"
+                :stripedRows="true"
+                paginator
+                :rows="10"
                 :rowsPerPageOptions="[10, 25, 50]"
                 paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
                 currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} transaksi"
@@ -337,7 +343,7 @@ onMounted(async () => {
                     </div>
                 </template>
 
-                <Column header="No" class="text-base" :sortable="false" style="min-width: 4rem; max-width: 5rem;">
+                <Column header="No" class="text-base" :sortable="false" style="min-width: 4rem; max-width: 5rem">
                     <template #body="slotProps">
                         {{ slotProps.index + 1 }}
                     </template>
@@ -385,11 +391,7 @@ onMounted(async () => {
 
                 <Column field="status" header="Status" style="min-width: 10rem">
                     <template #body="slotProps">
-                        <Tag
-                            :value="slotProps.data.status ? slotProps.data.status.charAt(0).toUpperCase() + slotProps.data.status.slice(1) : '-'"
-                            :severity="slotProps.data.status === 'posted' ? 'success' : 'warning'"
-                            class="text-sm"
-                        />
+                        <Tag :value="slotProps.data.status ? slotProps.data.status.charAt(0).toUpperCase() + slotProps.data.status.slice(1) : '-'" :severity="slotProps.data.status === 'posted' ? 'success' : 'warning'" class="text-sm" />
                     </template>
                 </Column>
             </DataTable>
