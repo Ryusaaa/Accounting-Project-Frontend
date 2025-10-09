@@ -166,20 +166,22 @@ const allExpandedData = computed(() => {
     return filteredAndSortedData.value.flatMap((journal) => {
         // If no lines, create a single row with journal data
         if (!journal.lines || journal.lines.length === 0) {
-            return [{
-                id: `${journal.id}-0`,
-                entry_date: journal.entry_date,
-                entry_no: journal.entry_no,
-                reference: journal.reference,
-                is_active: journal.is_active,
-                journal_id: journal.id,
-                line_id: 0,
-                account_name: '-',
-                account_code: '-',
-                debit: 0,
-                credit: 0,
-                modul: journal.modul
-            }];
+            return [
+                {
+                    id: `${journal.id}-0`,
+                    entry_date: journal.entry_date,
+                    entry_no: journal.entry_no,
+                    reference: journal.reference,
+                    is_active: journal.is_active,
+                    journal_id: journal.id,
+                    line_id: 0,
+                    account_name: '-',
+                    account_code: '-',
+                    debit: 0,
+                    credit: 0,
+                    modul: journal.modul
+                }
+            ];
         }
         // Map each line to a row
         return journal.lines.map((line) => ({
@@ -229,9 +231,9 @@ const formatCurrency = (amount) => {
 const formatModulName = (modul) => {
     if (!modul) return '-';
     const moduleMap = {
-        'invoice': 'Invoice',
+        invoice: 'Invoice',
         'pengadaan-barang': 'Pengadaan Barang',
-        'penggantian': 'Penggantian'
+        penggantian: 'Penggantian'
     };
     return moduleMap[modul] || modul.charAt(0).toUpperCase() + modul.slice(1).replace(/-/g, ' ');
 };
@@ -397,7 +399,7 @@ const onMonthRangeChange = (range) => {
                     </template>
                 </Column>
 
-                <Column field="entry_no" header="Nomor Referal" :sortable="true" style="min-width: 8rem; white-space: nowrap" />
+                <Column field="entry_no" header="Nomor Jurnal" :sortable="true" style="min-width: 8rem; white-space: nowrap" />
                 <Column field="reference" header="Keterangan" :sortable="true" style="min-width: 14rem; white-space: nowrap" />
                 <Column field="modul" header="Sumber" :sortable="true" style="min-width: 8rem; white-space: nowrap">
                     <template #body="slotProps">

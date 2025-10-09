@@ -274,7 +274,7 @@ const confirmDelete = (selected) => {
 const deleteCoa = async (id) => {
     deleting.value = true;
     try {
-        const response = await apiClient.put(`/accounts/${id}`, { is_active: false });
+        const response = await apiClient.delete(`/accounts/${id}`);
         if (response.status === 200) {
             toast.add({
                 severity: 'success',

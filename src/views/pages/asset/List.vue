@@ -1,3 +1,399 @@
+<script setup>
+import apiClient from '@/axios';
+import { hasPermission } from '@/store/permission';
+import Button from 'primevue/button';
+import Column from 'primevue/column';
+import DataTable from 'primevue/datatable';
+import Dialog from 'primevue/dialog';
+import FileUpload from 'primevue/fileupload';
+import IconField from 'primevue/iconfield';
+import InputIcon from 'primevue/inputicon';
+import InputText from 'primevue/inputtext';
+import Toolbar from 'primevue/toolbar';
+import { useToast } from 'primevue/usetoast';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+
+const pagination = ref({ page: 1, rows: 10 });
+
+// Filter states
+const filters = ref({
+    search: '',
+    golonganAsset: null
+});
+
+const assetData = ref([]);
+const assetTotal = ref(0);
+const loading = ref(false);
+const deleting = ref(false);
+const toast = useToast();
+const router = useRouter();
+const asset = ref({});
+const deleteAssetDialog = ref(false);
+
+// Excel Import/Export states
+const showImportDialog = ref(false);
+const importFile = ref(null);
+const importing = ref(false);
+const exporting = ref(false);
+
+// Golongan Asset Modal states
+const showGolonganModal = ref(false);
+const golonganSearch = ref('');
+const golonganAssetList = ref([]);
+const golonganTotal = ref(0);
+const loadingGolongan = ref(false);
+const golonganPage = ref(0);
+const selectedGolonganName = ref('');
+const selectedGolonganModal = ref(null);
+const golonganSortField = ref('kode');
+const golonganSortOrder = ref(1);
+const golonganRowsPerPage = ref(5);
+
+// Sorting variables
+const sortField = ref('kode_asset');
+const sortOrder = ref(1); // 1 for ascending, -1 for descending
+
+// Computed properties
+const hasActiveFilters = computed(() => {
+    return !!(filters.value.search || filters.value.golonganAsset);
+});
+
+const getActiveFilterCount = () => {
+    let count = 0;
+    if (filters.value.search) count++;
+    if (filters.value.golonganAsset) count++;
+    return count;
+};
+
+const getData = async () => {
+    loading.value = true;
+    try {
+        const params = {
+            search: filters.value.search,
+            golongan_asset_id: filters.value.golonganAsset,
+            active: true,
+            page: pagination.value.page,
+            rows: pagination.value.rows
+        };
+
+        // Tambahkan parameter sorting jika ada
+        if (sortField.value) {
+            params.sortBy = sortField.value;
+            params.sortDesc = sortOrder.value === -1;
+        }
+
+        const response = await apiClient.get('/assets', { params });
+        assetData.value = response?.data?.data || [];
+        assetTotal.value = response?.data?.total || 0;
+    } catch (error) {
+        console.error('Error loading assets:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Gagal memuat data Asset',
+            life: 3000
+        });
+        assetData.value = [];
+        assetTotal.value = 0;
+    } finally {
+        loading.value = false;
+    }
+};
+
+const fetchGolonganList = async (page = 0, search = '') => {
+    loadingGolongan.value = true;
+    try {
+        const params = {
+            search: search,
+            page: page + 1,
+            rows: golonganRowsPerPage.value,
+            sortBy: golonganSortField.value,
+            sortDesc: golonganSortOrder.value === -1,
+            active: true
+        };
+
+        console.log('Fetching golongan assets with params:', params);
+        const response = await apiClient.get('/golongan-assets', { params });
+        golonganAssetList.value = response?.data?.data || [];
+        golonganTotal.value = response?.data?.total || golonganAssetList.value.length;
+    } catch (error) {
+        console.error('Error loading golongan asset:', error);
+        golonganAssetList.value = [];
+        golonganTotal.value = 0;
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Gagal memuat daftar golongan asset',
+            life: 3000
+        });
+    } finally {
+        loadingGolongan.value = false;
+    }
+};
+
+const onGolonganPage = (event) => {
+    golonganPage.value = event.page;
+    golonganRowsPerPage.value = event.rows;
+    fetchGolonganList(golonganPage.value, golonganSearch.value);
+};
+
+const onGolonganSort = (event) => {
+    golonganSortField.value = event.sortField;
+    golonganSortOrder.value = event.sortOrder;
+    fetchGolonganList(golonganPage.value, golonganSearch.value);
+};
+
+const onGolonganRowSelect = (event) => {
+    selectedGolonganModal.value = event.data;
+};
+
+const getGolonganRowClass = (data) => {
+    return selectedGolonganModal.value && selectedGolonganModal.value.id === data.id ? 'p-highlight' : '';
+};
+
+const openGolonganModal = () => {
+    selectedGolonganModal.value = filters.value.golonganAsset ? golonganAssetList.value.find((g) => g.id === filters.value.golonganAsset) : null;
+    showGolonganModal.value = true;
+    fetchGolonganList();
+};
+
+const closeGolonganModal = () => {
+    showGolonganModal.value = false;
+    selectedGolonganModal.value = null;
+};
+
+const confirmGolongan = () => {
+    if (selectedGolonganModal.value) {
+        filters.value.golonganAsset = selectedGolonganModal.value.id;
+        selectedGolonganName.value = selectedGolonganModal.value.nama_golongan;
+    }
+    showGolonganModal.value = false;
+    selectedGolonganModal.value = null;
+};
+
+// Handler untuk event sorting
+const onSort = (event) => {
+    sortField.value = event.sortField;
+    sortOrder.value = event.sortOrder;
+    pagination.value.page = 1; // Reset ke halaman pertama saat sorting
+    getData();
+};
+
+// Handler untuk event pagination
+const onPage = (event) => {
+    pagination.value.page = event.page + 1; // PrimeVue menggunakan 0-based index
+    pagination.value.rows = event.rows;
+    getData();
+};
+
+const confirmDelete = (selected) => {
+    asset.value = selected;
+    deleteAssetDialog.value = true;
+};
+
+const deleteAsset = async (id) => {
+    deleting.value = true;
+    try {
+        const response = await apiClient.delete(`/assets/${id}`);
+        if (response.status === 200) {
+            toast.add({
+                severity: 'success',
+                summary: 'Sukses',
+                detail: 'Asset berhasil dinonaktifkan',
+                life: 3000
+            });
+            deleteAssetDialog.value = false;
+            asset.value = {};
+            getData();
+        }
+    } catch (error) {
+        console.error('Error deleting asset:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: error.response?.data?.message || 'Gagal menonaktifkan Asset',
+            life: 3000
+        });
+    } finally {
+        deleting.value = false;
+    }
+};
+
+const getGolonganAssetName = async (golonganId) => {
+    try {
+        const response = await apiClient.get(`/golongan-assets/${golonganId}`);
+        return response?.data?.data?.nama_golongan || 'Unknown';
+    } catch (error) {
+        console.error('Error fetching golongan name:', error);
+        return 'Unknown';
+    }
+};
+
+const resetFilters = () => {
+    filters.value.search = '';
+    filters.value.golonganAsset = null;
+    selectedGolonganName.value = '';
+    pagination.value.page = 1;
+    getData();
+};
+
+// Excel Export Function
+const exportToExcel = async () => {
+    exporting.value = true;
+    try {
+        const response = await apiClient.get('/assets-export', { responseType: 'blob' });
+        const url = window.URL.createObjectURL(new Blob([response.data]));
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', 'Daftar_Asset.xlsx');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(url);
+
+        toast.add({
+            severity: 'success',
+            summary: 'Sukses',
+            detail: 'Data Asset berhasil diexport!',
+            life: 3000
+        });
+    } catch (error) {
+        console.error('Error exporting data:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Gagal export data Asset',
+            life: 3000
+        });
+    } finally {
+        exporting.value = false;
+    }
+};
+
+// Excel Import Functions
+const onImportFileSelect = (event) => {
+    importFile.value = event.files[0];
+};
+
+const downloadTemplate = async () => {
+    try {
+        const response = await apiClient.get('/assets-template', { responseType: 'blob' });
+        const url = window.URL.createObjectURL(new Blob([response.data]));
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', 'template-import-asset.xlsx');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(url);
+    } catch (error) {
+        console.error('Error downloading template:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Gagal mengunduh template',
+            life: 3000
+        });
+    }
+};
+
+const importFromExcel = async () => {
+    if (!importFile.value) return;
+
+    importing.value = true;
+    try {
+        const formData = new FormData();
+        formData.append('file', importFile.value);
+
+        const response = await apiClient.post('/assets-import', formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data'
+            }
+        });
+
+        if (response.data.success) {
+            toast.add({
+                severity: 'success',
+                summary: 'Sukses',
+                detail: response.data.message,
+                life: 3000
+            });
+            closeImportDialog();
+            getData();
+        }
+    } catch (error) {
+        console.error('Error importing data:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: error.response?.data?.message || 'Gagal import data Asset',
+            life: 5000
+        });
+    } finally {
+        importing.value = false;
+    }
+};
+
+const closeImportDialog = () => {
+    showImportDialog.value = false;
+    importFile.value = null;
+};
+
+// Format currency
+const formatCurrency = (value) => {
+    return new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+    }).format(value);
+};
+
+// Format date
+const formatDate = (dateString) => {
+    if (!dateString) return '-';
+    return new Date(dateString).toLocaleDateString('id-ID', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+    });
+};
+
+// Watchers
+watch(
+    () => [filters.value.search, filters.value.golonganAsset],
+    () => {
+        pagination.value.page = 1; // Reset to first page when filters change
+        getData();
+    }
+);
+
+const fetchSelectedGolonganName = async () => {
+    if (filters.value.golonganAsset) {
+        try {
+            const response = await apiClient.get(`/golongan-assets/${filters.value.golonganAsset}`);
+            selectedGolonganName.value = response?.data?.data?.nama_golongan || 'Unknown';
+        } catch (error) {
+            console.error('Error fetching initial golongan name:', error);
+            selectedGolonganName.value = 'Unknown';
+        }
+    }
+};
+
+// Watch untuk search golongan
+watch(golonganSearch, (val) => {
+    golonganPage.value = 0;
+    fetchGolonganList(golonganPage.value, val);
+});
+
+onMounted(async () => {
+    await fetchSelectedGolonganName();
+    getData();
+    fetchGolonganList();
+});
+</script>
+
 <template>
     <div>
         <div class="card">
@@ -43,7 +439,31 @@
 
                         <!-- Compact Filter Row -->
                         <div class="flex items-center gap-3">
-                            <Dropdown v-model="filters.golonganAsset" :options="golonganAssetOptions" optionLabel="nama_golongan" optionValue="id" placeholder="Semua Golongan" :showClear="true" :loading="loadingGolongan" class="w-44" />
+                            <div class="flex gap-2 items-center">
+                                <Button class="w-44 flex justify-between items-center" severity="secondary" outlined @click="openGolonganModal">
+                                    <span class="truncate">
+                                        <span v-if="filters.golonganAsset && selectedGolonganName">{{ selectedGolonganName }}</span>
+                                        <span v-else>Filter Golongan Asset</span>
+                                    </span>
+                                    <i class="pi pi-chevron-down ml-2" />
+                                </Button>
+                                <Button
+                                    v-if="filters.golonganAsset"
+                                    icon="pi pi-times"
+                                    text
+                                    rounded
+                                    size="small"
+                                    class="ml-1"
+                                    @click="
+                                        () => {
+                                            filters.value.golonganAsset = null;
+                                            selectedGolonganName.value = '';
+                                            getData();
+                                        }
+                                    "
+                                    v-tooltip="'Reset filter golongan'"
+                                />
+                            </div>
 
                             <IconField>
                                 <InputIcon><i class="pi pi-search" /></InputIcon>
@@ -184,321 +604,50 @@
                     <Button :label="deleting ? 'Mohon Tunggu...' : 'Ya, Nonaktifkan'" icon="pi pi-check" @click="deleteAsset(asset.id)" :disabled="deleting" severity="danger" />
                 </template>
             </Dialog>
+
+            <!-- Golongan Asset Modal -->
+            <Dialog v-model:visible="showGolonganModal" :style="{ width: '800px' }" header="Pilih Golongan Asset" :modal="true">
+                <div>
+                    <div class="flex justify-between items-center mb-4">
+                        <div class="w-full md:w-96">
+                            <InputText v-model="golonganSearch" placeholder="Cari golongan asset..." class="w-full" />
+                        </div>
+                    </div>
+
+                    <DataTable
+                        :value="golonganAssetList"
+                        :totalRecords="golonganTotal"
+                        :lazy="true"
+                        :loading="loadingGolongan"
+                        dataKey="id"
+                        :paginator="true"
+                        :rows="golonganRowsPerPage"
+                        :first="golonganPage * golonganRowsPerPage"
+                        :rowsPerPageOptions="[5, 10, 25]"
+                        paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
+                        currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} golongan"
+                        :sortField="golonganSortField"
+                        :sortOrder="golonganSortOrder"
+                        @sort="onGolonganSort"
+                        @page="onGolonganPage"
+                        selectionMode="single"
+                        v-model:selection="selectedGolonganModal"
+                        :rowClass="getGolonganRowClass"
+                        @row-select="onGolonganRowSelect"
+                    >
+                        <Column field="kode" header="Kode" :sortable="true" style="width: 25%"></Column>
+                        <Column field="nama_golongan" header="Nama Golongan" :sortable="true" style="width: 75%"></Column>
+                    </DataTable>
+
+                    <div class="flex justify-end gap-2 mt-4">
+                        <Button label="Batal" @click="closeGolonganModal" severity="secondary" outlined />
+                        <Button label="Pilih" @click="confirmGolongan" :disabled="!selectedGolonganModal" />
+                    </div>
+                </div>
+            </Dialog>
         </div>
     </div>
 </template>
-
-<script setup>
-import apiClient from '@/axios';
-import { hasPermission } from '@/store/permission';
-import Button from 'primevue/button';
-import Column from 'primevue/column';
-import DataTable from 'primevue/datatable';
-import Dialog from 'primevue/dialog';
-import Dropdown from 'primevue/dropdown';
-import FileUpload from 'primevue/fileupload';
-import IconField from 'primevue/iconfield';
-import InputIcon from 'primevue/inputicon';
-import InputText from 'primevue/inputtext';
-import Toolbar from 'primevue/toolbar';
-import { useToast } from 'primevue/usetoast';
-import { computed, onMounted, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
-
-const pagination = ref({ page: 1, rows: 10 });
-
-// Filter states
-const filters = ref({
-    search: '',
-    golonganAsset: null
-});
-
-const assetData = ref([]);
-const assetTotal = ref(0);
-const loading = ref(false);
-const deleting = ref(false);
-const toast = useToast();
-const router = useRouter();
-const asset = ref({});
-const deleteAssetDialog = ref(false);
-
-// Excel Import/Export states
-const showImportDialog = ref(false);
-const importFile = ref(null);
-const importing = ref(false);
-const exporting = ref(false);
-
-// Golongan Asset options
-const golonganAssetOptions = ref([]);
-const loadingGolongan = ref(false);
-
-// Sorting variables
-const sortField = ref('kode_asset');
-const sortOrder = ref(1); // 1 for ascending, -1 for descending
-
-// Computed properties
-const hasActiveFilters = computed(() => {
-    return !!(filters.value.search || filters.value.golonganAsset);
-});
-
-const getActiveFilterCount = () => {
-    let count = 0;
-    if (filters.value.search) count++;
-    if (filters.value.golonganAsset) count++;
-    return count;
-};
-
-const getData = async () => {
-    loading.value = true;
-    try {
-        const params = {
-            search: filters.value.search,
-            golongan_asset_id: filters.value.golonganAsset,
-            active: true,
-            page: pagination.value.page,
-            rows: pagination.value.rows
-        };
-
-        // Tambahkan parameter sorting jika ada
-        if (sortField.value) {
-            params.sortBy = sortField.value;
-            params.sortDesc = sortOrder.value === -1;
-        }
-
-        const response = await apiClient.get('/assets', { params });
-        assetData.value = response?.data?.data || [];
-        assetTotal.value = response?.data?.total || 0;
-    } catch (error) {
-        console.error('Error loading assets:', error);
-        toast.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: 'Gagal memuat data Asset',
-            life: 3000
-        });
-        assetData.value = [];
-        assetTotal.value = 0;
-    } finally {
-        loading.value = false;
-    }
-};
-
-const loadGolonganAsset = async () => {
-    loadingGolongan.value = true;
-    try {
-        const response = await apiClient.get('/golongan-assets', {
-            params: {
-                active: 1,
-                rows: 1000, // Get all golongan asset
-                sortBy: 'nama_golongan',
-                sortDesc: false
-            }
-        });
-        golonganAssetOptions.value = response?.data?.data || [];
-    } catch (error) {
-        console.error('Error loading golongan asset:', error);
-        golonganAssetOptions.value = [];
-    } finally {
-        loadingGolongan.value = false;
-    }
-};
-
-// Handler untuk event sorting
-const onSort = (event) => {
-    sortField.value = event.sortField;
-    sortOrder.value = event.sortOrder;
-    pagination.value.page = 1; // Reset ke halaman pertama saat sorting
-    getData();
-};
-
-// Handler untuk event pagination
-const onPage = (event) => {
-    pagination.value.page = event.page + 1; // PrimeVue menggunakan 0-based index
-    pagination.value.rows = event.rows;
-    getData();
-};
-
-const confirmDelete = (selected) => {
-    asset.value = selected;
-    deleteAssetDialog.value = true;
-};
-
-const deleteAsset = async (id) => {
-    deleting.value = true;
-    try {
-        const response = await apiClient.delete(`/assets/${id}`);
-        if (response.status === 200) {
-            toast.add({
-                severity: 'success',
-                summary: 'Sukses',
-                detail: 'Asset berhasil dinonaktifkan',
-                life: 3000
-            });
-            deleteAssetDialog.value = false;
-            asset.value = {};
-            getData();
-        }
-    } catch (error) {
-        console.error('Error deleting asset:', error);
-        toast.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: error.response?.data?.message || 'Gagal menonaktifkan Asset',
-            life: 3000
-        });
-    } finally {
-        deleting.value = false;
-    }
-};
-
-const getGolonganAssetName = (golonganId) => {
-    const golongan = golonganAssetOptions.value.find((g) => g.id == golonganId);
-    return golongan ? golongan.nama_golongan : 'Unknown';
-};
-
-const resetFilters = () => {
-    filters.value.search = '';
-    filters.value.golonganAsset = null;
-    pagination.value.page = 1;
-    getData();
-};
-
-// Excel Export Function
-const exportToExcel = async () => {
-    exporting.value = true;
-    try {
-        const response = await apiClient.get('/assets-export', { responseType: 'blob' });
-        const url = window.URL.createObjectURL(new Blob([response.data]));
-        const link = document.createElement('a');
-        link.href = url;
-        link.setAttribute('download', 'Daftar_Asset.xlsx');
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        window.URL.revokeObjectURL(url);
-
-        toast.add({
-            severity: 'success',
-            summary: 'Sukses',
-            detail: 'Data Asset berhasil diexport!',
-            life: 3000
-        });
-    } catch (error) {
-        console.error('Error exporting data:', error);
-        toast.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: 'Gagal export data Asset',
-            life: 3000
-        });
-    } finally {
-        exporting.value = false;
-    }
-};
-
-// Excel Import Functions
-const onImportFileSelect = (event) => {
-    importFile.value = event.files[0];
-};
-
-const downloadTemplate = async () => {
-    try {
-        const response = await apiClient.get('/assets-template', { responseType: 'blob' });
-        const url = window.URL.createObjectURL(new Blob([response.data]));
-        const link = document.createElement('a');
-        link.href = url;
-        link.setAttribute('download', 'template-import-asset.xlsx');
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        window.URL.revokeObjectURL(url);
-    } catch (error) {
-        console.error('Error downloading template:', error);
-        toast.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: 'Gagal mengunduh template',
-            life: 3000
-        });
-    }
-};
-
-const importFromExcel = async () => {
-    if (!importFile.value) return;
-
-    importing.value = true;
-    try {
-        const formData = new FormData();
-        formData.append('file', importFile.value);
-
-        const response = await apiClient.post('/assets-import', formData, {
-            headers: {
-                'Content-Type': 'multipart/form-data'
-            }
-        });
-
-        if (response.data.success) {
-            toast.add({
-                severity: 'success',
-                summary: 'Sukses',
-                detail: response.data.message,
-                life: 3000
-            });
-            closeImportDialog();
-            getData();
-        }
-    } catch (error) {
-        console.error('Error importing data:', error);
-        toast.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: error.response?.data?.message || 'Gagal import data Asset',
-            life: 5000
-        });
-    } finally {
-        importing.value = false;
-    }
-};
-
-const closeImportDialog = () => {
-    showImportDialog.value = false;
-    importFile.value = null;
-};
-
-// Format currency
-const formatCurrency = (value) => {
-    return new Intl.NumberFormat('id-ID', {
-        style: 'currency',
-        currency: 'IDR',
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0
-    }).format(value);
-};
-
-// Format date
-const formatDate = (dateString) => {
-    if (!dateString) return '-';
-    return new Date(dateString).toLocaleDateString('id-ID', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric'
-    });
-};
-
-// Watchers
-watch(
-    () => [filters.value.search, filters.value.golonganAsset],
-    () => {
-        pagination.value.page = 1; // Reset to first page when filters change
-        getData();
-    }
-);
-
-onMounted(() => {
-    getData();
-    loadGolonganAsset();
-});
-</script>
 
 <style scoped>
 /* Responsive improvements */
