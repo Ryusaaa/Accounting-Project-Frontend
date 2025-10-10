@@ -1,4 +1,6 @@
 <script setup>
+import IconField from 'primevue/iconfield';
+import InputIcon from 'primevue/inputicon';
 import { PengadaanService } from '@/service/PengadaanService';
 import Dialog from 'primevue/dialog';
 import { useToast } from 'primevue/usetoast';
@@ -288,15 +290,11 @@ onMounted(() => {
                 <template #header>
                     <div class="flex items-center justify-between">
                         <h4 class="m-0 font-bold text-xl">Pengadaan Barang</h4>
-                        <div class="flex items-center gap-2">
-                            <span class="p-input-icon-left">
-                                <i class="pi pi-search" />
-                                <InputText 
-                                    v-model="filters" 
-                                    placeholder="Cari pengadaan..." 
-                                    class="w-full md:w-72"
-                                />
-                            </span>
+                        <div class="flex items-center gap-3">
+                            <IconField>
+                                <InputIcon><i class="pi pi-search" /></InputIcon>
+                                <InputText v-model="filters" placeholder="Cari pengadaan..." class="w-64" />
+                            </IconField>
                         </div>
                     </div>
                 </template>
