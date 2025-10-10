@@ -1,180 +1,3 @@
-<template>
-    <div>
-        <div class="card">
-            <Toolbar class="mb-6">
-                <template #start>
-                    <div class="flex gap-2">
-                        <Button label="Import Excel" icon="pi pi-upload" class="bg-sky-500 hover:bg-sky-600 text-white" @click="showImportDialog = true" />
-                        <Button label="Export Excel" icon="pi pi-download" class="bg-green-500 hover:bg-green-600 text-white" @click="exportToExcel" :loading="exporting" />
-                    </div>
-                </template>
-                <template #end>
-                    <Button label="Tambah Baru" icon="pi pi-plus" @click="router.push({ name: 'coa_add' })" v-if="hasPermission('coa.add')" />
-                </template>
-            </Toolbar>
-
-            <DataTable
-                :value="coaData"
-                :totalRecords="coaTotal"
-                :lazy="true"
-                :loading="loading"
-                dataKey="id"
-                :paginator="true"
-                :rows="pagination.rows"
-                :first="(pagination.page - 1) * pagination.rows"
-                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
-                :rowsPerPageOptions="[10, 20, 50]"
-                currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} akun"
-                :sortField="sortField"
-                :sortOrder="sortOrder"
-                @sort="onSort"
-                @page="onPage"
-            >
-                <template #loading>
-                    <div class="text-center py-4">
-                        <i class="pi pi-spin pi-spinner text-2xl text-gray-400 mb-2"></i>
-                        <p>Memuat Data COA. Mohon tunggu...</p>
-                    </div>
-                </template>
-                <template #header>
-                    <!-- Minimal Header -->
-                    <div class="flex items-center justify-between mb-4">
-                        <h4 class="m-0 text-xl font-semibold">Daftar COA</h4>
-
-                        <!-- Compact Filter Row -->
-                        <div class="flex items-center gap-3">
-                            <IconField>
-                                <InputIcon><i class="pi pi-search" /></InputIcon>
-                                <InputText v-model="filters" placeholder="Cari kode/nama COA..." class="w-64" />
-                            </IconField>
-                        </div>
-                    </div>
-
-                    <!-- Active Filters Indicator (Compact) -->
-                    <div v-if="hasActiveFilters" class="mb-3 flex items-center gap-2 text-sm text-gray-600">
-                        <i class="pi pi-filter text-xs"></i>
-                        <span>Filter aktif</span>
-                        <Button label="Reset" text size="small" class="p-0 h-auto text-xs underline" @click="resetFilters" />
-                    </div>
-                </template>
-
-                <template #empty>
-                    <div class="text-center py-8">
-                        <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
-                        <h5 class="text-gray-600 mb-2">
-                            {{ hasActiveFilters ? 'Tidak ada COA yang sesuai dengan filter' : 'Data COA tidak ditemukan' }}
-                        </h5>
-                        <p class="text-sm text-gray-400 mb-4">
-                            {{ hasActiveFilters ? 'Coba ubah atau reset filter untuk melihat lebih banyak data' : 'Belum ada COA yang ditambahkan ke sistem' }}
-                        </p>
-                        <Button v-if="hasActiveFilters" label="Reset Filter" outlined severity="secondary" @click="resetFilters" />
-                    </div>
-                </template>
-
-                <Column header="No." style="min-width: 3rem; text-align: center; white-space: nowrap">
-                    <template #body="slotProps">
-                        {{ slotProps.index + 1 + (pagination.page - 1) * pagination.rows }}
-                    </template>
-                </Column>
-
-                <Column field="parent_name" header="Parent" :sortable="true" style="min-width: 10rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        <div class="font-medium">{{ slotProps.data.parent_name || '-' }}</div>
-                    </template>
-                </Column>
-
-                <Column field="code" header="Kode" :sortable="true" style="min-width: 8rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        <div class="font-medium text-center">{{ slotProps.data.code }}</div>
-                    </template>
-                </Column>
-
-                <Column field="name" header="Nama" :sortable="true" style="min-width: 16rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        <div class="font-medium">{{ slotProps.data.name }}</div>
-                    </template>
-                </Column>
-
-                <Column field="saldo" header="Saldo" :sortable="true" style="min-width: 8rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        <div class="text-right font-medium">
-                            {{
-                                slotProps.data.saldo !== undefined && slotProps.data.saldo !== null
-                                    ? 'Rp. ' +
-                                      Number(slotProps.data.saldo).toLocaleString('id-ID', {
-                                          minimumFractionDigits: 2,
-                                          maximumFractionDigits: 2
-                                      })
-                                    : 'Rp. 0,00'
-                            }}
-                        </div>
-                    </template>
-                </Column>
-
-                <Column header="Aksi" style="min-width: 8rem; white-space: nowrap">
-                    <template #body="slotProps">
-                        <div class="flex gap-2">
-                            <Button v-if="hasPermission('coa.edit')" icon="pi pi-pencil" outlined rounded size="small" severity="warning" @click="router.push({ name: 'coa_edit', params: { id: slotProps.data.id } })" v-tooltip="'Edit'" />
-                            <Button v-if="hasPermission('coa.delete')" icon="pi pi-trash" outlined rounded size="small" severity="danger" @click="confirmDelete(slotProps.data)" v-tooltip="'Hapus'" />
-                        </div>
-                    </template>
-                </Column>
-            </DataTable>
-
-            <!-- Import Dialog -->
-            <Dialog v-model:visible="showImportDialog" :style="{ width: '500px' }" header="Import COA dari Excel" :modal="true">
-                <div class="space-y-4">
-                    <div>
-                        <label class="block text-sm font-medium mb-2">Upload File Excel</label>
-                        <FileUpload mode="basic" accept=".xlsx,.xls" :maxFileSize="10000000" @select="onImportFileSelect" :auto="false" chooseLabel="Pilih File Excel" class="w-full" />
-                        <small class="text-gray-500">Format: .xlsx atau .xls, maksimal 10MB</small>
-                    </div>
-
-                    <div v-if="importFile">
-                        <p class="text-sm">
-                            <strong>File:</strong> {{ importFile.name }}
-                            <br />
-                            <strong>Ukuran:</strong> {{ (importFile.size / 1024 / 1024).toFixed(2) }} MB
-                        </p>
-                    </div>
-
-                    <div class="p-3 bg-blue-50 border border-blue-200 rounded">
-                        <h6 class="font-medium mb-2">Template Excel:</h6>
-                        <p class="text-sm text-gray-600 mb-2">Pastikan file Excel memiliki kolom berikut:</p>
-                        <ul class="text-sm text-gray-600 list-disc list-inside space-y-1">
-                            <li>Kode COA</li>
-                            <li>Nama COA</li>
-                            <li>Parent Code (opsional)</li>
-                            <li>Saldo Awal (opsional)</li>
-                        </ul>
-                        <Button label="Download Template" icon="pi pi-download" size="small" outlined class="mt-2" @click="downloadTemplate" />
-                    </div>
-                </div>
-
-                <template #footer>
-                    <Button label="Batal" @click="closeImportDialog" severity="secondary" />
-                    <Button label="Import" @click="importFromExcel" :disabled="!importFile" :loading="importing" />
-                </template>
-            </Dialog>
-
-            <!-- Delete Confirmation Dialog -->
-            <Dialog v-model:visible="deleteCoaDialog" :style="{ width: '450px' }" header="Konfirmasi Nonaktifkan" :modal="true">
-                <div class="flex items-center gap-4">
-                    <i class="pi pi-exclamation-triangle !text-3xl text-orange-500" />
-                    <span v-if="coa">
-                        Apakah anda yakin ingin menonaktifkan COA <b>{{ coa.name }}</b
-                        >?
-                    </span>
-                </div>
-                <template #footer>
-                    <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="deleteCoaDialog = false" />
-                    <Button :label="deleting ? 'Mohon Tunggu...' : 'Ya, Nonaktifkan'" icon="pi pi-check" @click="deleteCoa(coa.id)" :disabled="deleting" severity="danger" />
-                </template>
-            </Dialog>
-        </div>
-    </div>
-</template>
-
 <script setup>
 import apiClient from '@/axios';
 import { hasPermission } from '@/store/permission';
@@ -440,6 +263,183 @@ onMounted(() => {
     getData();
 });
 </script>
+
+<template>
+    <div>
+        <div class="card">
+            <Toolbar class="mb-6">
+                <template #start>
+                    <div class="flex gap-2">
+                        <Button label="Import Excel" icon="pi pi-upload" class="bg-sky-500 hover:bg-sky-600 text-white" @click="showImportDialog = true" />
+                        <Button label="Export Excel" icon="pi pi-download" class="bg-green-500 hover:bg-green-600 text-white" @click="exportToExcel" :loading="exporting" />
+                    </div>
+                </template>
+                <template #end>
+                    <Button label="Tambah Baru" icon="pi pi-plus" @click="router.push({ name: 'coa_add' })" v-if="hasPermission('coa.add')" />
+                </template>
+            </Toolbar>
+
+            <DataTable
+                :value="coaData"
+                :totalRecords="coaTotal"
+                :lazy="true"
+                :loading="loading"
+                dataKey="id"
+                :paginator="true"
+                :rows="pagination.rows"
+                :first="(pagination.page - 1) * pagination.rows"
+                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
+                :rowsPerPageOptions="[10, 20, 50]"
+                currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} akun"
+                :sortField="sortField"
+                :sortOrder="sortOrder"
+                @sort="onSort"
+                @page="onPage"
+            >
+                <template #loading>
+                    <div class="text-center py-4">
+                        <i class="pi pi-spin pi-spinner text-2xl text-gray-400 mb-2"></i>
+                        <p>Memuat Data COA. Mohon tunggu...</p>
+                    </div>
+                </template>
+                <template #header>
+                    <!-- Minimal Header -->
+                    <div class="flex items-center justify-between mb-4">
+                        <h4 class="m-0 text-xl font-semibold">Daftar COA</h4>
+
+                        <!-- Compact Filter Row -->
+                        <div class="flex items-center gap-3">
+                            <IconField>
+                                <InputIcon><i class="pi pi-search" /></InputIcon>
+                                <InputText v-model="filters" placeholder="Cari kode/nama COA..." class="w-64" />
+                            </IconField>
+                        </div>
+                    </div>
+
+                    <!-- Active Filters Indicator (Compact) -->
+                    <div v-if="hasActiveFilters" class="mb-3 flex items-center gap-2 text-sm text-gray-600">
+                        <i class="pi pi-filter text-xs"></i>
+                        <span>Filter aktif</span>
+                        <Button label="Reset" text size="small" class="p-0 h-auto text-xs underline" @click="resetFilters" />
+                    </div>
+                </template>
+
+                <template #empty>
+                    <div class="text-center py-8">
+                        <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
+                        <h5 class="text-gray-600 mb-2">
+                            {{ hasActiveFilters ? 'Tidak ada COA yang sesuai dengan filter' : 'Data COA tidak ditemukan' }}
+                        </h5>
+                        <p class="text-sm text-gray-400 mb-4">
+                            {{ hasActiveFilters ? 'Coba ubah atau reset filter untuk melihat lebih banyak data' : 'Belum ada COA yang ditambahkan ke sistem' }}
+                        </p>
+                        <Button v-if="hasActiveFilters" label="Reset Filter" outlined severity="secondary" @click="resetFilters" />
+                    </div>
+                </template>
+
+                <Column header="No." style="min-width: 3rem; text-align: center; white-space: nowrap">
+                    <template #body="slotProps">
+                        {{ slotProps.index + 1 + (pagination.page - 1) * pagination.rows }}
+                    </template>
+                </Column>
+
+                <Column field="parent_name" header="Parent" :sortable="true" style="min-width: 10rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="font-medium">{{ slotProps.data.parent_name || '-' }}</div>
+                    </template>
+                </Column>
+
+                <Column field="code" header="Kode" :sortable="true" style="min-width: 8rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="font-medium text-center">{{ slotProps.data.code }}</div>
+                    </template>
+                </Column>
+
+                <Column field="name" header="Nama" :sortable="true" style="min-width: 16rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="font-medium">{{ slotProps.data.name }}</div>
+                    </template>
+                </Column>
+
+                <Column field="saldo" header="Saldo" :sortable="true" style="min-width: 8rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="text-right font-medium">
+                            {{
+                                slotProps.data.saldo !== undefined && slotProps.data.saldo !== null
+                                    ? 'Rp. ' +
+                                      Number(slotProps.data.saldo).toLocaleString('id-ID', {
+                                          minimumFractionDigits: 2,
+                                          maximumFractionDigits: 2
+                                      })
+                                    : 'Rp. 0,00'
+                            }}
+                        </div>
+                    </template>
+                </Column>
+
+                <Column header="Aksi" style="min-width: 8rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="flex gap-2">
+                            <Button v-if="hasPermission('coa.edit')" icon="pi pi-pencil" outlined rounded size="small" severity="warning" @click="router.push({ name: 'coa_edit', params: { id: slotProps.data.id } })" v-tooltip="'Edit'" />
+                            <Button v-if="hasPermission('coa.delete')" icon="pi pi-trash" outlined rounded size="small" severity="danger" @click="confirmDelete(slotProps.data)" v-tooltip="'Hapus'" />
+                        </div>
+                    </template>
+                </Column>
+            </DataTable>
+
+            <!-- Import Dialog -->
+            <Dialog v-model:visible="showImportDialog" :style="{ width: '500px' }" header="Import COA dari Excel" :modal="true">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Upload File Excel</label>
+                        <FileUpload mode="basic" accept=".xlsx,.xls" :maxFileSize="10000000" @select="onImportFileSelect" :auto="false" chooseLabel="Pilih File Excel" class="w-full" />
+                        <small class="text-gray-500">Format: .xlsx atau .xls, maksimal 10MB</small>
+                    </div>
+
+                    <div v-if="importFile">
+                        <p class="text-sm">
+                            <strong>File:</strong> {{ importFile.name }}
+                            <br />
+                            <strong>Ukuran:</strong> {{ (importFile.size / 1024 / 1024).toFixed(2) }} MB
+                        </p>
+                    </div>
+
+                    <div class="p-3 bg-blue-50 border border-blue-200 rounded">
+                        <h6 class="font-medium mb-2">Template Excel:</h6>
+                        <p class="text-sm text-gray-600 mb-2">Pastikan file Excel memiliki kolom berikut:</p>
+                        <ul class="text-sm text-gray-600 list-disc list-inside space-y-1">
+                            <li>Kode COA</li>
+                            <li>Nama COA</li>
+                            <li>Parent Code (opsional)</li>
+                            <li>Saldo Awal (opsional)</li>
+                        </ul>
+                        <Button label="Download Template" icon="pi pi-download" size="small" outlined class="mt-2" @click="downloadTemplate" />
+                    </div>
+                </div>
+
+                <template #footer>
+                    <Button label="Batal" @click="closeImportDialog" severity="secondary" />
+                    <Button label="Import" @click="importFromExcel" :disabled="!importFile" :loading="importing" />
+                </template>
+            </Dialog>
+
+            <!-- Delete Confirmation Dialog -->
+            <Dialog v-model:visible="deleteCoaDialog" :style="{ width: '450px' }" header="Konfirmasi Nonaktifkan" :modal="true">
+                <div class="flex items-center gap-4">
+                    <i class="pi pi-exclamation-triangle !text-3xl text-orange-500" />
+                    <span v-if="coa">
+                        Apakah anda yakin ingin menonaktifkan COA <b>{{ coa.name }}</b
+                        >?
+                    </span>
+                </div>
+                <template #footer>
+                    <Button label="Tidak, Batalkan" icon="pi pi-times" text @click="deleteCoaDialog = false" />
+                    <Button :label="deleting ? 'Mohon Tunggu...' : 'Ya, Nonaktifkan'" icon="pi pi-check" @click="deleteCoa(coa.id)" :disabled="deleting" severity="danger" />
+                </template>
+            </Dialog>
+        </div>
+    </div>
+</template>
 
 <style scoped>
 /* Responsive improvements */
