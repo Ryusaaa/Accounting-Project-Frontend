@@ -163,8 +163,16 @@ watch(coaSearch, (val) => {
 
 const getSchema = () => {
     const configSchema = yup.object({
-        account_id: yup.mixed().nullable().required('COA harus dipilih'),
-        nama_coa: yup.string().required('Nama COA harus diisi'),
+        account_id: yup.mixed().when('is_conditional', {
+            is: true,
+            then: (schema) => schema.nullable(),
+            otherwise: (schema) => schema.required('COA harus dipilih')
+        }),
+        nama_coa: yup.string().when('is_conditional', {
+            is: true,
+            then: (schema) => schema.nullable(),
+            otherwise: (schema) => schema.required('Nama COA harus diisi')
+        }),
         tipe: yup.string().oneOf(['debit', 'kredit'], 'Tipe harus debit atau kredit').required('Tipe harus dipilih'),
         is_conditional: yup.boolean().default(false),
         condition_handler: yup

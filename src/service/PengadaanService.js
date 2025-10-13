@@ -138,6 +138,7 @@ export const PengadaanService = {
                     throw new Error('Journal must have at least one line');
                 }
                 
+                // Only validate required fields for the conditional system
                 journalData.lines.forEach((line, index) => {
                     const requiredLineFields = ['kategori_biaya_id', 'amount', 'description'];
                     const missingLineFields = requiredLineFields.filter(field => !line[field]);

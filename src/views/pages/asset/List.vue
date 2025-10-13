@@ -109,8 +109,7 @@ const fetchGolonganList = async (page = 0, search = '') => {
             page: page + 1,
             rows: golonganRowsPerPage.value,
             sortBy: golonganSortField.value,
-            sortDesc: golonganSortOrder.value === -1,
-            active: true
+            sortDesc: golonganSortOrder.value === -1
         };
 
         console.log('Fetching golongan assets with params:', params);
