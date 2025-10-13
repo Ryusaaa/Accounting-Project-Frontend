@@ -371,32 +371,40 @@ const formatDate = (date) => {
 };
 
 const getStatusLabel = (status) => {
-    const statusMap = {
-        approve: 'DISETUJUI',
-        approved: 'DISETUJUI',
-        reject: 'DITOLAK',
-        rejected: 'DITOLAK',
-        postpone: 'DITUNDA',
-        postponed: 'DITUNDA',
-        transfer: 'DITRANSFER',
-        transferred: 'DITRANSFER',
-        pending: 'MENUNGGU',
-        draft: 'DRAFT'
-    };
-    const s = String(status || 'draft').toLowerCase();
-    return statusMap[s] || status?.toUpperCase() || 'DRAFT';
+    // Cek apakah semua item sudah tervalidasi
+    if (data.value && data.value.details && data.value.details.length > 0) {
+        const allValidated = data.value.details.every(item => {
+            if (!item || !item.raw) return false;
+            const raw = item.raw;
+            // Item dianggap tervalidasi jika ada salah satu status dari role manapun
+            return raw.bod_status || raw.finance_status || raw.pic_status;
+        });
+        
+        return allValidated ? 'TERVALIDASI' : 'BELUM DIVALIDASI';
+    }
+    
+    // Fallback jika tidak ada details
+    const s = String(status || '').toLowerCase();
+    if (s.includes('validat') || s === 'validated') return 'TERVALIDASI';
+    return 'BELUM DIVALIDASI';
 };
 
 const getStatusSeverity = (status) => {
+    // Cek status berdasarkan validasi item
+    if (data.value && data.value.details && data.value.details.length > 0) {
+        const allValidated = data.value.details.every(item => {
+            if (!item || !item.raw) return false;
+            const raw = item.raw;
+            return raw.bod_status || raw.finance_status || raw.pic_status;
+        });
+        
+        return allValidated ? 'success' : 'secondary';
+    }
+    
     const s = String(status || '').toLowerCase();
-    if (s.includes('approve') || s.includes('disetujui')) return 'success';
-    if (s.includes('reject') || s.includes('ditolak')) return 'danger';
-    if (s.includes('tunda') || s.includes('postpone')) return 'warn';
-    if (s.includes('transfer')) return 'info';
-    if (s.includes('pending') || s.includes('menunggu')) return 'warn';
+    if (s.includes('validat') || s === 'validated') return 'success';
     return 'secondary';
 };
-
 const getItemStatusLabel = (item) => {
     if (!item || !item.raw) return 'BELUM';
     const raw = item.raw;
