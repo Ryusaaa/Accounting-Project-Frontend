@@ -74,6 +74,13 @@
                     </template>
                 </Column>
 
+                <!-- ✅ TAMBAHAN: Status Column (Read-Only) -->
+                <Column field="status" header="Status" :sortable="true" style="min-width: 8rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <Tag :value="slotProps.data.status ? 'Aktif' : 'Nonaktif'" :severity="slotProps.data.status ? 'success' : 'danger'" />
+                    </template>
+                </Column>
+
                 <Column header="Aksi" style="min-width: 8rem; white-space: nowrap">
                     <template #body="slotProps">
                         <div class="flex gap-2">
@@ -111,6 +118,7 @@ import Dialog from 'primevue/dialog';
 import IconField from 'primevue/iconfield';
 import InputIcon from 'primevue/inputicon';
 import InputText from 'primevue/inputtext';
+import Tag from 'primevue/tag'; 
 import Toolbar from 'primevue/toolbar';
 import { useToast } from 'primevue/usetoast';
 import { ref, onMounted, watch } from 'vue';

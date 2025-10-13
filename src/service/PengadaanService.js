@@ -44,14 +44,13 @@ const makeRequest = async (url, method, payload = {}) => {
 
 export const PengadaanService = {
     // =====================================================
-    // UPDATE METHOD LIST - TAMBAHKAN PARAMETER SORTING
+    // LIST METHOD
     // =====================================================
     list(params = {}) {
         const plain = axios.create();
         const headers = { Accept: 'application/json' };
         if (SYSTEM_API_KEY) headers['X-API-KEY'] = SYSTEM_API_KEY;
         
-        // Pastikan parameter sortField dan sortOrder dikirim
         const queryParams = {
             search: params.search || '',
             page: params.page || 1,
@@ -60,7 +59,7 @@ export const PengadaanService = {
             sortOrder: params.sortOrder || -1
         };
         
-        console.log('PengadaanService.list params:', queryParams); // Untuk debugging
+        console.log('PengadaanService.list params:', queryParams);
         
         return plain.get(buildUrl('/pengadaan-barang'), { 
             params: queryParams, 
@@ -69,6 +68,9 @@ export const PengadaanService = {
         });
     },
 
+    // =====================================================
+    // GET SINGLE PENGADAAN
+    // =====================================================
     get(id) {
         const plain = axios.create();
         const headers = { Accept: 'application/json' };
@@ -76,20 +78,17 @@ export const PengadaanService = {
         return plain.get(buildUrl(`/pengadaan-barang/${id}`), { headers, withCredentials: false });
     },
 
+    // =====================================================
+    // VALIDASI KESELURUHAN (untuk approve semua item sekaligus)
+    // =====================================================
     async approve(id, payload = {}) {
-        // Call system-diantara for approval
         const approvalResponse = await makeRequest(buildUrl(`/pengadaan-barang/${id}/approve`), 'post', payload);
         
-        // If approval successful, trigger journal creation in accounting system
         if (approvalResponse.status === 200 || approvalResponse.data?.status === 200) {
             try {
-                // Get pengadaan data
                 const pengadaanData = await this.get(id);
-                
-                // Log pengadaan data for debugging
                 console.log('Pengadaan data:', pengadaanData);
                 
-                // Get kategori biaya from the first detail
                 const firstDetail = pengadaanData?.data?.details?.[0];
                 console.log('First detail:', firstDetail);
 
@@ -100,8 +99,7 @@ export const PengadaanService = {
                     throw new Error('No kategori biaya found in pengadaan details');
                 }
 
-                // Call accounting system to generate journal
-                const accountingUrl = 'http://localhost:8000/api'; // Hardcode untuk testing
+                const accountingUrl = 'http://localhost:8000/api';
                 console.log('Accounting URL:', accountingUrl);
                 
                 const plain = axios.create();
@@ -113,7 +111,6 @@ export const PengadaanService = {
                     total_amount: pengadaanData?.data?.total_keseluruhan || pengadaanData?.data?.total,
                     kategori_biaya_id: kategoriBiayaId,
                     details: pengadaanData.data.details,
-                    // Tambahkan journal entry lines berdasarkan kategori biaya
                     lines: pengadaanData.data.details.map(detail => ({
                         kategori_biaya_id: detail.raw.kategori_biaya_id,
                         amount: parseFloat(detail.raw.total),
@@ -122,10 +119,8 @@ export const PengadaanService = {
                     }))
                 };
 
-                // Log data being sent
                 console.log('Sending journal data:', journalData);
 
-                // Validate required fields before sending
                 const requiredFields = ['pengadaan_id', 'no_pengadaan', 'tanggal', 'total_amount', 'kategori_biaya_id', 'lines'];
                 const missingFields = requiredFields.filter(field => !journalData[field]);
                 
@@ -133,7 +128,6 @@ export const PengadaanService = {
                     throw new Error(`Missing required fields: ${missingFields.join(', ')}`);
                 }
 
-                // Validate each line has required fields
                 if (journalData.lines.length === 0) {
                     throw new Error('Journal must have at least one line');
                 }
@@ -162,7 +156,6 @@ export const PengadaanService = {
                 }
             } catch (error) {
                 console.error('Failed to generate journal:', error);
-                // Don't throw error here, just log it since the approval was successful
             }
         }
 
@@ -203,6 +196,32 @@ export const PengadaanService = {
         }
     },
 
+    // =====================================================
+    // VALIDASI PER ITEM (INDIVIDUAL)
+    // =====================================================
+    async approveDetail(pengadaanId, payload = {}) {
+        console.log('Approving detail item:', { pengadaanId, payload });
+        return makeRequest(buildUrl(`/pengadaan-barang/${pengadaanId}/detail/approve`), 'post', payload);
+    },
+
+    async rejectDetail(pengadaanId, payload = {}) {
+        console.log('Rejecting detail item:', { pengadaanId, payload });
+        return makeRequest(buildUrl(`/pengadaan-barang/${pengadaanId}/detail/reject`), 'post', payload);
+    },
+
+    async postponeDetail(pengadaanId, payload = {}) {
+        console.log('Postponing detail item:', { pengadaanId, payload });
+        return makeRequest(buildUrl(`/pengadaan-barang/${pengadaanId}/detail/postpone`), 'post', payload);
+    },
+
+    async transferDetail(pengadaanId, payload = {}) {
+        console.log('Transferring detail item:', { pengadaanId, payload });
+        return makeRequest(buildUrl(`/pengadaan-barang/${pengadaanId}/detail/transfer`), 'post', payload);
+    },
+
+    // =====================================================
+    // EXPORT METHODS
+    // =====================================================
     exportDetailPdf(id) {
         const plain = axios.create();
         const headers = { Accept: 'application/pdf' };
