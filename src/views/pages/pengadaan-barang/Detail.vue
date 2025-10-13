@@ -67,9 +67,9 @@
                             <div class="col-span-1 text-center">Harga Satuan</div>
                             <div class="col-span-1 text-center">Jumlah</div>
                             <div class="col-span-1 text-center">Satuan</div>
-                            <div class="col-span-2 text-right">Total Biaya</div>
-                            <div class="col-span-1 text-center">Validasi</div>
+                            <div class="col-span-1 text-right">Total Biaya</div>
                             <div class="col-span-1 text-center">Status</div>
+                            <div class="col-span-2 text-center">Aksi Validasi</div>
                         </div>
 
                         <div class="divide-y divide-gray-100 dark:divide-gray-700">
@@ -95,14 +95,55 @@
                                     <div class="col-span-1 text-center">
                                         <span class="text-gray-600 dark:text-gray-400">{{ item.satuan || '-' }}</span>
                                     </div>
-                                    <div class="col-span-2 text-right">
+                                    <div class="col-span-1 text-right">
                                         <span class="font-bold text-green-600 dark:text-green-400">{{ formatCurrency(item.total_biaya) }}</span>
                                     </div>
                                     <div class="col-span-1 text-center">
-                                        <span class="text-sm text-gray-700 dark:text-gray-300">{{ getValidationLabel(item) }}</span>
-                                    </div>
-                                    <div class="col-span-1 text-center">
                                         <Tag :value="getItemStatusLabel(item)" :severity="getItemStatusSeverity(item)" class="text-xs" />
+                                    </div>
+                                    <div class="col-span-2 text-center">
+                                        <!-- Tombol Validasi Per Item -->
+                                        <div v-if="canProcessItem(item)" class="flex gap-1 justify-center flex-wrap">
+                                            <Button 
+                                                icon="pi pi-check"
+                                                size="small"
+                                                severity="success" 
+                                                :loading="processingItemAction[idx] === 'approve'" 
+                                                @click="confirmItemAction(idx, item, 'approve')"
+                                                title="Setujui"
+                                                class="p-button-sm"
+                                            />
+                                            <Button 
+                                                icon="pi pi-times"
+                                                size="small"
+                                                severity="danger" 
+                                                :loading="processingItemAction[idx] === 'reject'" 
+                                                @click="confirmItemAction(idx, item, 'reject')"
+                                                title="Tolak"
+                                                class="p-button-sm"
+                                            />
+                                            <Button 
+                                                icon="pi pi-clock"
+                                                size="small"
+                                                severity="warn" 
+                                                :loading="processingItemAction[idx] === 'postpone'" 
+                                                @click="confirmItemAction(idx, item, 'postpone')"
+                                                title="Tunda"
+                                                class="p-button-sm btn-postpone-small"
+                                            />
+                                            <Button 
+                                                icon="pi pi-send"
+                                                size="small"
+                                                severity="info" 
+                                                :loading="processingItemAction[idx] === 'transfer'" 
+                                                @click="confirmItemAction(idx, item, 'transfer')"
+                                                title="Transfer"
+                                                class="p-button-sm"
+                                            />
+                                        </div>
+                                        <span v-else class="text-xs text-gray-500 dark:text-gray-400">
+                                            Sudah divalidasi
+                                        </span>
                                     </div>
                                 </div>
 
@@ -136,12 +177,54 @@
                                             </div>
                                         </div>
 
-                                        <div class="pt-2 border-t border-gray-200 dark:border-gray-600 flex justify-between items-center">
-                                            <div>
-                                                <div class="text-xs text-gray-500 dark:text-gray-400">Validasi</div>
-                                                <div class="font-medium">{{ getValidationLabel(item) }}</div>
+                                        <div class="pt-2 border-t border-gray-200 dark:border-gray-600">
+                                            <div class="flex justify-between items-center mb-2">
+                                                <span class="text-xs text-gray-500 dark:text-gray-400">Status</span>
+                                                <Tag :value="getItemStatusLabel(item)" :severity="getItemStatusSeverity(item)" class="text-xs" />
                                             </div>
-                                            <Tag :value="getItemStatusLabel(item)" :severity="getItemStatusSeverity(item)" class="text-xs" />
+                                            
+                                            <!-- Tombol Validasi Mobile -->
+                                            <div v-if="canProcessItem(item)" class="grid grid-cols-2 gap-2 mt-3">
+                                                <Button 
+                                                    label="Setujui"
+                                                    icon="pi pi-check"
+                                                    size="small"
+                                                    severity="success" 
+                                                    :loading="processingItemAction[idx] === 'approve'" 
+                                                    @click="confirmItemAction(idx, item, 'approve')"
+                                                    class="w-full"
+                                                />
+                                                <Button 
+                                                    label="Tolak"
+                                                    icon="pi pi-times"
+                                                    size="small"
+                                                    severity="danger" 
+                                                    :loading="processingItemAction[idx] === 'reject'" 
+                                                    @click="confirmItemAction(idx, item, 'reject')"
+                                                    class="w-full"
+                                                />
+                                                <Button 
+                                                    label="Tunda"
+                                                    icon="pi pi-clock"
+                                                    size="small"
+                                                    severity="warn" 
+                                                    :loading="processingItemAction[idx] === 'postpone'" 
+                                                    @click="confirmItemAction(idx, item, 'postpone')"
+                                                    class="w-full btn-postpone-small"
+                                                />
+                                                <Button 
+                                                    label="Transfer"
+                                                    icon="pi pi-send"
+                                                    size="small"
+                                                    severity="info" 
+                                                    :loading="processingItemAction[idx] === 'transfer'" 
+                                                    @click="confirmItemAction(idx, item, 'transfer')"
+                                                    class="w-full"
+                                                />
+                                            </div>
+                                            <div v-else class="text-center text-sm text-gray-500 dark:text-gray-400 mt-2">
+                                                Item sudah divalidasi
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -175,10 +258,8 @@
 
                 <!-- Actions -->
                 <div class="bg-white dark:bg-gray-800 dark:text-gray-100 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                    <div class="flex flex-col sm:flex-row justify-between items-center">
-                        <div class="mt-3 sm:mt-0">
-                            <Button type="button" icon="pi pi-arrow-left" label="Kembali" severity="secondary" @click="router.push({ name: 'pengadaan-barang-list' })" />
-                        </div>
+                    <div class="flex flex-col sm:flex-row justify-between items-center gap-3">
+                        <Button type="button" icon="pi pi-arrow-left" label="Kembali" severity="secondary" @click="router.push({ name: 'pengadaan-barang-list' })" />
 
                         <div class="flex flex-col sm:flex-row gap-3">
                             <Button type="button" icon="pi pi-file-excel" label="Export Excel" severity="success" @click="exportExcel(data.id)" :loading="exportLoading" />
@@ -195,6 +276,54 @@
                 </div>
             </div>
         </div>
+
+        <!-- Confirmation Dialog untuk Item -->
+        <Dialog 
+            v-model:visible="showItemConfirmDialog" 
+            :style="{ width: '450px' }" 
+            header="Konfirmasi Validasi Item" 
+            :modal="true" 
+            :closable="true"
+            :draggable="false"
+        >
+            <div class="flex items-center gap-4">
+                <i :class="getDialogIconClass(itemActionToConfirm)" />
+                <div class="flex-1">
+                    <p class="mb-2">
+                        Apakah Anda yakin ingin
+                        <strong class="text-primary">{{ getActionLabel(itemActionToConfirm) }}</strong>
+                        item berikut:
+                    </p>
+                    <p class="font-bold text-lg mb-2">
+                        {{ selectedItem?.jenis || selectedItem?.nama_biaya || '-' }}
+                    </p>
+                    <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">
+                        Total: <strong>{{ formatCurrency(selectedItem?.total_biaya || 0) }}</strong>
+                    </p>
+                    <small class="text-gray-500 dark:text-gray-400">
+                        <i class="pi pi-info-circle mr-1"></i>
+                        Tindakan ini akan memvalidasi item dan tidak dapat dibatalkan.
+                    </small>
+                </div>
+            </div>
+            <template #footer>
+                <Button 
+                    label="Batal" 
+                    icon="pi pi-times" 
+                    text 
+                    @click="closeItemConfirmDialog"
+                    severity="secondary"
+                />
+                <Button 
+                    :label="`Ya, ${getActionLabel(itemActionToConfirm)}`" 
+                    icon="pi pi-check" 
+                    :severity="getActionSeverity(itemActionToConfirm)" 
+                    :class="itemActionToConfirm === 'postpone' ? 'btn-confirm-postpone' : ''"
+                    @click="onConfirmItemAction"
+                    autofocus
+                />
+            </template>
+        </Dialog>
     </div>
 </template>
 
@@ -202,6 +331,7 @@
 import { useLayout } from '@/layout/composables/layout';
 import { PengadaanService } from '@/service/PengadaanService';
 import Button from 'primevue/button';
+import Dialog from 'primevue/dialog';
 import Tag from 'primevue/tag';
 import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, ref } from 'vue';
@@ -214,6 +344,13 @@ const id = route.params?.id;
 const errorMessage = ref('');
 const data = ref(null);
 const exportLoading = ref(false);
+const processingItemAction = ref({});
+
+// Dialog state untuk item
+const showItemConfirmDialog = ref(false);
+const itemActionToConfirm = ref('');
+const selectedItemIndex = ref(null);
+const selectedItem = ref(null);
 
 const { isDarkTheme } = useLayout();
 const isDark = computed(() => isDarkTheme.value);
@@ -240,7 +377,9 @@ const getStatusLabel = (status) => {
         reject: 'DITOLAK',
         rejected: 'DITOLAK',
         postpone: 'DITUNDA',
+        postponed: 'DITUNDA',
         transfer: 'DITRANSFER',
+        transferred: 'DITRANSFER',
         pending: 'MENUNGGU',
         draft: 'DRAFT'
     };
@@ -256,15 +395,6 @@ const getStatusSeverity = (status) => {
     if (s.includes('transfer')) return 'info';
     if (s.includes('pending') || s.includes('menunggu')) return 'warn';
     return 'secondary';
-};
-
-const getValidationLabel = (item) => {
-    if (!item || !item.raw) return 'Belum';
-    const raw = item.raw;
-    if (raw.bod_id) return 'BOD';
-    if (raw.finance_id) return 'FINANCE';
-    if (raw.pic_id) return 'PIC';
-    return 'Belum';
 };
 
 const getItemStatusLabel = (item) => {
@@ -304,6 +434,151 @@ const getItemStatusSeverity = (item) => {
 const computeTotal = () => {
     if (!data.value || !data.value.details) return 0;
     return data.value.details.reduce((sum, it) => sum + (Number(it.total_biaya) || 0), 0);
+};
+
+const canProcessItem = (item) => {
+    if (!item || !item.raw) return false;
+    
+    const raw = item.raw;
+    const statusLabel = getItemStatusLabel(item);
+    
+    // Jika sudah ada status (selain BELUM), berarti sudah divalidasi
+    if (statusLabel !== 'BELUM') return false;
+    
+    // Cek apakah sudah ada validasi dari salah satu role
+    if (raw.bod_status || raw.finance_status || raw.pic_status) return false;
+    
+    return true;
+};
+
+const getActionLabel = (action) => {
+    const actionMap = {
+        approve: 'menyetujui',
+        reject: 'menolak',
+        postpone: 'menunda',
+        transfer: 'mentransfer'
+    };
+    return actionMap[action] || action;
+};
+
+const getActionSeverity = (action) => {
+    const severityMap = {
+        approve: 'success',
+        reject: 'danger',
+        postpone: 'warn',
+        transfer: 'info'
+    };
+    return severityMap[action] || 'secondary';
+};
+
+const getDialogIconClass = (action) => {
+    switch(action) {
+        case 'approve':
+            return 'pi pi-check-circle text-4xl text-green-500';
+        case 'reject':
+            return 'pi pi-times-circle text-4xl text-red-500';
+        case 'postpone':
+            return 'pi pi-clock text-4xl text-yellow-500';
+        case 'transfer':
+            return 'pi pi-send text-4xl text-blue-500';
+        default:
+            return 'pi pi-exclamation-triangle text-4xl text-orange-500';
+    }
+};
+
+const confirmItemAction = (index, item, action) => {
+    selectedItemIndex.value = index;
+    selectedItem.value = item;
+    itemActionToConfirm.value = action;
+    showItemConfirmDialog.value = true;
+};
+
+const closeItemConfirmDialog = () => {
+    showItemConfirmDialog.value = false;
+    itemActionToConfirm.value = '';
+    selectedItemIndex.value = null;
+    selectedItem.value = null;
+};
+
+// ✅ PERBAIKAN: Method untuk validasi PER ITEM (bukan keseluruhan)
+const handleItemAction = async (index, item, action) => {
+    if (!item || !item.raw || !item.raw.id) {
+        toast.add({ 
+            severity: 'warn', 
+            summary: 'Peringatan', 
+            detail: 'Data item tidak valid', 
+            life: 3000 
+        });
+        return;
+    }
+
+    processingItemAction.value[index] = action;
+
+    try {
+        let response;
+        const payload = { 
+            user_id: 28,
+            detail_id: item.raw.id // ID dari detail item
+        };
+
+        console.log(`Processing ${action} for item ID:`, item.raw.id);
+
+        // ✅ GUNAKAN method Detail untuk validasi per item
+        switch (action) {
+            case 'approve':
+                response = await PengadaanService.approveDetail(data.value.id, payload);
+                break;
+            case 'reject':
+                response = await PengadaanService.rejectDetail(data.value.id, payload);
+                break;
+            case 'postpone':
+                response = await PengadaanService.postponeDetail(data.value.id, payload);
+                break;
+            case 'transfer':
+                response = await PengadaanService.transferDetail(data.value.id, payload);
+                break;
+            default:
+                throw new Error('Invalid action');
+        }
+
+        if (response?.data?.status === 200 || response?.status === 200) {
+            toast.add({
+                severity: 'success',
+                summary: 'Sukses',
+                detail: `Item berhasil ${getActionLabel(action)}`,
+                life: 3000
+            });
+
+            // Reload data setelah 1 detik
+            setTimeout(() => loadData(), 1000);
+        } else {
+            throw new Error('Unexpected response');
+        }
+    } catch (err) {
+        console.error(`${action} item error:`, err);
+        
+        // Tampilkan error lebih detail
+        const errorMessage = err.response?.data?.message 
+            || err.response?.data?.error
+            || err.message 
+            || `Gagal ${getActionLabel(action)} item`;
+            
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: errorMessage,
+            life: 5000
+        });
+    } finally {
+        delete processingItemAction.value[index];
+    }
+};
+
+const onConfirmItemAction = () => {
+    if (itemActionToConfirm.value && selectedItemIndex.value !== null && selectedItem.value) {
+        handleItemAction(selectedItemIndex.value, selectedItem.value, itemActionToConfirm.value);
+    }
+    closeItemConfirmDialog();
 };
 
 const loadData = async () => {
@@ -384,5 +659,53 @@ onMounted(() => {
         font-size: 0.875rem;
         padding: 0.5rem;
     }
+}
+
+/* Custom styling untuk tombol Tunda dengan warna kuning */
+.btn-postpone-small {
+    background-color: #f59e0b !important;
+    border-color: #f59e0b !important;
+    color: white !important;
+}
+
+.btn-postpone-small:hover {
+    background-color: #d97706 !important;
+    border-color: #d97706 !important;
+}
+
+.btn-postpone-small:active,
+.btn-postpone-small:focus {
+    background-color: #b45309 !important;
+    border-color: #b45309 !important;
+    box-shadow: 0 0 0 0.2rem rgba(245, 158, 11, 0.5) !important;
+}
+
+/* Custom styling untuk tombol konfirmasi Tunda di dialog */
+.btn-confirm-postpone {
+    background-color: #f59e0b !important;
+    border-color: #f59e0b !important;
+    color: white !important;
+}
+
+.btn-confirm-postpone:hover {
+    background-color: #d97706 !important;
+    border-color: #d97706 !important;
+}
+
+.btn-confirm-postpone:active,
+.btn-confirm-postpone:focus {
+    background-color: #b45309 !important;
+    border-color: #b45309 !important;
+    box-shadow: 0 0 0 0.2rem rgba(245, 158, 11, 0.5) !important;
+}
+
+/* Styling untuk tombol kecil */
+:deep(.p-button-sm) {
+    padding: 0.375rem 0.75rem;
+    font-size: 0.875rem;
+}
+
+:deep(.p-button-sm .p-button-icon) {
+    font-size: 0.875rem;
 }
 </style>
