@@ -8,7 +8,7 @@ import Dialog from 'primevue/dialog';
 import Dropdown from 'primevue/dropdown';
 import InputText from 'primevue/inputtext';
 import { useToast } from 'primevue/usetoast';
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import * as yup from 'yup';
 
@@ -84,26 +84,69 @@ const removeConfigCoa = (index) => {
 
 const onRowsPerPageChange = () => {
     coaPage.value = 0; // Reset to first page
-    fetchCoaList(0, coaSearch.value);
 };
 
-const fetchCoaList = async (page = 0, search = '') => {
+// All COA data
+const allCoaList = ref([]);
+
+// Computed property for filtered and sorted data
+const filteredAndSortedCoa = computed(() => {
+    let result = [...allCoaList.value];
+
+    // Apply search filter
+    if (coaSearch.value) {
+        const searchLower = coaSearch.value.toLowerCase();
+        result = result.filter((coa) => coa.code.toLowerCase().includes(searchLower) || coa.name.toLowerCase().includes(searchLower));
+    }
+
+    // Apply sorting
+    if (sortField.value) {
+        result.sort((a, b) => {
+            let aVal = a[sortField.value];
+            let bVal = b[sortField.value];
+
+            // Natural sort for code field
+            if (sortField.value === 'code') {
+                return sortOrder.value === 1 ? aVal.localeCompare(bVal, undefined, { numeric: true }) : bVal.localeCompare(aVal, undefined, { numeric: true });
+            }
+
+            // Regular sort for other fields
+            return sortOrder.value === 1 ? (aVal > bVal ? 1 : -1) : aVal < bVal ? 1 : -1;
+        });
+    }
+
+    return result;
+});
+
+// Computed property for total records
+const totalRecords = computed(() => filteredAndSortedCoa.value.length);
+
+// Computed property for pagination state
+const paginationState = computed(() => {
+    const first = coaPage.value * rowsPerPage.value;
+    return {
+        first,
+        rows: rowsPerPage.value,
+        page: coaPage.value,
+        pageCount: Math.ceil(totalRecords.value / rowsPerPage.value)
+    };
+});
+
+const fetchCoaList = async () => {
     coaLoading.value = true;
     try {
-        const response = await apiClient.get('/config-jurnal-moduls/accounts/list', {
-            params: {
-                search: search,
-                page: page + 1,
-                per_page: rowsPerPage.value,
-                sort_by: 'code',
-                sort_desc: sortOrder.value === -1
-            }
-        });
-        coaList.value = response.data.data || [];
-        coaTotal.value = response.data.total || coaList.value.length;
+        const response = await apiClient.get('/config-jurnal-moduls/accounts/list');
+        allCoaList.value = response.data.data || [];
+        selectedCoa.value = null;
     } catch (e) {
-        coaList.value = [];
-        coaTotal.value = 0;
+        console.error('Error fetching COA list:', e);
+        allCoaList.value = [];
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Gagal memuat daftar COA',
+            life: 3000
+        });
     } finally {
         coaLoading.value = false;
     }
@@ -111,13 +154,19 @@ const fetchCoaList = async (page = 0, search = '') => {
 
 const onCoaPage = (event) => {
     coaPage.value = event.page;
-    fetchCoaList(coaPage.value, coaSearch.value);
+    rowsPerPage.value = event.rows;
+    console.log('Page changed:', {
+        page: event.page,
+        rows: event.rows,
+        first: event.first,
+        totalRecords: totalRecords.value
+    });
 };
 
 const onSort = (event) => {
     sortField.value = event.sortField;
     sortOrder.value = event.sortOrder;
-    fetchCoaList(coaPage.value, coaSearch.value);
+    coaPage.value = 0; // Reset to first page when sorting
 };
 
 const onRowSelect = (event) => {
@@ -152,9 +201,8 @@ const confirmCoa = () => {
 };
 
 // Watch untuk search
-watch(coaSearch, (val) => {
+watch(coaSearch, () => {
     coaPage.value = 0; // Reset ke halaman pertama saat search
-    fetchCoaList(coaPage.value, val);
 });
 
 /* =======================
@@ -576,13 +624,14 @@ onMounted(() => {
                     </div>
 
                     <DataTable
-                        :value="coaList"
+                        :value="filteredAndSortedCoa"
                         :paginator="true"
                         :rows="rowsPerPage"
-                        :totalRecords="coaTotal"
                         :loading="coaLoading"
                         @page="onCoaPage"
-                        :lazy="true"
+                        :lazy="false"
+                        :first="paginationState.first"
+                        :totalRecords="totalRecords"
                         selectionMode="single"
                         v-model:selection="selectedCoa"
                         :rowClass="getRowClass"
@@ -590,6 +639,8 @@ onMounted(() => {
                         :sortField="sortField"
                         :sortOrder="sortOrder"
                         @sort="onSort"
+                        :paginator-template="'FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport'"
+                        :current-page-report-template="`Showing ${paginationState.first + 1} to ${Math.min(paginationState.first + paginationState.rows, totalRecords)} of ${totalRecords} entries`"
                     >
                         <Column field="no" header="No." style="width: 80px">
                             <template #body="slotProps">
