@@ -202,7 +202,65 @@ export const PengadaanService = {
     // =====================================================
     async approveDetail(pengadaanId, payload = {}) {
         console.log('Approving detail item:', { pengadaanId, payload });
-        return makeRequest(buildUrl(`/pengadaan-barang/${pengadaanId}/detail/approve`), 'post', payload);
+        const approvalResponse = await makeRequest(buildUrl(`/pengadaan-barang/${pengadaanId}/detail/approve`), 'post', payload);
+
+        if (approvalResponse.status === 200 || approvalResponse.data?.status === 200) {
+            try {
+                const pengadaanData = await this.get(pengadaanId);
+                console.log('Pengadaan data after approval:', pengadaanData);
+
+                const firstDetail = pengadaanData?.data?.details?.[0];
+                console.log('First detail:', firstDetail);
+
+                const kategoriBiayaId = firstDetail?.raw?.kategori_biaya_id;
+                if (!kategoriBiayaId) {
+                    throw new Error('No kategori biaya found in pengadaan details');
+                }
+
+                const accountingUrl = import.meta.env.VITE_API_ACCOUNTING_URL || 'http://localhost:8000/api';
+                // Find the specific detail being approved
+                const approvedDetail = pengadaanData.data.details.find(
+                    detail => detail.id === payload.detail_id
+                );
+
+                if (!approvedDetail) {
+                    throw new Error('Approved detail not found');
+                }
+
+                const journalResponse = await axios.post(
+                    `${accountingUrl}/pengadaan-barang/${pengadaanId}/detail/generate-journal`,
+                    {
+                        pengadaan_id: pengadaanId,
+                        no_pengadaan: pengadaanData.data.no_pengadaan,
+                        tanggal: pengadaanData.data.tanggal,
+                        total_amount: parseFloat(approvedDetail.raw?.total || 0),
+                        details: [{
+                            raw: {
+                                kategori_biaya_id: approvedDetail.raw?.kategori_biaya_id,
+                                total: parseFloat(approvedDetail.raw?.total || 0),
+                                kategori_biaya_name: approvedDetail.raw?.kategori_biaya_name || '',
+                                jenis_deskripsi: approvedDetail.raw?.jenis_deskripsi || ''
+                            }
+                        }]
+                    },
+                    {
+                        headers: {
+                            Accept: 'application/json',
+                            'Content-Type': 'application/json'
+                        }
+                    }
+                );
+
+                console.log('Journal generation response:', journalResponse);
+                return approvalResponse;
+
+            } catch (error) {
+                console.error('Failed to generate journal after approval:', error);
+                return approvalResponse;
+            }
+        }
+
+        return approvalResponse;
     },
 
     async rejectDetail(pengadaanId, payload = {}) {
