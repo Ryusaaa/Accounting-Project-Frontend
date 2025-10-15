@@ -149,12 +149,12 @@ const getTagProps = (row) => {
 
 const getTujuanUtama = (row) => {
     if (!row) return '-';
-    
+
     const tujuanName = getValue(row, ['tujuan_pengadaan_name', 'tujuan.name']);
     if (tujuanName && tujuanName !== '-') {
         return tujuanName;
     }
-    
+
     if (row.tujuan_pengadaan_id === 0 || row.tujuan_pengadaan_id === '0' || row.tujuan_pengadaan_id === null) {
         const customTujuan = getValue(row, ['tujuan_pengadaan', 'tujuan', 'purpose']);
         if (customTujuan && customTujuan !== '-') {
@@ -162,12 +162,12 @@ const getTujuanUtama = (row) => {
         }
         return 'Lain-lain';
     }
-    
+
     const customTujuan = getValue(row, ['tujuan_pengadaan', 'tujuan', 'purpose']);
     if (customTujuan && customTujuan !== '-') {
         return `Lain-lain: ${customTujuan}`;
     }
-    
+
     return '-';
 };
 
@@ -197,6 +197,7 @@ onMounted(() => {
                 :rows="pagination.rows"
                 :first="pagination.page * pagination.rows"
                 paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
+                currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} penggantian"
                 :rowsPerPageOptions="[5, 10, 25]"
                 @page="onPageChange"
                 @sort="onSort"
@@ -277,15 +278,7 @@ onMounted(() => {
                 <Column header="Aksi" style="min-width: 5rem" frozen alignFrozen="right">
                     <template #body="slotProps">
                         <div class="flex gap-2 justify-center">
-                            <Button 
-                                icon="pi pi-eye" 
-                                outlined 
-                                rounded 
-                                severity="info" 
-                                size="small" 
-                                title="Lihat Detail & Validasi" 
-                                @click="viewDetail(slotProps.data)"
-                            />
+                            <Button icon="pi pi-eye" outlined rounded severity="info" size="small" title="Lihat Detail & Validasi" @click="viewDetail(slotProps.data)" />
                         </div>
                     </template>
                 </Column>

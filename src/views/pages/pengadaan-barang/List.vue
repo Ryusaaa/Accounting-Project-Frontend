@@ -1,7 +1,7 @@
 <script setup>
+import { PengadaanService } from '@/service/PengadaanService';
 import IconField from 'primevue/iconfield';
 import InputIcon from 'primevue/inputicon';
-import { PengadaanService } from '@/service/PengadaanService';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
@@ -139,13 +139,13 @@ const getTagProps = (row) => {
 
 const getTujuanUtama = (row) => {
     if (!row) return '-';
-    
+
     // Cek apakah ada tujuan_pengadaan_name dari master data
     const tujuanName = getValue(row, ['tujuan_pengadaan_name', 'tujuan.name']);
     if (tujuanName && tujuanName !== '-') {
         return tujuanName;
     }
-    
+
     // Cek apakah ada tujuan_pengadaan_id = 0 atau null (artinya lain-lain)
     if (row.tujuan_pengadaan_id === 0 || row.tujuan_pengadaan_id === '0' || row.tujuan_pengadaan_id === null) {
         // Cek apakah ada custom text
@@ -155,13 +155,13 @@ const getTujuanUtama = (row) => {
         }
         return 'Lain-lain';
     }
-    
+
     // Jika tidak ada tujuan_pengadaan_id tapi ada text custom
     const customTujuan = getValue(row, ['tujuan_pengadaan', 'tujuan', 'purpose']);
     if (customTujuan && customTujuan !== '-') {
         return `Lain-lain: ${customTujuan}`;
     }
-    
+
     return '-';
 };
 
@@ -190,6 +190,7 @@ onMounted(() => {
                 :paginator="true"
                 :rows="10"
                 paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
+                currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} pengadaan barang"
                 :rowsPerPageOptions="[5, 10, 25]"
                 @page="onPageChange"
                 @sort="onSort"
