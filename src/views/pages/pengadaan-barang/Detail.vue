@@ -261,10 +261,10 @@
                     <div class="flex flex-col sm:flex-row justify-between items-center gap-3">
                         <Button type="button" icon="pi pi-arrow-left" label="Kembali" severity="secondary" @click="router.push({ name: 'pengadaan-barang-list' })" />
 
-                        <div class="flex flex-col sm:flex-row gap-3">
+                        <!-- <div class="flex flex-col sm:flex-row gap-3">
                             <Button type="button" icon="pi pi-file-excel" label="Export Excel" severity="success" @click="exportExcel(data.id)" :loading="exportLoading" />
                             <Button type="button" icon="pi pi-file-pdf" label="Export PDF" severity="danger" @click="exportPDF(data.id)" :loading="exportLoading" />
-                        </div>
+                        </div> -->
                     </div>
                 </div>
             </div>
@@ -600,55 +600,55 @@ const loadData = async () => {
     }
 };
 
-const exportPDF = async (id) => {
-    try {
-        exportLoading.value = true;
-        const response = await PengadaanService.exportPdf(id);
+// const exportPDF = async (id) => {
+//     try {
+//         exportLoading.value = true;
+//         const response = await PengadaanService.exportPdf(id);
 
-        const blob = new Blob([response.data || response], { type: 'application/pdf' });
-        const fileURL = window.URL.createObjectURL(blob);
-        const sanitized = (data.value.no_pengadaan || `pengadaan-${id}`).replace(/[/\\:*?"<>|]/g, '-');
-        const link = document.createElement('a');
-        link.href = fileURL;
-        link.download = `pengadaan-${sanitized}.pdf`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        window.URL.revokeObjectURL(fileURL);
+//         const blob = new Blob([response.data || response], { type: 'application/pdf' });
+//         const fileURL = window.URL.createObjectURL(blob);
+//         const sanitized = (data.value.no_pengadaan || `pengadaan-${id}`).replace(/[/\\:*?"<>|]/g, '-');
+//         const link = document.createElement('a');
+//         link.href = fileURL;
+//         link.download = `pengadaan-${sanitized}.pdf`;
+//         document.body.appendChild(link);
+//         link.click();
+//         document.body.removeChild(link);
+//         window.URL.revokeObjectURL(fileURL);
 
-        toast.add({ severity: 'success', summary: 'Berhasil', detail: 'PDF berhasil di-export', life: 3000 });
-    } catch (error) {
-        console.error('Error exporting PDF:', error);
-        toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal mengexport PDF', life: 5000 });
-    } finally {
-        exportLoading.value = false;
-    }
-};
+//         toast.add({ severity: 'success', summary: 'Berhasil', detail: 'PDF berhasil di-export', life: 3000 });
+//     } catch (error) {
+//         console.error('Error exporting PDF:', error);
+//         toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal mengexport PDF', life: 5000 });
+//     } finally {
+//         exportLoading.value = false;
+//     }
+// };
 
-const exportExcel = async (id) => {
-    try {
-        exportLoading.value = true;
-        const response = await PengadaanService.exportExcel(id);
+// const exportExcel = async (id) => {
+//     try {
+//         exportLoading.value = true;
+//         const response = await PengadaanService.exportExcel(id);
 
-        const blob = new Blob([response.data || response], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-        const fileURL = window.URL.createObjectURL(blob);
-        const sanitized = (data.value.no_pengadaan || `pengadaan-${id}`).replace(/[/\\:*?"<>|]/g, '-');
-        const link = document.createElement('a');
-        link.href = fileURL;
-        link.download = `pengadaan-${sanitized}.xlsx`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        window.URL.revokeObjectURL(fileURL);
+//         const blob = new Blob([response.data || response], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+//         const fileURL = window.URL.createObjectURL(blob);
+//         const sanitized = (data.value.no_pengadaan || `pengadaan-${id}`).replace(/[/\\:*?"<>|]/g, '-');
+//         const link = document.createElement('a');
+//         link.href = fileURL;
+//         link.download = `pengadaan-${sanitized}.xlsx`;
+//         document.body.appendChild(link);
+//         link.click();
+//         document.body.removeChild(link);
+//         window.URL.revokeObjectURL(fileURL);
 
-        toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Excel berhasil di-export', life: 3000 });
-    } catch (error) {
-        console.error('Error exporting Excel:', error);
-        toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal mengexport Excel', life: 5000 });
-    } finally {
-        exportLoading.value = false;
-    }
-};
+//         toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Excel berhasil di-export', life: 3000 });
+//     } catch (error) {
+//         console.error('Error exporting Excel:', error);
+//         toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal mengexport Excel', life: 5000 });
+//     } finally {
+//         exportLoading.value = false;
+//     }
+// };
 
 onMounted(() => {
     loadData();

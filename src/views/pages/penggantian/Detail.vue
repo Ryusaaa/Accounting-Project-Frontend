@@ -1,4 +1,3 @@
-<!-- Detail.vue (Updated for Direct Image Path) -->
 <template>
     <div class="min-h-screen bg-gray-50 dark:bg-gray-900 p-4 md:p-6">
         <div class="max-w-6xl mx-auto">
@@ -9,7 +8,7 @@
                         <h1 class="text-2xl font-semibold text-gray-900 dark:text-white mb-1">Detail Penggantian</h1>
                         <p class="text-gray-600 dark:text-gray-300">Informasi lengkap penggantian biaya</p>
                     </div>
-                    <Tag :value="String(data?.status || 'DRAFT').toUpperCase()" :severity="getStatusSeverity(data?.status)" />
+                    <Tag :value="getStatusLabel(data?.status || 'DRAFT')" :severity="getStatusSeverity(data?.status)" />
                 </div>
             </div>
 
@@ -53,7 +52,7 @@
                         </div>
 
                         <div class="space-y-2 col-span-1 md:col-span-2 lg:col-span-3">
-                            <label class="text-sm font-medium text-gray-600 dark:text-gray-300">Keterangan Tujuan &amp; Sifat</label>
+                            <label class="text-sm font-medium text-gray-600 dark:text-gray-300">Keterangan Tujuan</label>
                             <div class="text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-800 p-3 rounded-md border border-gray-200 dark:border-gray-700">
                                 {{ data.tujuan_pengadaan || data.keterangan_tujuan || data.tujuan || '-' }}
                             </div>
@@ -67,77 +66,93 @@
                         <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-100">Detail Pengeluaran Biaya</h2>
                     </div>
 
-                    <div class="overflow-x-auto">
-                        <!-- Desktop Header (match Pengadaan colors: green) -->
-                        <div class="hidden lg:grid lg:grid-cols-12 bg-gradient-to-r from-green-600 to-green-700 text-white px-6 py-4 font-semibold text-sm tracking-wide dark:from-green-700 dark:to-green-800">
-                            <div class="col-span-1 text-center">No.</div>
-                            <div class="col-span-2">Kategori Biaya</div>
-                            <div class="col-span-2">Jenis &amp; Deskripsi</div>
-                            <div class="col-span-1 text-center">Harga Satuan</div>
-                            <div class="col-span-1 text-center">Jumlah</div>
-                            <div class="col-span-1 text-center">Satuan</div>
-                            <div class="col-span-1 text-center">Tanggal Bon</div>
-                            <div class="col-span-1 text-center">Bukti</div>
-                            <div class="col-span-1 text-center">Total Biaya</div>
-                            <div class="col-span-1 text-center">Validasi</div>
-                            <div class="col-span-1 text-center">Status</div>
-                        </div>
-
-                        <!-- Table Body -->
-                        <div class="divide-y divide-gray-100 dark:divide-gray-700">
-                            <div v-for="(item, idx) in data.penggantian_detail || data.details || []" :key="idx" class="transition-all duration-200 hover:bg-green-50 dark:hover:bg-gray-700 group">
-                                <!-- Desktop Layout (12 cols: include Bukti, Validasi, Status) -->
-                                <div class="hidden lg:grid lg:grid-cols-12 px-6 py-4 items-center">
-                                    <div class="col-span-1 text-center font-medium text-gray-700 dark:text-gray-300">
+                    <div class="overflow-x-auto scrollbar-custom">
+                        <!-- Desktop Table with Scroll -->
+                        <table class="hidden lg:table min-w-full">
+                            <thead class="bg-gradient-to-r from-green-600 to-green-700 text-white dark:from-green-700 dark:to-green-800 sticky top-0 z-10">
+                                <tr>
+                                    <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 60px">No.</th>
+                                    <th class="px-4 py-4 text-left font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 150px">Kategori Biaya</th>
+                                    <th class="px-4 py-4 text-left font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 200px">Jenis & Deskripsi</th>
+                                    <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 120px">Harga Satuan</th>
+                                    <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 80px">Jumlah</th>
+                                    <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 80px">Satuan</th>
+                                    <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 120px">Tanggal Bon</th>
+                                    <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 80px">Bukti</th>
+                                    <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 120px">Total Biaya</th>
+                                    <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 120px">Status</th>
+                                    <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 200px">Aksi Validasi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+                                <tr v-for="(item, idx) in data.penggantian_detail || data.details || []" :key="idx" class="transition-all duration-200 hover:bg-green-50 dark:hover:bg-gray-700">
+                                    <td class="px-4 py-4 text-center font-medium text-gray-700 dark:text-gray-300">
                                         {{ idx + 1 }}
-                                    </div>
-                                    <div class="col-span-2">
+                                    </td>
+                                    <td class="px-4 py-4">
                                         <span class="font-medium text-gray-900 dark:text-gray-100">{{ item.nama_kategori_biaya || item.kategori || item.kategori_biaya || '-' }}</span>
-                                    </div>
-                                    <div class="col-span-2">
+                                    </td>
+                                    <td class="px-4 py-4">
                                         <div class="space-y-1">
                                             <div class="font-semibold text-gray-900 dark:text-gray-100">
                                                 {{ item.jenis || item.nama_biaya || item.jenis_deskripsi || '-' }}
                                             </div>
                                             <div class="text-sm text-gray-500 dark:text-gray-400 leading-tight">
-                                                {{ item.deskripsi || item.keterangan || '-' }}
+                                                {{ item.deskripsi || item.keterangan || item.hasil || '-' }}
                                             </div>
                                         </div>
-                                    </div>
-                                    <div class="col-span-1 text-center">
+                                    </td>
+                                    <td class="px-4 py-4 text-center">
                                         <span class="font-medium text-gray-900 dark:text-gray-100">{{ formatCurrency(item.harga_satuan || item.harga || 0) }}</span>
-                                    </div>
-                                    <div class="col-span-1 text-center">
+                                    </td>
+                                    <td class="px-4 py-4 text-center">
                                         <span class="font-medium text-blue-600 dark:text-blue-400">{{ item.jumlah || item.qty || '-' }}</span>
-                                    </div>
-                                    <div class="col-span-1 text-center">
+                                    </td>
+                                    <td class="px-4 py-4 text-center">
                                         <span class="text-gray-600 dark:text-gray-400">{{ item.satuan || '-' }}</span>
-                                    </div>
-                                    <div class="col-span-1 text-center">
+                                    </td>
+                                    <td class="px-4 py-4 text-center">
                                         <span class="text-sm text-gray-600 dark:text-gray-400">{{ formatDate(item.tanggal_bon || item.tgl_bon || item.tanggal) }}</span>
-                                    </div>
-                                    <div class="col-span-1 text-center">
-                                        <div>
-                                            <Button v-if="item.foto_bukti || item.bukti || item.image" icon="pi pi-image" text @click="showImagePreview(formatImageUrl(item.foto_bukti || item.bukti || item.image))" />
-                                            <span v-else class="text-sm text-gray-500 dark:text-gray-400">-</span>
+                                    </td>
+                                    <td class="px-4 py-4 text-center">
+                                        <Button v-if="item.foto_bukti || item.bukti || item.image" icon="pi pi-image" text size="small" @click="showImagePreview(formatImageUrl(item.foto_bukti || item.bukti || item.image))" />
+                                        <span v-else class="text-sm text-gray-500 dark:text-gray-400">-</span>
+                                    </td>
+                                    <td class="px-4 py-4 text-center">
+                                        <span class="font-bold text-green-600 dark:text-green-400">{{ formatCurrency(item.total_biaya || item.total || (item.harga_satuan || item.harga || 0) * (item.jumlah || 0)) }}</span>
+                                    </td>
+                                    <td class="px-4 py-4 text-center">
+                                        <Tag :value="getItemStatusLabel(item)" :severity="getItemStatusSeverity(item)" class="text-xs" />
+                                    </td>
+                                    <td class="px-4 py-4 text-center">
+                                        <!-- Tombol Validasi Per Item -->
+                                        <div v-if="canProcessItem(item)" class="flex gap-1 justify-center flex-wrap">
+                                            <Button icon="pi pi-check" size="small" severity="success" :loading="processingItemAction[idx] === 'approve'" @click="confirmItemAction(idx, item, 'approve')" title="Setujui" class="p-button-sm" />
+                                            <Button icon="pi pi-times" size="small" severity="danger" :loading="processingItemAction[idx] === 'reject'" @click="confirmItemAction(idx, item, 'reject')" title="Tolak" class="p-button-sm" />
+                                            <Button
+                                                icon="pi pi-clock"
+                                                size="small"
+                                                severity="warn"
+                                                :loading="processingItemAction[idx] === 'postpone'"
+                                                @click="confirmItemAction(idx, item, 'postpone')"
+                                                title="Tunda"
+                                                class="p-button-sm btn-postpone-small"
+                                            />
+                                            <Button icon="pi pi-send" size="small" severity="info" :loading="processingItemAction[idx] === 'transfer'" @click="confirmItemAction(idx, item, 'transfer')" title="Transfer" class="p-button-sm" />
                                         </div>
-                                    </div>
-                                    <div class="col-span-1 text-center">
-                                        <span class="font-bold text-green-600 dark:text-green-400">{{ formatCurrency(item.total_biaya || item.total || item.harga_satuan * (item.jumlah || 0) || 0) }}</span>
-                                    </div>
-                                    <div class="col-span-1 text-center">
-                                        <span class="text-sm text-gray-700 dark:text-gray-300">{{ getValidationLabel(item) }}</span>
-                                    </div>
-                                    <div class="col-span-1 text-center">
-                                        <Tag :value="String(getStatusValue(item)).toUpperCase()" :severity="getStatusSeverity(getStatusValue(item))" />
-                                    </div>
-                                </div>
-
+                                        <span v-else class="text-xs text-gray-500 dark:text-gray-400">Sudah divalidasi</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <!-- Mobile Layout -->
+                        <div class="lg:hidden divide-y divide-gray-100 dark:divide-gray-700">
+                            <div v-for="(item, idx) in data.penggantian_detail || data.details || []" :key="idx" class="p-4 space-y-3">
                                 <!-- Mobile Layout -->
                                 <div class="lg:hidden p-4 space-y-3">
                                     <div class="flex justify-between items-start">
                                         <span class="bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200 px-3 py-1 rounded-full text-sm font-medium">#{{ idx + 1 }}</span>
-                                        <span class="font-bold text-green-600 dark:text-green-400">{{ formatCurrency(item.total_biaya || item.total || item.harga_satuan * (item.jumlah || 0) || 0) }}</span>
+                                        <span class="font-bold text-green-600 dark:text-green-400">{{ formatCurrency(item.total_biaya || item.total || (item.harga_satuan || item.harga || 0) * (item.jumlah || 0)) }}</span>
                                     </div>
 
                                     <div class="space-y-2">
@@ -149,12 +164,12 @@
                                         </div>
 
                                         <div>
-                                            <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Jenis &amp; Deskripsi</span>
+                                            <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Jenis & Deskripsi</span>
                                             <div class="font-semibold text-gray-900 dark:text-gray-100">
-                                                {{ item.jenis || item.nama_biaya || '-' }}
+                                                {{ item.jenis || item.nama_biaya || item.jenis_deskripsi || '-' }}
                                             </div>
                                             <div class="text-sm text-gray-500 dark:text-gray-400">
-                                                {{ item.deskripsi || item.keterangan || '-' }}
+                                                {{ item.deskripsi || item.keterangan || item.hasil || '-' }}
                                             </div>
                                         </div>
 
@@ -180,8 +195,7 @@
                                                     </div>
                                                 </div>
                                                 <div class="text-right">
-                                                    <div class="text-xs text-gray-500 dark:text-gray-400">Validasi</div>
-                                                    <div class="font-medium">{{ getValidationLabel(item) }}</div>
+                                                    <Tag :value="getItemStatusLabel(item)" :severity="getItemStatusSeverity(item)" class="text-xs" />
                                                 </div>
                                             </div>
                                             <div class="mt-3 flex items-center justify-between">
@@ -195,10 +209,24 @@
                                                         @click="showImagePreview(formatImageUrl(item.foto_bukti || item.bukti || item.image))"
                                                     />
                                                 </div>
-                                                <div>
-                                                    <Tag :value="String(getStatusValue(item)).toUpperCase()" :severity="getStatusSeverity(getStatusValue(item))" />
-                                                </div>
                                             </div>
+
+                                            <!-- Tombol Validasi Mobile -->
+                                            <div v-if="canProcessItem(item)" class="grid grid-cols-2 gap-2 mt-3">
+                                                <Button label="Setujui" icon="pi pi-check" size="small" severity="success" :loading="processingItemAction[idx] === 'approve'" @click="confirmItemAction(idx, item, 'approve')" class="w-full" />
+                                                <Button label="Tolak" icon="pi pi-times" size="small" severity="danger" :loading="processingItemAction[idx] === 'reject'" @click="confirmItemAction(idx, item, 'reject')" class="w-full" />
+                                                <Button
+                                                    label="Tunda"
+                                                    icon="pi pi-clock"
+                                                    size="small"
+                                                    severity="warn"
+                                                    :loading="processingItemAction[idx] === 'postpone'"
+                                                    @click="confirmItemAction(idx, item, 'postpone')"
+                                                    class="w-full btn-postpone-small"
+                                                />
+                                                <Button label="Transfer" icon="pi pi-send" size="small" severity="info" :loading="processingItemAction[idx] === 'transfer'" @click="confirmItemAction(idx, item, 'transfer')" class="w-full" />
+                                            </div>
+                                            <div v-else class="text-center text-sm text-gray-500 dark:text-gray-400 mt-2">Item sudah divalidasi</div>
                                         </div>
                                     </div>
                                 </div>
@@ -250,10 +278,10 @@
                             <Button type="button" icon="pi pi-arrow-left" label="Kembali" severity="secondary" @click="router.back()" />
                         </div>
 
-                        <div class="flex flex-col sm:flex-row gap-3">
+                        <!-- <div class="flex flex-col sm:flex-row gap-3">
                             <Button type="button" icon="pi pi-file-excel" label="Export Excel" severity="success" @click="exportExcel(data.id)" :loading="exportLoading" />
                             <Button type="button" icon="pi pi-file-pdf" label="Export PDF" severity="danger" @click="exportPDF(data.id)" :loading="exportLoading" />
-                        </div>
+                        </div> -->
                     </div>
                 </div>
             </div>
@@ -271,6 +299,41 @@
             <div class="flex justify-center">
                 <img :src="previewImageUrl" alt="Preview" class="max-h-[60vh] object-contain" />
             </div>
+        </Dialog>
+
+        <!-- Confirmation Dialog untuk Item -->
+        <Dialog v-model:visible="showItemConfirmDialog" :style="{ width: '450px' }" header="Konfirmasi Validasi Item" :modal="true" :closable="true" :draggable="false">
+            <div class="flex items-center gap-4">
+                <i :class="getDialogIconClass(itemActionToConfirm)" />
+                <div class="flex-1">
+                    <p class="mb-2">
+                        Apakah Anda yakin ingin
+                        <strong class="text-primary">{{ getActionLabel(itemActionToConfirm) }}</strong>
+                        item berikut:
+                    </p>
+                    <p class="font-bold text-lg mb-2">
+                        {{ selectedItem?.jenis || selectedItem?.nama_biaya || selectedItem?.jenis_deskripsi || '-' }}
+                    </p>
+                    <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">
+                        Total: <strong>{{ formatCurrency(selectedItem?.total_biaya || selectedItem?.total || 0) }}</strong>
+                    </p>
+                    <small class="text-gray-500 dark:text-gray-400">
+                        <i class="pi pi-info-circle mr-1"></i>
+                        Tindakan ini akan memvalidasi item dan tidak dapat dibatalkan.
+                    </small>
+                </div>
+            </div>
+            <template #footer>
+                <Button label="Batal" icon="pi pi-times" text @click="closeItemConfirmDialog" severity="secondary" />
+                <Button
+                    :label="`Ya, ${getActionLabel(itemActionToConfirm)}`"
+                    icon="pi pi-check"
+                    :severity="getActionSeverity(itemActionToConfirm)"
+                    :class="itemActionToConfirm === 'postpone' ? 'btn-confirm-postpone' : ''"
+                    @click="onConfirmItemAction"
+                    autofocus
+                />
+            </template>
         </Dialog>
     </div>
 </template>
@@ -296,6 +359,13 @@ const exportLoading = ref(false);
 const showImageDialog = ref(false);
 const previewImageUrl = ref('');
 const rawResponse = ref(null);
+const processingItemAction = ref({});
+
+// Dialog state untuk item
+const showItemConfirmDialog = ref(false);
+const itemActionToConfirm = ref('');
+const selectedItemIndex = ref(null);
+const selectedItem = ref(null);
 
 const formatCurrency = (amount) => {
     const n = Number(amount) || 0;
@@ -315,13 +385,71 @@ const formatDate = (date) => {
 };
 
 const getStatusSeverity = (status) => {
-    if (status === null || status === undefined) return 'secondary';
-    const s = String(status).toLowerCase();
-    if (s.includes('paid') || s.includes('approve') || s.includes('approved') || s.includes('disetujui') || s === 'true') return 'success';
-    if (s.includes('pending') || s.includes('menunggu') || s.includes('waiting')) return 'warn';
-    if (s.includes('reject') || s.includes('rejected') || s.includes('ditolak')) return 'danger';
-    if (s.includes('transfer') || s.includes('transferred')) return 'info';
+    // Cek status berdasarkan validasi item
+    if (data.value && data.value.details && data.value.details.length > 0) {
+        const allValidated = data.value.details.every(item => {
+            if (!item || !item.raw) return false;
+            const raw = item.raw;
+            return raw.bod_status || raw.finance_status || raw.pic_status;
+        });
+        
+        return allValidated ? 'success' : 'secondary';
+    }
+    
+    const s = String(status || '').toLowerCase();
+    if (s.includes('validat') || s === 'validated') return 'success';
     return 'secondary';
+};
+
+const getItemStatusLabel = (item) => {
+    if (!item) return 'BELUM';
+
+    if (item.bod_status) {
+        if (item.bod_status === 'setujui') return 'DISETUJUI';
+        if (item.bod_status === 'tolak') return 'DITOLAK';
+        if (item.bod_status === 'tunda') return 'DITUNDA';
+        if (item.bod_status === 'transfer') return 'DITRANSFER';
+    }
+    if (item.finance_status) {
+        if (item.finance_status === 'setujui') return 'DISETUJUI';
+        if (item.finance_status === 'tolak') return 'DITOLAK';
+        if (item.finance_status === 'tunda') return 'DITUNDA';
+        if (item.finance_status === 'transfer') return 'DITRANSFER';
+    }
+    if (item.pic_status) {
+        if (item.pic_status === 'setujui') return 'DISETUJUI';
+        if (item.pic_status === 'tolak') return 'DITOLAK';
+        if (item.pic_status === 'tunda') return 'DITUNDA';
+        if (item.pic_status === 'transfer') return 'DITRANSFER';
+    }
+    return 'BELUM';
+};
+
+const getItemStatusSeverity = (item) => {
+    const label = getItemStatusLabel(item);
+    if (label.includes('DISETUJUI')) return 'success';
+    if (label.includes('DITOLAK')) return 'danger';
+    if (label.includes('DITUNDA')) return 'warn';
+    if (label.includes('DITRANSFER')) return 'info';
+    return 'secondary';
+};
+
+const getStatusLabel = (status) => {
+    // Cek apakah semua item sudah tervalidasi
+    if (data.value && data.value.details && data.value.details.length > 0) {
+        const allValidated = data.value.details.every((item) => {
+            if (!item || !item.raw) return false;
+            const raw = item.raw;
+            // Item dianggap tervalidasi jika ada salah satu status dari role manapun
+            return raw.bod_status || raw.finance_status || raw.pic_status;
+        });
+
+        return allValidated ? 'TERVALIDASI' : 'BELUM DIVALIDASI';
+    }
+
+    const s = String(status || '').toLowerCase();
+    if (s.includes('validat') || s === 'validated') return 'TERVALIDASI';
+    return 'BELUM DIVALIDASI';
 };
 
 const computeTotal = () => {
@@ -335,10 +463,8 @@ const formatImageUrl = (url) => {
     if (s.startsWith('http://') || s.startsWith('https://')) return s;
 
     const assetsUrl = import.meta.env.VITE_API_SYSTEM_ASSETS_URL || '';
-
     const normalized = s.startsWith('/') ? s.substring(1) : s;
     const encoded = encodeURIComponent(normalized);
-    // Use direct path since it works in Postman
     return `${assetsUrl}/administrator/assets/media/penggantian/${encoded}`;
 };
 
@@ -370,23 +496,149 @@ const capitalize = (s) => {
     return s.charAt(0).toUpperCase() + s.slice(1);
 };
 
-const getValidationLabel = (item) => {
-    if (!item) return 'Belum';
-    if (item.validasi === true || String(item.validasi).toLowerCase() === 'true') return 'Terverifikasi';
-    if (item.bod_id || item.bod_status) return item.bod_status ? capitalize(item.bod_status) : 'BOD';
-    if (item.finance_id || item.finance_status) return item.finance_status ? capitalize(item.finance_status) : 'FINANCE';
-    if (item.pic_id || item.pic_status) return item.pic_status ? capitalize(item.pic_status) : 'PIC';
-    return 'Belum';
-};
-const getStatusValue = (item) => {
-    if (!item) return '';
-    if (item.pic_status) return item.pic_status;
-    if (item.finance_status) return item.finance_status;
-    if (item.bod_status) return item.bod_status;
-    if (item.status) return item.status;
-    return '';
+// ✅ TAMBAHAN: Logic untuk cek apakah item bisa diproses
+const canProcessItem = (item) => {
+    if (!item) return false;
+
+    const statusLabel = getItemStatusLabel(item);
+
+    // Jika sudah ada status (selain BELUM), berarti sudah divalidasi
+    if (statusLabel !== 'BELUM') return false;
+
+    // Cek apakah sudah ada validasi dari salah satu role
+    if (item.bod_status || item.finance_status || item.pic_status) return false;
+    if (item.bod_id || item.finance_id || item.pic_id) return false;
+
+    return true;
 };
 
+const getActionLabel = (action) => {
+    const actionMap = {
+        approve: 'menyetujui',
+        reject: 'menolak',
+        postpone: 'menunda',
+        transfer: 'mentransfer'
+    };
+    return actionMap[action] || action;
+};
+
+const getActionSeverity = (action) => {
+    const severityMap = {
+        approve: 'success',
+        reject: 'danger',
+        postpone: 'warn',
+        transfer: 'info'
+    };
+    return severityMap[action] || 'secondary';
+};
+
+const getDialogIconClass = (action) => {
+    switch (action) {
+        case 'approve':
+            return 'pi pi-check-circle text-4xl text-green-500';
+        case 'reject':
+            return 'pi pi-times-circle text-4xl text-red-500';
+        case 'postpone':
+            return 'pi pi-clock text-4xl text-yellow-500';
+        case 'transfer':
+            return 'pi pi-send text-4xl text-blue-500';
+        default:
+            return 'pi pi-exclamation-triangle text-4xl text-orange-500';
+    }
+};
+
+const confirmItemAction = (index, item, action) => {
+    selectedItemIndex.value = index;
+    selectedItem.value = item;
+    itemActionToConfirm.value = action;
+    showItemConfirmDialog.value = true;
+};
+
+const closeItemConfirmDialog = () => {
+    showItemConfirmDialog.value = false;
+    itemActionToConfirm.value = '';
+    selectedItemIndex.value = null;
+    selectedItem.value = null;
+};
+
+// ✅ TAMBAHAN: Method untuk validasi PER ITEM
+const handleItemAction = async (index, item, action) => {
+    if (!item || !item.id) {
+        toast.add({
+            severity: 'warn',
+            summary: 'Peringatan',
+            detail: 'Data item tidak valid',
+            life: 3000
+        });
+        return;
+    }
+
+    processingItemAction.value[index] = action;
+
+    try {
+        let response;
+        const payload = {
+            user_id: 28,
+            detail_id: item.id // ID dari detail item
+        };
+
+        console.log(`Processing ${action} for item ID:`, item.id);
+
+        // ✅ GUNAKAN method Detail untuk validasi per item
+        switch (action) {
+            case 'approve':
+                response = await PenggantianService.approveDetail(data.value.id, payload);
+                break;
+            case 'reject':
+                response = await PenggantianService.rejectDetail(data.value.id, payload);
+                break;
+            case 'postpone':
+                response = await PenggantianService.postponeDetail(data.value.id, payload);
+                break;
+            case 'transfer':
+                response = await PenggantianService.transferDetail(data.value.id, payload);
+                break;
+            default:
+                throw new Error('Invalid action');
+        }
+
+        if (response?.data?.status === 200 || response?.status === 200) {
+            toast.add({
+                severity: 'success',
+                summary: 'Sukses',
+                detail: `Item berhasil ${getActionLabel(action)}`,
+                life: 3000
+            });
+
+            // Reload data setelah 1 detik
+            setTimeout(() => loadData(), 1000);
+        } else {
+            throw new Error('Unexpected response');
+        }
+    } catch (err) {
+        console.error(`${action} item error:`, err);
+
+        const errorMessage = err.response?.data?.message || err.response?.data?.error || err.message || `Gagal ${getActionLabel(action)} item`;
+
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: errorMessage,
+            life: 5000
+        });
+    } finally {
+        delete processingItemAction.value[index];
+    }
+};
+
+const onConfirmItemAction = () => {
+    if (itemActionToConfirm.value && selectedItemIndex.value !== null && selectedItem.value) {
+        handleItemAction(selectedItemIndex.value, selectedItem.value, itemActionToConfirm.value);
+    }
+    closeItemConfirmDialog();
+};
+
+// ✅ KEEP ORIGINAL loadData logic
 const loadData = async () => {
     if (!id) return;
     try {
@@ -431,6 +683,9 @@ const loadData = async () => {
                 pic_status: it.pic_status ?? raw.pic_status ?? it.status ?? null,
                 finance_status: it.finance_status ?? raw.finance_status ?? null,
                 bod_status: it.bod_status ?? raw.bod_status ?? null,
+                pic_id: it.pic_id ?? raw.pic_id ?? null,
+                finance_id: it.finance_id ?? raw.finance_id ?? null,
+                bod_id: it.bod_id ?? raw.bod_id ?? null,
                 status: it.status ?? raw.status ?? null,
                 _raw: it
             });
@@ -514,6 +769,9 @@ const loadData = async () => {
                         pic_status: it.pic_status || it.status || null,
                         finance_status: it.finance_status || null,
                         bod_status: it.bod_status || null,
+                        pic_id: it.pic_id || null,
+                        finance_id: it.finance_id || null,
+                        bod_id: it.bod_id || null,
                         status: it.status || null,
                         _raw: it
                     }));
@@ -548,73 +806,74 @@ watch(showImageDialog, (val) => {
     if (!val) previewImageUrl.value = '';
 });
 
-const exportPDF = async (id) => {
-    try {
-        exportLoading.value = true;
-        const response = await PenggantianService.exportPdf(id);
-        const blob = new Blob([response.data || response], { type: 'application/pdf' });
-        const fileURL = window.URL.createObjectURL(blob);
-        const sanitized = (data.value.nomor_penggantian || `penggantian-${id}`).replace(/[/\\:*?"<>|]/g, '-');
-        const link = document.createElement('a');
-        link.href = fileURL;
-        link.download = `penggantian-${sanitized}.pdf`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        window.URL.revokeObjectURL(fileURL);
-        toast.add({
-            severity: 'success',
-            summary: 'Berhasil',
-            detail: 'PDF berhasil di-export',
-            life: 3000
-        });
-    } catch (error) {
-        console.error('Error exporting PDF:', error);
-        toast.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: 'Gagal mengexport PDF',
-            life: 5000
-        });
-    } finally {
-        exportLoading.value = false;
-    }
-};
+// const exportPDF = async (id) => {
+//     try {
+//         exportLoading.value = true;
+//         const response = await PenggantianService.exportPdf(id);
+//         const blob = new Blob([response.data || response], { type: 'application/pdf' });
+//         const fileURL = window.URL.createObjectURL(blob);
+//         const sanitized = (data.value.nomor_penggantian || `penggantian-${id}`).replace(/[/\\:*?"<>|]/g, '-');
+//         const link = document.createElement('a');
+//         link.href = fileURL;
+//         link.download = `penggantian-${sanitized}.pdf`;
+//         document.body.appendChild(link);
+//         link.click();
+//         document.body.removeChild(link);
+//         window.URL.revokeObjectURL(fileURL);
+//         toast.add({
+//             severity: 'success',
+//             summary: 'Berhasil',
+//             detail: 'PDF berhasil di-export',
+//             life: 3000
+//         });
+//     } catch (error) {
+//         console.error('Error exporting PDF:', error);
+//         toast.add({
+//             severity: 'error',
+//             summary: 'Error',
+//             detail: 'Gagal mengexport PDF',
+//             life: 5000
+//         });
+//     } finally {
+//         exportLoading.value = false;
+//     }
+// };
 
-const exportExcel = async (id) => {
-    try {
-        exportLoading.value = true;
-        const response = await PenggantianService.exportExcel(id);
-        const blob = new Blob([response.data || response], {
-            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        });
-        const fileURL = window.URL.createObjectURL(blob);
-        const sanitized = (data.value.nomor_penggantian || `penggantian-${id}`).replace(/[/\\:*?"<>|]/g, '-');
-        const link = document.createElement('a');
-        link.href = fileURL;
-        link.download = `penggantian-${sanitized}.xlsx`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        window.URL.revokeObjectURL(fileURL);
-        toast.add({
-            severity: 'success',
-            summary: 'Berhasil',
-            detail: 'Excel berhasil di-export',
-            life: 3000
-        });
-    } catch (error) {
-        console.error('Error exporting Excel:', error);
-        toast.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: 'Gagal mengexport Excel',
-            life: 5000
-        });
-    } finally {
-        exportLoading.value = false;
-    }
-};
+// const exportExcel = async (id) => {
+//     try {
+//         exportLoading.value = true;
+//         const response = await PenggantianService.exportExcel(id);
+
+//         const blob = new Blob([response.data || response], {
+//             type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+//         });
+//         const fileURL = window.URL.createObjectURL(blob);
+//         const sanitized = (data.value.nomor_penggantian || `penggantian-${id}`).replace(/[/\\:*?"<>|]/g, '-');
+//         const link = document.createElement('a');
+//         link.href = fileURL;
+//         link.download = `penggantian-${sanitized}.xlsx`;
+//         document.body.appendChild(link);
+//         link.click();
+//         document.body.removeChild(link);
+//         window.URL.revokeObjectURL(fileURL);
+//         toast.add({
+//             severity: 'success',
+//             summary: 'Berhasil',
+//             detail: 'Excel berhasil di-export',
+//             life: 3000
+//         });
+//     } catch (error) {
+//         console.error('Error exporting Excel:', error);
+//         toast.add({
+//             severity: 'error',
+//             summary: 'Error',
+//             detail: 'Gagal mengexport Excel',
+//             life: 5000
+//         });
+//     } finally {
+//         exportLoading.value = false;
+//     }
+// };
 
 onMounted(() => {
     loadData();
@@ -633,5 +892,53 @@ onMounted(() => {
         font-size: 0.875rem;
         padding: 0.5rem;
     }
+}
+
+/* Custom styling untuk tombol Tunda dengan warna kuning */
+.btn-postpone-small {
+    background-color: #f59e0b !important;
+    border-color: #f59e0b !important;
+    color: white !important;
+}
+
+.btn-postpone-small:hover {
+    background-color: #d97706 !important;
+    border-color: #d97706 !important;
+}
+
+.btn-postpone-small:active,
+.btn-postpone-small:focus {
+    background-color: #b45309 !important;
+    border-color: #b45309 !important;
+    box-shadow: 0 0 0 0.2rem rgba(245, 158, 11, 0.5) !important;
+}
+
+/* Custom styling untuk tombol konfirmasi Tunda di dialog */
+.btn-confirm-postpone {
+    background-color: #f59e0b !important;
+    border-color: #f59e0b !important;
+    color: white !important;
+}
+
+.btn-confirm-postpone:hover {
+    background-color: #d97706 !important;
+    border-color: #d97706 !important;
+}
+
+.btn-confirm-postpone:active,
+.btn-confirm-postpone:focus {
+    background-color: #b45309 !important;
+    border-color: #b45309 !important;
+    box-shadow: 0 0 0 0.2rem rgba(245, 158, 11, 0.5) !important;
+}
+
+/* Styling untuk tombol kecil */
+:deep(.p-button-sm) {
+    padding: 0.375rem 0.75rem;
+    font-size: 0.875rem;
+}
+
+:deep(.p-button-sm .p-button-icon) {
+    font-size: 0.875rem;
 }
 </style>

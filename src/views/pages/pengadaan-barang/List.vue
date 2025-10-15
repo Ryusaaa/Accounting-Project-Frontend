@@ -16,11 +16,6 @@ const total = ref(0);
 const loading = ref(false);
 const toast = useToast();
 
-// ===================================================================
-// LOKASI: Di bagian <script setup> setelah deklarasi ref variables
-// GANTI semua method berikut (dari baris ~40 hingga akhir script)
-// ===================================================================
-
 const getData = async () => {
     loading.value = true;
     try {
@@ -108,34 +103,27 @@ const getValue = (row, keys) => {
 };
 
 const getStatus = (row) => {
-    // Prioritas 1: Gunakan status dari API
     if (row.status) {
         const s = String(row.status).toLowerCase();
         if (s.includes('validat') || s === 'validated') return 'validated';
         if (s.includes('pending')) return 'pending';
     }
 
-    // Prioritas 2: Gunakan is_validated flag
     if (row.is_validated !== undefined) {
         return row.is_validated ? 'validated' : 'pending';
     }
 
-    // Default: pending
     return 'pending';
 };
 
 const getSeverity = (status) => {
     const s = String(status || '').toLowerCase();
-
-    // Hanya 2 severity: success atau secondary
     if (s.includes('validat') || s === 'validated') return 'success';
     return 'secondary';
 };
 
 const getStatusName = (status) => {
     const s = String(status || '').toLowerCase();
-
-    // Hanya 2 label
     if (s.includes('validat') || s === 'validated') return 'Tervalidasi';
     return 'Belum Divalidasi';
 };
@@ -149,16 +137,34 @@ const getTagProps = (row) => {
     };
 };
 
-// Optional: Tampilkan progress validasi
-const getValidationProgress = (row) => {
-    if (row.validation_progress) {
-        const { validated, total, percentage } = row.validation_progress;
-        return `${validated}/${total} item (${percentage}%)`;
+const getTujuanUtama = (row) => {
+    if (!row) return '-';
+    
+    // Cek apakah ada tujuan_pengadaan_name dari master data
+    const tujuanName = getValue(row, ['tujuan_pengadaan_name', 'tujuan.name']);
+    if (tujuanName && tujuanName !== '-') {
+        return tujuanName;
     }
-    return null;
+    
+    // Cek apakah ada tujuan_pengadaan_id = 0 atau null (artinya lain-lain)
+    if (row.tujuan_pengadaan_id === 0 || row.tujuan_pengadaan_id === '0' || row.tujuan_pengadaan_id === null) {
+        // Cek apakah ada custom text
+        const customTujuan = getValue(row, ['tujuan_pengadaan', 'tujuan', 'purpose']);
+        if (customTujuan && customTujuan !== '-') {
+            return `Lain-lain: ${customTujuan}`;
+        }
+        return 'Lain-lain';
+    }
+    
+    // Jika tidak ada tujuan_pengadaan_id tapi ada text custom
+    const customTujuan = getValue(row, ['tujuan_pengadaan', 'tujuan', 'purpose']);
+    if (customTujuan && customTujuan !== '-') {
+        return `Lain-lain: ${customTujuan}`;
+    }
+    
+    return '-';
 };
 
-// Watch untuk auto-refresh saat filter atau pagination berubah
 watch(
     [pagination, filters],
     () => {
@@ -249,19 +255,14 @@ onMounted(() => {
 
                 <Column header="Status" style="min-width: 12rem">
                     <template #body="slotProps">
-                        <div class="flex flex-col gap-2">
-                            <Tag v-bind="getTagProps(slotProps.data)" class="text-xs font-semibold px-3" />
-                            <small v-if="getValidationProgress(slotProps.data)" class="text-gray-500 dark:text-gray-400 text-xs">
-                                {{ getValidationProgress(slotProps.data) }}
-                            </small>
-                        </div>
+                        <Tag v-bind="getTagProps(slotProps.data)" class="text-xs font-semibold px-3" />
                     </template>
                 </Column>
 
                 <Column header="Tujuan Utama" style="min-width: 15rem">
                     <template #body="slotProps">
                         <span class="text-sm">
-                            {{ getValue(slotProps.data, ['tujuan_pengadaan_name', 'tujuan', 'purpose', 'tujuan_penggantian', 'tujuan.name']) }}
+                            {{ getTujuanUtama(slotProps.data) }}
                         </span>
                     </template>
                 </Column>

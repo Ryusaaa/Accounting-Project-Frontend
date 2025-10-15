@@ -2,7 +2,6 @@
 import { PenggantianService } from '@/service/PenggantianService';
 import IconField from 'primevue/iconfield';
 import InputIcon from 'primevue/inputicon';
-import Dialog from 'primevue/dialog';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
@@ -15,13 +14,7 @@ const sortOrder = ref(-1);
 const dataList = ref([]);
 const total = ref(0);
 const loading = ref(false);
-const processingId = ref(null);
 const toast = useToast();
-
-// Dialog state
-const showConfirmDialog = ref(false);
-const itemToConfirm = ref(null);
-const actionToConfirm = ref('');
 
 const getData = async () => {
     loading.value = true;
@@ -35,134 +28,26 @@ const getData = async () => {
         });
 
         const newData = response?.data?.data || response?.data || [];
-        
-        // Status sudah dari database, tidak perlu localStorage lagi
         dataList.value = Array.isArray(newData) ? newData : [];
         total.value = response?.data?.total ?? (Array.isArray(response?.data) ? response.data.length : 0);
-        
+
         console.log('Data loaded:', dataList.value.length, 'items');
     } catch (error) {
         console.error('Error loading data:', error);
-        toast.add({ 
-            severity: 'error', 
-            summary: 'Error', 
-            detail: 'Gagal memuat data penggantian', 
-            life: 3000 
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Gagal memuat data penggantian',
+            life: 3000
         });
     } finally {
         loading.value = false;
     }
 };
 
-const getStatusName = (action) => {
-    const statusMap = {
-        approve: 'Disetujui',
-        reject: 'Ditolak',
-        postpone: 'Ditunda',
-        transfer: 'Ditransfer',
-        pending: 'Menunggu'
-    };
-    return statusMap[action] || action;
-};
-
-const handleAction = async (row, action) => {
-    if (!row || !row.id) {
-        toast.add({ 
-            severity: 'warn', 
-            summary: 'Peringatan', 
-            detail: 'Data tidak valid', 
-            life: 3000 
-        });
-        return;
-    }
-
-    processingId.value = row.id;
-
-    try {
-        let response;
-        const payload = { user_id: 28 };
-
-        console.log(`Processing ${action} for penggantian ID:`, row.id);
-
-        switch (action) {
-            case 'approve':
-                response = await PenggantianService.approve(row.id, payload);
-                break;
-            case 'reject':
-                response = await PenggantianService.reject(row.id, payload);
-                break;
-            case 'postpone':
-                response = await PenggantianService.postpone(row.id, payload);
-                break;
-            case 'transfer':
-                response = await PenggantianService.transfer(row.id, payload);
-                break;
-            default:
-                throw new Error('Invalid action');
-        }
-
-        if (response?.data?.status === 200 || response?.status === 200) {
-            toast.add({
-                severity: 'success',
-                summary: 'Sukses',
-                detail: `Penggantian berhasil ${getStatusName(action).toLowerCase()}`,
-                life: 3000
-            });
-
-            // Refresh data dari server untuk mendapatkan status terbaru
-            setTimeout(() => getData(), 1000);
-        } else {
-            throw new Error('Unexpected response');
-        }
-    } catch (err) {
-        console.error(`${action} error:`, err);
-        toast.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: err.response?.data?.message || `Gagal ${getStatusName(action).toLowerCase()} penggantian`,
-            life: 3000
-        });
-    } finally {
-        processingId.value = null;
-    }
-};
-
 const viewDetail = (row) => {
     if (!row || !row.id) return;
     router.push(`/penggantian/${row.id}`);
-};
-
-const confirmAction = (row, action) => {
-    if (!row || !row.id) return;
-    itemToConfirm.value = row;
-    actionToConfirm.value = action;
-    showConfirmDialog.value = true;
-};
-
-const onConfirmAction = () => {
-    if (itemToConfirm.value && actionToConfirm.value) {
-        handleAction(itemToConfirm.value, actionToConfirm.value);
-    }
-    closeConfirmDialog();
-};
-
-const closeConfirmDialog = () => {
-    showConfirmDialog.value = false;
-    itemToConfirm.value = null;
-    actionToConfirm.value = null;
-};
-
-const canProcessRow = (row) => {
-    // Cek dari database apakah sudah divalidasi
-    if (row.is_validated === true || row.is_validated === 1) {
-        return false;
-    }
-    
-    const status = getStatus(row);
-    const statusLower = String(status || '').toLowerCase();
-    
-    // Hanya bisa diproses jika status pending atau kosong
-    return statusLower === 'pending' || statusLower === 'menunggu' || !status || status === '-';
 };
 
 const onPageChange = (event) => {
@@ -218,52 +103,75 @@ const getValue = (row, keys) => {
 };
 
 const getStatus = (row) => {
-    const raw = getValue(row, ['status', 'status_name', 'status_label', 'approval_status', 'status_label_name']);
-    if (!raw || raw === '-') return 'pending';
-    const trimmed = String(raw).trim();
-    return trimmed === '' ? 'pending' : trimmed;
+    if (row.status) {
+        const s = String(row.status).toLowerCase();
+        if (s.includes('validat') || s === 'validated') return 'validated';
+        if (s.includes('pending')) return 'pending';
+    }
+
+    if (row.is_validated !== undefined) {
+        return row.is_validated ? 'validated' : 'pending';
+    }
+
+    return 'pending';
 };
 
 const getSeverity = (status) => {
     const s = String(status || '').toLowerCase();
-
-    if (s.includes('pending') || s.includes('menunggu')) return 'secondary';
-    if (s.includes('approve') || s.includes('disetujui') || s.includes('setujui')) return 'success';
-    if (s.includes('reject') || s.includes('ditolak') || s.includes('tolak')) return 'danger';
-    if (s.includes('tunda') || s.includes('postpone')) return 'warn';
-    if (s.includes('transfer')) return 'info';
-
+    if (s.includes('validat') || s === 'validated') return 'success';
     return 'secondary';
+};
+
+const getStatusName = (status) => {
+    const s = String(status || '').toLowerCase();
+    if (s.includes('validat') || s === 'validated') return 'Tervalidasi';
+    return 'Belum Divalidasi';
 };
 
 const getTagProps = (row) => {
     const status = getStatus(row);
     const statusName = getStatusName(status);
-    return { 
-        value: statusName.toUpperCase(), 
-        severity: getSeverity(status) 
+    return {
+        value: statusName.toUpperCase(),
+        severity: getSeverity(status)
     };
 };
 
-const getDialogIconClass = (action) => {
-    switch(action) {
-        case 'approve':
-            return 'pi pi-check-circle text-4xl text-green-500';
-        case 'reject':
-            return 'pi pi-times-circle text-4xl text-red-500';
-        case 'postpone':
-            return 'pi pi-clock text-4xl text-yellow-500';
-        case 'transfer':
-            return 'pi pi-send text-4xl text-blue-500';
-        default:
-            return 'pi pi-exclamation-triangle text-4xl text-orange-500';
+const getTujuanUtama = (row) => {
+    if (!row) return '-';
+    
+    // Cek apakah ada tujuan_pengadaan_name dari master data
+    const tujuanName = getValue(row, ['tujuan_pengadaan_name', 'tujuan.name']);
+    if (tujuanName && tujuanName !== '-') {
+        return tujuanName;
     }
+    
+    // Cek apakah ada tujuan_pengadaan_id = 0 atau null (artinya lain-lain)
+    if (row.tujuan_pengadaan_id === 0 || row.tujuan_pengadaan_id === '0' || row.tujuan_pengadaan_id === null) {
+        // Cek apakah ada custom text
+        const customTujuan = getValue(row, ['tujuan_pengadaan', 'tujuan', 'purpose']);
+        if (customTujuan && customTujuan !== '-') {
+            return `Lain-lain: ${customTujuan}`;
+        }
+        return 'Lain-lain';
+    }
+    
+    // Jika tidak ada tujuan_pengadaan_id tapi ada text custom
+    const customTujuan = getValue(row, ['tujuan_pengadaan', 'tujuan', 'purpose']);
+    if (customTujuan && customTujuan !== '-') {
+        return `Lain-lain: ${customTujuan}`;
+    }
+    
+    return '-';
 };
 
-// Watch untuk auto-refresh saat filter atau pagination berubah
-watch([pagination, filters], () => {
-    getData();
-}, { deep: true });
+watch(
+    [pagination, filters],
+    () => {
+        getData();
+    },
+    { deep: true }
+);
 
 onMounted(() => {
     getData();
@@ -345,7 +253,7 @@ onMounted(() => {
                     </template>
                 </Column>
 
-                <Column header="Status" style="min-width: 10rem">
+                <Column header="Status" style="min-width: 12rem">
                     <template #body="slotProps">
                         <Tag v-bind="getTagProps(slotProps.data)" class="text-xs font-semibold px-3" />
                     </template>
@@ -354,120 +262,28 @@ onMounted(() => {
                 <Column header="Tujuan Utama" style="min-width: 15rem">
                     <template #body="slotProps">
                         <span class="text-sm">
-                            {{ getValue(slotProps.data, ['tujuan_pengadaan_name', 'tujuan', 'purpose', 'tujuan_penggantian', 'tujuan.name']) }}
+                            {{ getTujuanUtama(slotProps.data) }}
                         </span>
                     </template>
                 </Column>
 
-                <Column header="Aksi" style="min-width: 14rem" frozen alignFrozen="right">
+                <Column header="Aksi" style="min-width: 5rem" frozen alignFrozen="right">
                     <template #body="slotProps">
-                        <div class="flex gap-2 items-start flex-wrap">
-                            <!-- Detail Button -->
+                        <div class="flex gap-2 justify-center">
                             <Button 
                                 icon="pi pi-eye" 
                                 outlined 
                                 rounded 
                                 severity="info" 
                                 size="small" 
-                                title="Lihat Detail" 
+                                title="Lihat Detail & Validasi" 
                                 @click="viewDetail(slotProps.data)"
-                                class="flex-shrink-0"
                             />
-
-                            <!-- Action Buttons - hanya tampil jika bisa diproses -->
-                            <div class="flex flex-col gap-2" v-if="canProcessRow(slotProps.data)">
-                                <Button 
-                                    label="Setujui" 
-                                    icon="pi pi-check"
-                                    severity="success" 
-                                    size="small" 
-                                    :loading="processingId === slotProps.data.id" 
-                                    @click="confirmAction(slotProps.data, 'approve')"
-                                    class="w-full"
-                                />
-                                <Button 
-                                    label="Tolak" 
-                                    icon="pi pi-times"
-                                    severity="danger" 
-                                    size="small" 
-                                    :loading="processingId === slotProps.data.id" 
-                                    @click="confirmAction(slotProps.data, 'reject')"
-                                    class="w-full"
-                                />
-                                <Button 
-                                    label="Tunda" 
-                                    icon="pi pi-clock"
-                                    severity="warn" 
-                                    size="small" 
-                                    :loading="processingId === slotProps.data.id" 
-                                    @click="confirmAction(slotProps.data, 'postpone')"
-                                    class="w-full btn-postpone"
-                                />
-                                <Button 
-                                    label="Transfer" 
-                                    icon="pi pi-send"
-                                    severity="info" 
-                                    size="small" 
-                                    :loading="processingId === slotProps.data.id" 
-                                    @click="confirmAction(slotProps.data, 'transfer')"
-                                    class="w-full"
-                                />
-                            </div>
-
-                            <!-- Status indicator jika sudah divalidasi -->
-                            <div v-else class="text-xs text-gray-500 italic">
-                                Sudah diproses
-                            </div>
                         </div>
                     </template>
                 </Column>
             </DataTable>
         </div>
-
-        <!-- Confirmation Dialog -->
-        <Dialog 
-            v-model:visible="showConfirmDialog" 
-            :style="{ width: '450px' }" 
-            header="Konfirmasi Tindakan" 
-            :modal="true" 
-            :closable="true"
-            :draggable="false"
-        >
-            <div class="flex items-center gap-4" v-if="itemToConfirm">
-                <i :class="getDialogIconClass(actionToConfirm)" />
-                <div class="flex-1">
-                    <p class="mb-2">
-                        Apakah Anda yakin ingin
-                        <strong class="text-primary">{{ getStatusName(actionToConfirm).toLowerCase() }}</strong>
-                        penggantian dengan nomor:
-                    </p>
-                    <p class="font-bold text-lg mb-2">
-                        {{ getValue(itemToConfirm, ['nomor_penggantian', 'no_penggantian', 'nomor', 'document_no', 'no']) }}
-                    </p>
-                    <small class="text-gray-500">
-                        <i class="pi pi-info-circle mr-1"></i>
-                        Tindakan ini akan memproses data dan tidak dapat dibatalkan.
-                    </small>
-                </div>
-            </div>
-            <template #footer>
-                <Button 
-                    label="Batal" 
-                    icon="pi pi-times" 
-                    text 
-                    @click="closeConfirmDialog"
-                    severity="secondary"
-                />
-                <Button 
-                    :label="`Ya, ${getStatusName(actionToConfirm)}`" 
-                    icon="pi pi-check" 
-                    :severity="getSeverity(actionToConfirm)" 
-                    :class="actionToConfirm === 'postpone' ? 'btn-confirm-postpone' : ''"
-                    @click="onConfirmAction"
-                    autofocus
-                />
-            </template>
-        </Dialog>
     </div>
 </template>
 
@@ -477,50 +293,12 @@ onMounted(() => {
     font-weight: 600;
 }
 
-:deep(.p-datatable .p-datatable-tbody > tr > hover) {
+:deep(.p-datatable .p-datatable-tbody > tr:hover) {
     background-color: #f8f9fa;
 }
 
 :deep(.p-button.p-button-sm) {
     font-size: 0.875rem;
     padding: 0.5rem 0.75rem;
-}
-
-/* Custom styling untuk tombol Tunda dengan warna kuning */
-.btn-postpone {
-    background-color: #f59e0b !important;
-    border-color: #f59e0b !important;
-    color: white !important;
-}
-
-.btn-postpone:hover {
-    background-color: #d97706 !important;
-    border-color: #d97706 !important;
-}
-
-.btn-postpone:active,
-.btn-postpone:focus {
-    background-color: #b45309 !important;
-    border-color: #b45309 !important;
-    box-shadow: 0 0 0 0.2rem rgba(245, 158, 11, 0.5) !important;
-}
-
-/* Custom styling untuk tombol konfirmasi Tunda di dialog */
-.btn-confirm-postpone {
-    background-color: #f59e0b !important;
-    border-color: #f59e0b !important;
-    color: white !important;
-}
-
-.btn-confirm-postpone:hover {
-    background-color: #d97706 !important;
-    border-color: #d97706 !important;
-}
-
-.btn-confirm-postpone:active,
-.btn-confirm-postpone:focus {
-    background-color: #b45309 !important;
-    border-color: #b45309 !important;
-    box-shadow: 0 0 0 0.2rem rgba(245, 158, 11, 0.5) !important;
 }
 </style>
