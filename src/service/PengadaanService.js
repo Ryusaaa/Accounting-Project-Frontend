@@ -50,7 +50,7 @@ export const PengadaanService = {
         const plain = axios.create();
         const headers = { Accept: 'application/json' };
         if (SYSTEM_API_KEY) headers['X-API-KEY'] = SYSTEM_API_KEY;
-        
+
         const queryParams = {
             search: params.search || '',
             page: params.page || 1,
@@ -58,13 +58,13 @@ export const PengadaanService = {
             sortField: params.sortField || 'id',
             sortOrder: params.sortOrder || -1
         };
-        
+
         console.log('PengadaanService.list params:', queryParams);
-        
-        return plain.get(buildUrl('/pengadaan-barang'), { 
-            params: queryParams, 
-            headers, 
-            withCredentials: false 
+
+        return plain.get(buildUrl('/pengadaan-barang'), {
+            params: queryParams,
+            headers,
+            withCredentials: false
         });
     },
 
@@ -83,27 +83,27 @@ export const PengadaanService = {
     // =====================================================
     async approve(id, payload = {}) {
         const approvalResponse = await makeRequest(buildUrl(`/pengadaan-barang/${id}/approve`), 'post', payload);
-        
+
         if (approvalResponse.status === 200 || approvalResponse.data?.status === 200) {
             try {
                 const pengadaanData = await this.get(id);
                 console.log('Pengadaan data:', pengadaanData);
-                
+
                 const firstDetail = pengadaanData?.data?.details?.[0];
                 console.log('First detail:', firstDetail);
 
                 let kategoriBiayaId = firstDetail?.raw?.kategori_biaya_id;
                 console.log('Found kategori_biaya_id:', kategoriBiayaId);
-                
+
                 if (!kategoriBiayaId) {
                     throw new Error('No kategori biaya found in pengadaan details');
                 }
 
                 const accountingUrl = 'http://localhost:8000/api';
                 console.log('Accounting URL:', accountingUrl);
-                
+
                 const plain = axios.create();
-                
+
                 const journalData = {
                     pengadaan_id: id,
                     no_pengadaan: pengadaanData?.data?.nomor_pengadaan || pengadaanData?.data?.no_pengadaan,
@@ -111,7 +111,7 @@ export const PengadaanService = {
                     total_amount: pengadaanData?.data?.total_keseluruhan || pengadaanData?.data?.total,
                     kategori_biaya_id: kategoriBiayaId,
                     details: pengadaanData.data.details,
-                    lines: pengadaanData.data.details.map(detail => ({
+                    lines: pengadaanData.data.details.map((detail) => ({
                         kategori_biaya_id: detail.raw.kategori_biaya_id,
                         amount: parseFloat(detail.raw.total),
                         description: `${detail.nama_biaya || detail.deskripsi} - ${detail.raw.jenis_deskripsi || ''}`,
@@ -122,8 +122,8 @@ export const PengadaanService = {
                 console.log('Sending journal data:', journalData);
 
                 const requiredFields = ['pengadaan_id', 'no_pengadaan', 'tanggal', 'total_amount', 'kategori_biaya_id', 'lines'];
-                const missingFields = requiredFields.filter(field => !journalData[field]);
-                
+                const missingFields = requiredFields.filter((field) => !journalData[field]);
+
                 if (missingFields.length > 0) {
                     throw new Error(`Missing required fields: ${missingFields.join(', ')}`);
                 }
@@ -131,16 +131,16 @@ export const PengadaanService = {
                 if (journalData.lines.length === 0) {
                     throw new Error('Journal must have at least one line');
                 }
-                
+
                 // Only validate required fields for the conditional system
                 journalData.lines.forEach((line, index) => {
                     const requiredLineFields = ['kategori_biaya_id', 'amount', 'description'];
-                    const missingLineFields = requiredLineFields.filter(field => !line[field]);
+                    const missingLineFields = requiredLineFields.filter((field) => !line[field]);
                     if (missingLineFields.length > 0) {
                         throw new Error(`Line ${index + 1} missing fields: ${missingLineFields.join(', ')}`);
                     }
                 });
-                
+
                 try {
                     console.log('Attempting to call accounting system...');
                     const response = await plain.post(`${accountingUrl}/pengadaan-barang/generate-journal`, journalData);
@@ -219,9 +219,7 @@ export const PengadaanService = {
 
                 const accountingUrl = import.meta.env.VITE_API_ACCOUNTING_URL || 'http://localhost:8000/api';
                 // Find the specific detail being approved
-                const approvedDetail = pengadaanData.data.details.find(
-                    detail => detail.id === payload.detail_id
-                );
+                const approvedDetail = pengadaanData.data.details.find((detail) => detail.id === payload.detail_id);
 
                 if (!approvedDetail) {
                     throw new Error('Approved detail not found');
@@ -234,14 +232,16 @@ export const PengadaanService = {
                         no_pengadaan: pengadaanData.data.no_pengadaan,
                         tanggal: pengadaanData.data.tanggal,
                         total_amount: parseFloat(approvedDetail.raw?.total || 0),
-                        details: [{
-                            raw: {
-                                kategori_biaya_id: approvedDetail.raw?.kategori_biaya_id,
-                                total: parseFloat(approvedDetail.raw?.total || 0),
-                                kategori_biaya_name: approvedDetail.raw?.kategori_biaya_name || '',
-                                jenis_deskripsi: approvedDetail.raw?.jenis_deskripsi || ''
+                        details: [
+                            {
+                                raw: {
+                                    kategori_biaya_id: approvedDetail.raw?.kategori_biaya_id,
+                                    total: parseFloat(approvedDetail.raw?.total || 0),
+                                    kategori_biaya_name: approvedDetail.raw?.kategori_biaya_name || '',
+                                    jenis_deskripsi: approvedDetail.raw?.jenis_deskripsi || ''
+                                }
                             }
-                        }]
+                        ]
                     },
                     {
                         headers: {
@@ -253,7 +253,6 @@ export const PengadaanService = {
 
                 console.log('Journal generation response:', journalResponse);
                 return approvalResponse;
-
             } catch (error) {
                 console.error('Failed to generate journal after approval:', error);
                 return approvalResponse;
@@ -285,10 +284,10 @@ export const PengadaanService = {
         const plain = axios.create();
         const headers = { Accept: 'application/pdf' };
         if (SYSTEM_API_KEY) headers['X-API-KEY'] = SYSTEM_API_KEY;
-        return plain.get(buildUrl(`/pengadaan-barang/detail/pdf/${id}`), { 
-            headers, 
-            withCredentials: false, 
-            responseType: 'blob' 
+        return plain.get(buildUrl(`/pengadaan-barang/detail/pdf/${id}`), {
+            headers,
+            withCredentials: false,
+            responseType: 'blob'
         });
     },
 
@@ -296,13 +295,17 @@ export const PengadaanService = {
         const plain = axios.create();
         const headers = { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
         if (SYSTEM_API_KEY) headers['X-API-KEY'] = SYSTEM_API_KEY;
-        return plain.get(buildUrl(`/pengadaan-barang/detail/excel/${id}`), { 
-            headers, 
-            withCredentials: false, 
-            responseType: 'blob' 
+        return plain.get(buildUrl(`/pengadaan-barang/detail/excel/${id}`), {
+            headers,
+            withCredentials: false,
+            responseType: 'blob'
         });
     },
 
-    exportPdf(id) { return this.exportDetailPdf(id); },
-    exportExcel(id) { return this.exportDetailExcel(id); }
+    exportPdf(id) {
+        return this.exportDetailPdf(id);
+    },
+    exportExcel(id) {
+        return this.exportDetailExcel(id);
+    }
 };

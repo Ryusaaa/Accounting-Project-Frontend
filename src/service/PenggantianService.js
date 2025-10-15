@@ -77,7 +77,62 @@ export const PenggantianService = {
 
     async approveDetail(penggantianId, payload = {}) {
         console.log('Approving penggantian detail item:', { penggantianId, payload });
-        return makeRequest(buildUrl(`/penggantian/${penggantianId}/detail/approve`), 'post', payload);
+        const approvalResponse = await makeRequest(buildUrl(`/penggantian/${penggantianId}/detail/approve`), 'post', payload);
+
+        if (approvalResponse.status === 200 || approvalResponse.data?.status === 200) {
+            try {
+                const penggantianData = await this.get(penggantianId);
+                console.log('Penggantian data:', penggantianData);
+
+                if (!penggantianData?.data?.details) {
+                    throw new Error('No details found in penggantian data');
+                }
+
+                // Find the specific detail being approved
+                const approvedDetail = penggantianData.data.details.find((detail) => detail.id === payload.detail_id);
+
+                if (!approvedDetail || !approvedDetail.raw) {
+                    throw new Error('Approved detail not found or invalid');
+                }
+
+                const accountingUrl = import.meta.env.VITE_API_ACCOUNTING_URL || 'http://localhost:8000/api';
+
+                // Prepare journal data with validated values
+                const journalPayload = {
+                    penggantian_id: penggantianId,
+                    no_penggantian: penggantianData.data.nomor_penggantian || penggantianData.data.no_penggantian || '',
+                    tanggal: penggantianData.data.tanggal,
+                    total_amount: parseFloat(approvedDetail.raw.total || 0),
+                    details: [
+                        {
+                            raw: {
+                                kategori_biaya_id: approvedDetail.raw?.kategori_biaya_id,
+                                total: parseFloat(approvedDetail.raw?.total || 0),
+                                kategori_biaya_name: approvedDetail.raw?.kategori_biaya_name || '',
+                                jenis_deskripsi: approvedDetail.raw?.jenis_deskripsi || ''
+                            }
+                        }
+                    ]
+                };
+
+                console.log('Sending journal payload:', journalPayload);
+
+                const journalResponse = await axios.post(`${accountingUrl}/penggantian/${penggantianId}/detail/generate-journal`, journalPayload, {
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                console.log('Journal generation response:', journalResponse);
+                return approvalResponse;
+            } catch (error) {
+                console.error('Failed to generate journal after approval:', error);
+                return approvalResponse;
+            }
+        }
+
+        return approvalResponse;
     },
 
     async rejectDetail(penggantianId, payload = {}) {
@@ -93,7 +148,7 @@ export const PenggantianService = {
     async transferDetail(penggantianId, payload = {}) {
         console.log('Transferring penggantian detail item:', { penggantianId, payload });
         return makeRequest(buildUrl(`/penggantian/${penggantianId}/detail/transfer`), 'post', payload);
-    },
+    }
 };
 
 export const getPenggantianImageUrl = (filename) => {

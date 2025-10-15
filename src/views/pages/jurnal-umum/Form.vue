@@ -1,210 +1,3 @@
-<template>
-    <div class="flex">
-        <div class="card w-full">
-            <header class="mb-6">
-                <div class="font-semibold text-xl">{{ id ? 'Edit' : 'Tambah' }} Jurnal Umum</div>
-            </header>
-
-            <!-- Form Fields -->
-            <div class="flex flex-col gap-6">
-                <!-- Row 1: Tanggal and Nomor Referal -->
-                <div class="flex gap-6">
-                    <div class="flex flex-col w-1/2">
-                        <label for="entry_date" class="required mb-2 font-medium">Tanggal</label>
-                        <Calendar id="entry_date" v-model="form.entry_date" dateFormat="dd/mm/yy" showIcon class="w-full" />
-                        <div v-if="fieldErrors.entry_date" class="text-red-600 text-sm mt-1">{{ fieldErrors.entry_date }}</div>
-                    </div>
-
-                    <div class="flex flex-col w-1/2">
-                        <label for="entry_no" class="required mb-2 font-medium">Nomor Referal</label>
-                        <InputText id="entry_no" v-model="form.entry_no" type="text" placeholder="Masukkan nomor referal" class="w-full" />
-                        <div v-if="fieldErrors.entry_no" class="text-red-600 text-sm mt-1">{{ fieldErrors.entry_no }}</div>
-                    </div>
-                </div>
-
-                <!-- Row 2: Keterangan (Full Width) -->
-                <div class="flex flex-col">
-                    <label for="reference" class="mb-2 font-medium">Keterangan</label>
-                    <InputText id="reference" v-model="form.reference" type="text" placeholder="Masukkan keterangan (opsional)" class="w-full" />
-                </div>
-            </div>
-
-            <!-- Transaction Details -->
-            <div class="mt-8">
-                <label class="required font-medium text-lg mb-4 block">Detail Transaksi</label>
-
-                <!-- Info text untuk user -->
-                <div class="bg-blue-50 text-blue-700 p-3 rounded mb-4 text-sm">
-                    <i class="pi pi-info-circle mr-2"></i>
-                    Catatan: Pada setiap baris, hanya boleh mengisi salah satu antara Debit atau Kredit, tidak boleh keduanya.
-                </div>
-
-                <div class="border rounded-lg overflow-hidden">
-                    <DataTable :value="form.lines" class="w-full" :showGridlines="true" stripedRows>
-                        <Column header="Kode COA" :style="{ minWidth: '200px' }">
-                            <template #body="slotProps">
-                                <div class="flex gap-2 items-center">
-                                    <InputText :value="getAccountCode(slotProps.data.account_id)" placeholder="Pilih Kode COA" readonly class="w-full" />
-                                    <Button icon="pi pi-search" size="small" @click="openCoaModal(slotProps.index)" />
-                                </div>
-                            </template>
-                        </Column>
-                        <Column header="Nama COA" :style="{ width: '180px' }">
-                            <template #body="slotProps">
-                                <span class="text-gray-700">
-                                    {{ getAccountName(slotProps.data.account_id) }}
-                                </span>
-                            </template>
-                        </Column>
-
-                        <Column field="debit" header="Debit" :style="{ width: '150px' }">
-                            <template #body="slotProps">
-                                <InputNumber
-                                    v-model="slotProps.data.debit"
-                                    :min="0"
-                                    mode="currency"
-                                    currency="IDR"
-                                    locale="id-ID"
-                                    class="w-full"
-                                    :class="{ 'opacity-50': hasCredit(slotProps.data) }"
-                                    placeholder="0"
-                                    :allowEmpty="true"
-                                    :disabled="hasCredit(slotProps.data)"
-                                    @input="onDebitInput(slotProps.data)"
-                                    @focus="handleFocusDebit(slotProps.data)"
-                                />
-                            </template>
-                        </Column>
-
-                        <Column field="credit" header="Credit" :style="{ width: '150px' }">
-                            <template #body="slotProps">
-                                <InputNumber
-                                    v-model="slotProps.data.credit"
-                                    :min="0"
-                                    mode="currency"
-                                    currency="IDR"
-                                    locale="id-ID"
-                                    class="w-full"
-                                    :class="{ 'opacity-50': hasDebit(slotProps.data) }"
-                                    placeholder="0"
-                                    :allowEmpty="true"
-                                    :disabled="hasDebit(slotProps.data)"
-                                    @input="onCreditInput(slotProps.data)"
-                                    @focus="handleFocusCredit(slotProps.data)"
-                                />
-                            </template>
-                        </Column>
-
-                        <Column header="Aksi" :style="{ width: '80px' }">
-                            <template #body="slotProps">
-                                <Button icon="pi pi-trash" severity="danger" size="small" rounded @click="removeEntry(slotProps.index)" :disabled="form.lines.length <= 1" />
-                            </template>
-                        </Column>
-                    </DataTable>
-                </div>
-
-                <!-- Add Row Button -->
-                <div class="mt-4">
-                    <Button label="Tambah Baris" icon="pi pi-plus" severity="secondary" @click="addEntry" />
-                </div>
-
-                <!-- Balance Summary -->
-                <div class="mt-4 bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
-                    <div class="grid grid-cols-3 gap-4 text-sm">
-                        <div>
-                            <span class="font-medium dark:text-gray-200">Total Debit:</span>
-                            <div class="text-lg font-bold text-green-600 dark:text-green-400">
-                                {{ formatCurrency(totalDebit) }}
-                            </div>
-                        </div>
-                        <div>
-                            <span class="font-medium dark:text-gray-200">Total Credit:</span>
-                            <div class="text-lg font-bold text-blue-600 dark:text-blue-400">
-                                {{ formatCurrency(totalCredit) }}
-                            </div>
-                        </div>
-                        <div>
-                            <span class="font-medium dark:text-gray-200">Selisih:</span>
-                            <div class="text-lg font-bold" :class="balanceClass + ' dark:text-gray-200'">
-                                {{ formatCurrency(Math.abs(totalDebit - totalCredit)) }}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Error Message for Balance -->
-                <div v-if="debitCreditError" class="bg-red-100 text-red-600 p-3 rounded mt-4">
-                    <i class="pi pi-exclamation-triangle mr-2"></i>
-                    {{ debitCreditError }}
-                </div>
-            </div>
-
-            <!-- Modal COA -->
-            <Dialog v-model:visible="showCoaModal" :style="{ width: '800px' }" header="Daftar COA" :modal="true">
-                <div>
-                    <div class="flex justify-between items-center mb-4">
-                        <!-- Show entries dropdown -->
-                        <div class="flex items-center gap-2">
-                            <span class="text-sm text-gray-600">Show</span>
-                            <Dropdown v-model="coaRowsPerPage" :options="[5, 10, 20]" @change="onCoaRowsPerPageChange(coaRowsPerPage)" class="w-20" />
-                            <span class="text-sm text-gray-600">entries</span>
-                        </div>
-
-                        <!-- Search input -->
-                        <InputText v-model="coaSearch" placeholder="Search..." class="w-60" />
-                    </div>
-
-                    <DataTable
-                        :value="coaList"
-                        :paginator="true"
-                        :rows="coaRowsPerPage"
-                        :totalRecords="coaTotal"
-                        :loading="coaLoading"
-                        @page="onCoaPage"
-                        :lazy="true"
-                        selectionMode="single"
-                        v-model:selection="selectedCoa"
-                        :rowClass="getCoaRowClass"
-                        @rowSelect="onCoaRowSelect"
-                        :sortField="coaSortField"
-                        :sortOrder="coaSortOrder"
-                        @sort="onCoaSort"
-                    >
-                        <Column field="no" header="No." style="width: 80px">
-                            <template #body="slotProps">
-                                {{ slotProps.index + 1 + coaPage * coaRowsPerPage }}
-                            </template>
-                        </Column>
-
-                        <Column field="code" header="Kode" :sortable="true">
-                            <template #body="slotProps">
-                                {{ slotProps.data.code }}
-                            </template>
-                        </Column>
-
-                        <Column field="name" header="Nama" :sortable="true">
-                            <template #body="slotProps">
-                                {{ slotProps.data.name }}
-                            </template>
-                        </Column>
-                    </DataTable>
-
-                    <div class="flex justify-end gap-2 mt-4">
-                        <Button label="Tutup" @click="closeCoaModal" severity="secondary" />
-                        <Button label="Pilih Data" @click="confirmCoa" :disabled="!selectedCoa" />
-                    </div>
-                </div>
-            </Dialog>
-
-            <!-- Form Actions -->
-            <footer class="flex justify-end gap-3 mt-8 pt-4 border-t">
-                <Button type="button" label="Batal" severity="secondary" icon="pi pi-times" @click="router.push({ name: 'jurnal-umum-list' })" />
-                <Button type="button" :label="processing ? 'Menyimpan...' : 'Simpan'" :disabled="processing" icon="pi pi-check" @click="handleSubmit" />
-            </footer>
-        </div>
-    </div>
-</template>
-
 <script setup>
 import apiClient from '@/axios';
 import Calendar from 'primevue/calendar';
@@ -608,6 +401,213 @@ onMounted(async () => {
     await loadData();
 });
 </script>
+
+<template>
+    <div class="flex">
+        <div class="card w-full">
+            <header class="mb-6">
+                <div class="font-semibold text-xl">{{ id ? 'Edit' : 'Tambah' }} Jurnal Umum</div>
+            </header>
+
+            <!-- Form Fields -->
+            <div class="flex flex-col gap-6">
+                <!-- Row 1: Tanggal and Nomor Referal -->
+                <div class="flex gap-6">
+                    <div class="flex flex-col w-1/2">
+                        <label for="entry_date" class="required mb-2 font-medium">Tanggal</label>
+                        <Calendar id="entry_date" v-model="form.entry_date" dateFormat="dd/mm/yy" showIcon class="w-full" />
+                        <div v-if="fieldErrors.entry_date" class="text-red-600 text-sm mt-1">{{ fieldErrors.entry_date }}</div>
+                    </div>
+
+                    <div class="flex flex-col w-1/2">
+                        <label for="entry_no" class="required mb-2 font-medium">Nomor Jurnal</label>
+                        <InputText id="entry_no" v-model="form.entry_no" type="text" placeholder="Masukkan nomor jurnal" class="w-full" />
+                        <div v-if="fieldErrors.entry_no" class="text-red-600 text-sm mt-1">{{ fieldErrors.entry_no }}</div>
+                    </div>
+                </div>
+
+                <!-- Row 2: Keterangan (Full Width) -->
+                <div class="flex flex-col">
+                    <label for="reference" class="mb-2 font-medium">Keterangan</label>
+                    <InputText id="reference" v-model="form.reference" type="text" placeholder="Masukkan keterangan (opsional)" class="w-full" />
+                </div>
+            </div>
+
+            <!-- Transaction Details -->
+            <div class="mt-8">
+                <label class="required font-medium text-lg mb-4 block">Detail Transaksi</label>
+
+                <!-- Info text untuk user -->
+                <div class="bg-blue-50 text-blue-700 p-3 rounded mb-4 text-sm">
+                    <i class="pi pi-info-circle mr-2"></i>
+                    Catatan: Pada setiap baris, hanya boleh mengisi salah satu antara Debit atau Kredit, tidak boleh keduanya.
+                </div>
+
+                <div class="border rounded-lg overflow-hidden">
+                    <DataTable :value="form.lines" class="w-full" :showGridlines="true" stripedRows>
+                        <Column header="Kode COA" :style="{ minWidth: '200px' }">
+                            <template #body="slotProps">
+                                <div class="flex gap-2 items-center">
+                                    <InputText :value="getAccountCode(slotProps.data.account_id)" placeholder="Pilih Kode COA" readonly class="w-full" />
+                                    <Button icon="pi pi-search" size="small" @click="openCoaModal(slotProps.index)" />
+                                </div>
+                            </template>
+                        </Column>
+                        <Column header="Nama COA" :style="{ width: '180px' }">
+                            <template #body="slotProps">
+                                <span class="text-gray-700">
+                                    {{ getAccountName(slotProps.data.account_id) }}
+                                </span>
+                            </template>
+                        </Column>
+
+                        <Column field="debit" header="Debit" :style="{ width: '150px' }">
+                            <template #body="slotProps">
+                                <InputNumber
+                                    v-model="slotProps.data.debit"
+                                    :min="0"
+                                    mode="currency"
+                                    currency="IDR"
+                                    locale="id-ID"
+                                    class="w-full"
+                                    :class="{ 'opacity-50': hasCredit(slotProps.data) }"
+                                    placeholder="0"
+                                    :allowEmpty="true"
+                                    :disabled="hasCredit(slotProps.data)"
+                                    @input="onDebitInput(slotProps.data)"
+                                    @focus="handleFocusDebit(slotProps.data)"
+                                />
+                            </template>
+                        </Column>
+
+                        <Column field="credit" header="Credit" :style="{ width: '150px' }">
+                            <template #body="slotProps">
+                                <InputNumber
+                                    v-model="slotProps.data.credit"
+                                    :min="0"
+                                    mode="currency"
+                                    currency="IDR"
+                                    locale="id-ID"
+                                    class="w-full"
+                                    :class="{ 'opacity-50': hasDebit(slotProps.data) }"
+                                    placeholder="0"
+                                    :allowEmpty="true"
+                                    :disabled="hasDebit(slotProps.data)"
+                                    @input="onCreditInput(slotProps.data)"
+                                    @focus="handleFocusCredit(slotProps.data)"
+                                />
+                            </template>
+                        </Column>
+
+                        <Column header="Aksi" :style="{ width: '80px' }">
+                            <template #body="slotProps">
+                                <Button icon="pi pi-trash" severity="danger" size="small" rounded @click="removeEntry(slotProps.index)" :disabled="form.lines.length <= 1" />
+                            </template>
+                        </Column>
+                    </DataTable>
+                </div>
+
+                <!-- Add Row Button -->
+                <div class="mt-4">
+                    <Button label="Tambah Baris" icon="pi pi-plus" severity="secondary" @click="addEntry" />
+                </div>
+
+                <!-- Balance Summary -->
+                <div class="mt-4 bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
+                    <div class="grid grid-cols-3 gap-4 text-sm">
+                        <div>
+                            <span class="font-medium dark:text-gray-200">Total Debit:</span>
+                            <div class="text-lg font-bold text-green-600 dark:text-green-400">
+                                {{ formatCurrency(totalDebit) }}
+                            </div>
+                        </div>
+                        <div>
+                            <span class="font-medium dark:text-gray-200">Total Credit:</span>
+                            <div class="text-lg font-bold text-blue-600 dark:text-blue-400">
+                                {{ formatCurrency(totalCredit) }}
+                            </div>
+                        </div>
+                        <div>
+                            <span class="font-medium dark:text-gray-200">Selisih:</span>
+                            <div class="text-lg font-bold" :class="balanceClass + ' dark:text-gray-200'">
+                                {{ formatCurrency(Math.abs(totalDebit - totalCredit)) }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Error Message for Balance -->
+                <div v-if="debitCreditError" class="bg-red-100 text-red-600 p-3 rounded mt-4">
+                    <i class="pi pi-exclamation-triangle mr-2"></i>
+                    {{ debitCreditError }}
+                </div>
+            </div>
+
+            <!-- Modal COA -->
+            <Dialog v-model:visible="showCoaModal" :style="{ width: '800px' }" header="Daftar COA" :modal="true">
+                <div>
+                    <div class="flex justify-between items-center mb-4">
+                        <!-- Show entries dropdown -->
+                        <div class="flex items-center gap-2">
+                            <span class="text-sm text-gray-600">Show</span>
+                            <Dropdown v-model="coaRowsPerPage" :options="[5, 10, 20]" @change="onCoaRowsPerPageChange(coaRowsPerPage)" class="w-20" />
+                            <span class="text-sm text-gray-600">entries</span>
+                        </div>
+
+                        <!-- Search input -->
+                        <InputText v-model="coaSearch" placeholder="Search..." class="w-60" />
+                    </div>
+
+                    <DataTable
+                        :value="coaList"
+                        :paginator="true"
+                        :rows="coaRowsPerPage"
+                        :totalRecords="coaTotal"
+                        :loading="coaLoading"
+                        @page="onCoaPage"
+                        :lazy="true"
+                        selectionMode="single"
+                        v-model:selection="selectedCoa"
+                        :rowClass="getCoaRowClass"
+                        @rowSelect="onCoaRowSelect"
+                        :sortField="coaSortField"
+                        :sortOrder="coaSortOrder"
+                        @sort="onCoaSort"
+                    >
+                        <Column field="no" header="No." style="width: 80px">
+                            <template #body="slotProps">
+                                {{ slotProps.index + 1 + coaPage * coaRowsPerPage }}
+                            </template>
+                        </Column>
+
+                        <Column field="code" header="Kode" :sortable="true">
+                            <template #body="slotProps">
+                                {{ slotProps.data.code }}
+                            </template>
+                        </Column>
+
+                        <Column field="name" header="Nama" :sortable="true">
+                            <template #body="slotProps">
+                                {{ slotProps.data.name }}
+                            </template>
+                        </Column>
+                    </DataTable>
+
+                    <div class="flex justify-end gap-2 mt-4">
+                        <Button label="Tutup" @click="closeCoaModal" severity="secondary" />
+                        <Button label="Pilih Data" @click="confirmCoa" :disabled="!selectedCoa" />
+                    </div>
+                </div>
+            </Dialog>
+
+            <!-- Form Actions -->
+            <footer class="flex justify-end gap-3 mt-8 pt-4 border-t">
+                <Button type="button" label="Batal" severity="secondary" icon="pi pi-times" @click="router.push({ name: 'jurnal-umum-list' })" />
+                <Button type="button" :label="processing ? 'Menyimpan...' : 'Simpan'" :disabled="processing" icon="pi pi-check" @click="handleSubmit" />
+            </footer>
+        </div>
+    </div>
+</template>
 
 <style scoped>
 .required {
