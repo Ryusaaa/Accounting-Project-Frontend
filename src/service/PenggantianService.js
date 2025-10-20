@@ -1,10 +1,9 @@
 import apiClient from '@/axios';
 import axios from 'axios';
 
-const PREFIX = import.meta.env.VITE_API_SYSTEM_BASE_URL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001/admin/public/api/v1';
-
-const SYSTEM_API_KEY = import.meta.env.VITE_API_SYSTEM_API_KEY || 'api_finance_key';
-const ASSETS_URL = import.meta.env.VITE_API_SYSTEM_ASSETS_URL || 'http://localhost:8001';
+const PREFIX = import.meta.env.VITE_API_SYSTEM_BASE_URL;
+const SYSTEM_API_KEY = import.meta.env.VITE_API_SYSTEM_API_KEY;
+const ASSETS_URL = import.meta.env.VITE_API_SYSTEM_ASSETS_URL;
 
 const buildUrl = (path) => `${PREFIX}${path.startsWith('/') ? '' : '/'}${path}`;
 
@@ -95,7 +94,7 @@ export const PenggantianService = {
                     throw new Error('Approved detail not found or invalid');
                 }
 
-                const accountingUrl = import.meta.env.VITE_API_ACCOUNTING_URL || 'http://localhost:8000/api';
+                const accountingUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
 
                 // Prepare journal data with validated values
                 const journalPayload = {

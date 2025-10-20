@@ -1,8 +1,8 @@
 import apiClient from '@/axios';
 import axios from 'axios';
 
-const PREFIX = import.meta.env.VITE_API_SYSTEM_BASE_URL || '/public/api/v1';
-const SYSTEM_API_KEY = import.meta.env.VITE_API_SYSTEM_API_KEY || 'api_finance_key';
+const PREFIX = import.meta.env.VITE_API_SYSTEM_BASE_URL;
+const SYSTEM_API_KEY = import.meta.env.VITE_API_SYSTEM_API_KEY;
 
 const buildUrl = (path) => `${PREFIX}${path.startsWith('/') ? '' : '/'}${path}`;
 
@@ -99,7 +99,7 @@ export const PengadaanService = {
                     throw new Error('No kategori biaya found in pengadaan details');
                 }
 
-                const accountingUrl = 'http://localhost:8000/api';
+                const accountingUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
                 console.log('Accounting URL:', accountingUrl);
 
                 const plain = axios.create();
@@ -217,7 +217,7 @@ export const PengadaanService = {
                     throw new Error('No kategori biaya found in pengadaan details');
                 }
 
-                const accountingUrl = import.meta.env.VITE_API_ACCOUNTING_URL || 'http://localhost:8000/api';
+                const accountingUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
                 // Find the specific detail being approved
                 const approvedDetail = pengadaanData.data.details.find((detail) => detail.id === payload.detail_id);
 
