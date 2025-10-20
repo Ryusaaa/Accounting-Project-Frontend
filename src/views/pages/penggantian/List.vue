@@ -27,11 +27,21 @@ const getData = async () => {
             sortOrder: sortOrder.value
         });
 
-        const newData = response?.data?.data || response?.data || [];
-        dataList.value = Array.isArray(newData) ? newData : [];
-        total.value = response?.data?.total ?? (Array.isArray(response?.data) ? response.data.length : 0);
+        console.log('API Response:', response?.data);
 
-        console.log('Data loaded:', dataList.value.length, 'items');
+        // Handle response structure dengan benar
+        if (response?.data?.status === 200) {
+            const newData = response.data.data || [];
+            dataList.value = Array.isArray(newData) ? newData : [];
+            total.value = response.data.total || 0;
+        } else {
+            // Fallback jika struktur berbeda
+            const newData = response?.data?.data || response?.data || [];
+            dataList.value = Array.isArray(newData) ? newData : [];
+            total.value = response?.data?.total ?? (Array.isArray(response?.data) ? response.data.length : 0);
+        }
+
+        console.log('Data loaded:', dataList.value.length, 'items, Total:', total.value);
     } catch (error) {
         console.error('Error loading data:', error);
         toast.add({
@@ -40,6 +50,8 @@ const getData = async () => {
             detail: 'Gagal memuat data penggantian',
             life: 3000
         });
+        dataList.value = [];
+        total.value = 0;
     } finally {
         loading.value = false;
     }
@@ -53,13 +65,11 @@ const viewDetail = (row) => {
 const onPageChange = (event) => {
     pagination.value.page = event.page;
     pagination.value.rows = event.rows;
-    getData();
 };
 
 const onSort = (event) => {
     sortField.value = event.sortField;
     sortOrder.value = event.sortOrder;
-    getData();
 };
 
 const formatDate = (val) => {
@@ -105,7 +115,7 @@ const getValue = (row, keys) => {
 const getStatus = (row) => {
     if (row.status) {
         const s = String(row.status).toLowerCase();
-        if (s.includes('validat') || s === 'validated') return 'validated';
+        if (s.includes('validat') || s === 'validated' || s === 'approve') return 'validated';
         if (s.includes('pending')) return 'pending';
     }
 
@@ -118,13 +128,13 @@ const getStatus = (row) => {
 
 const getSeverity = (status) => {
     const s = String(status || '').toLowerCase();
-    if (s.includes('validat') || s === 'validated') return 'success';
+    if (s.includes('validat') || s === 'validated' || s === 'approve') return 'success';
     return 'secondary';
 };
 
 const getStatusName = (status) => {
     const s = String(status || '').toLowerCase();
-    if (s.includes('validat') || s === 'validated') return 'Tervalidasi';
+    if (s.includes('validat') || s === 'validated' || s === 'approve') return 'Tervalidasi';
     return 'Belum Divalidasi';
 };
 
@@ -139,34 +149,30 @@ const getTagProps = (row) => {
 
 const getTujuanUtama = (row) => {
     if (!row) return '-';
-    
-    // Cek apakah ada tujuan_pengadaan_name dari master data
+
     const tujuanName = getValue(row, ['tujuan_pengadaan_name', 'tujuan.name']);
     if (tujuanName && tujuanName !== '-') {
         return tujuanName;
     }
-    
-    // Cek apakah ada tujuan_pengadaan_id = 0 atau null (artinya lain-lain)
+
     if (row.tujuan_pengadaan_id === 0 || row.tujuan_pengadaan_id === '0' || row.tujuan_pengadaan_id === null) {
-        // Cek apakah ada custom text
         const customTujuan = getValue(row, ['tujuan_pengadaan', 'tujuan', 'purpose']);
         if (customTujuan && customTujuan !== '-') {
             return `Lain-lain: ${customTujuan}`;
         }
         return 'Lain-lain';
     }
-    
-    // Jika tidak ada tujuan_pengadaan_id tapi ada text custom
+
     const customTujuan = getValue(row, ['tujuan_pengadaan', 'tujuan', 'purpose']);
     if (customTujuan && customTujuan !== '-') {
         return `Lain-lain: ${customTujuan}`;
     }
-    
+
     return '-';
 };
 
 watch(
-    [pagination, filters],
+    [pagination, filters, sortField, sortOrder],
     () => {
         getData();
     },
@@ -188,8 +194,10 @@ onMounted(() => {
                 :loading="loading"
                 dataKey="id"
                 :paginator="true"
-                :rows="10"
+                :rows="pagination.rows"
+                :first="pagination.page * pagination.rows"
                 paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
+                currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} penggantian"
                 :rowsPerPageOptions="[5, 10, 25]"
                 @page="onPageChange"
                 @sort="onSort"
@@ -270,15 +278,7 @@ onMounted(() => {
                 <Column header="Aksi" style="min-width: 5rem" frozen alignFrozen="right">
                     <template #body="slotProps">
                         <div class="flex gap-2 justify-center">
-                            <Button 
-                                icon="pi pi-eye" 
-                                outlined 
-                                rounded 
-                                severity="info" 
-                                size="small" 
-                                title="Lihat Detail & Validasi" 
-                                @click="viewDetail(slotProps.data)"
-                            />
+                            <Button icon="pi pi-eye" outlined rounded severity="info" size="small" title="Lihat Detail & Validasi" @click="viewDetail(slotProps.data)" />
                         </div>
                     </template>
                 </Column>

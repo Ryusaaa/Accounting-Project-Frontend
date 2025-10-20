@@ -19,10 +19,12 @@
                 paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
                 :rowsPerPageOptions="[10, 20, 50]"
                 currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} kategori biaya"
+                sortMode="single"
                 :sortField="sortField"
                 :sortOrder="sortOrder"
                 @sort="onSort"
                 @page="onPage"
+                removableSort
             >
                 <template #loading>
                     <div class="text-center py-4">
@@ -34,6 +36,13 @@
                     <div class="flex items-center justify-between mb-4">
                         <h4 class="m-0 text-xl font-semibold">Daftar Kategori Biaya</h4>
                         <div class="flex items-center gap-3">
+                            <Button 
+                                icon="pi pi-refresh" 
+                                outlined 
+                                @click="refreshData" 
+                                :loading="refreshing"
+                                v-tooltip="'Refresh Data'"
+                            />
                             <IconField>
                                 <InputIcon><i class="pi pi-search" /></InputIcon>
                                 <InputText v-model="filters" placeholder="Cari kategori biaya..." class="w-64" />
@@ -74,7 +83,6 @@
                     </template>
                 </Column>
 
-                <!-- ✅ TAMBAHAN: Status Column (Read-Only) -->
                 <Column field="status" header="Status" :sortable="true" style="min-width: 8rem; white-space: nowrap">
                     <template #body="slotProps">
                         <Tag :value="slotProps.data.status ? 'Aktif' : 'Nonaktif'" :severity="slotProps.data.status ? 'success' : 'danger'" />
@@ -121,7 +129,7 @@ import InputText from 'primevue/inputtext';
 import Tag from 'primevue/tag'; 
 import Toolbar from 'primevue/toolbar';
 import { useToast } from 'primevue/usetoast';
-import { ref, onMounted, watch } from 'vue';
+import { ref, onMounted, onUnmounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 const pagination = ref({ page: 1, rows: 10 });
@@ -129,6 +137,7 @@ const filters = ref('');
 const kategoriBiayaData = ref([]);
 const kategoriBiayaTotal = ref(0);
 const loading = ref(false);
+const refreshing = ref(false);
 const deleting = ref(false);
 const toast = useToast();
 const router = useRouter();
@@ -138,8 +147,12 @@ const deleteDialog = ref(false);
 const sortField = ref('kode_kategori_biaya');
 const sortOrder = ref(1);
 
-const getData = async () => {
-    loading.value = true;
+// Auto-refresh interval (optional - setiap 30 detik)
+let refreshInterval = null;
+
+const getData = async (showLoading = true) => {
+    if (showLoading) loading.value = true;
+    
     try {
         const params = {
             search: filters.value,
@@ -163,8 +176,20 @@ const getData = async () => {
         kategoriBiayaData.value = [];
         kategoriBiayaTotal.value = 0;
     } finally {
-        loading.value = false;
+        if (showLoading) loading.value = false;
+        refreshing.value = false;
     }
+};
+
+const refreshData = async () => {
+    refreshing.value = true;
+    await getData(false);
+    toast.add({
+        severity: 'success',
+        summary: 'Success',
+        detail: 'Data berhasil diperbarui',
+        life: 2000
+    });
 };
 
 const onSort = (event) => {
@@ -218,5 +243,16 @@ watch(filters, () => {
 
 onMounted(() => {
     getData();
+    
+    // Optional: Auto-refresh setiap 30 detik
+    refreshInterval = setInterval(() => {
+        getData(false); // Silent refresh tanpa loading spinner
+    }, 30000);
+});
+
+onUnmounted(() => {
+    if (refreshInterval) {
+        clearInterval(refreshInterval);
+    }
 });
 </script>
