@@ -1,241 +1,223 @@
 <script setup>
 import apiClient from '@/axios';
-import { getCurrentWeekRange } from '@/utils/dateUtils';
-import Button from 'primevue/button';
+import { hasPermission } from '@/store/permission';
 import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
-import Dialog from 'primevue/dialog';
-import Dropdown from 'primevue/dropdown';
-import InputText from 'primevue/inputtext';
-import Tag from 'primevue/tag';
 import { useToast } from 'primevue/usetoast';
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref } from 'vue';
+import MonthRangePicker from './MonthRangePicker.vue';
 
-const transactions = ref(null);
-const summary = ref(null);
-const loading = ref(false);
-const toast = useToast();
+// Untuk download file
+function downloadFile(blob, filename) {
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+}
 
-// Main table sorting states
-const sortField = ref('entry_date');
-const sortOrder = ref(-1); // -1 for descending, 1 for ascending
-
-// COA modal states
-const showCoaModal = ref(false);
-const selectedCoaModal = ref(null);
-const coaList = ref([]);
-const coaLoading = ref(false);
-const coaPage = ref(0);
-const coaSearch = ref('');
-const coaTotal = ref(0);
-const coaSortField = ref('code');
-const coaSortOrder = ref(1);
-const coaRowsPerPage = ref(5);
-const rowsPerPageOptions = ref([5, 10, 25, 50]);
-const selectedCoaName = ref('');
-
-// Initialize current week dates
-const initializeDates = () => {
-    const { monday, sunday } = getCurrentWeekRange();
-    // Convert to Date objects for the calendar component
-    filters.value.start_date = new Date(monday);
-    filters.value.end_date = new Date(sunday);
-    console.log('Initialized dates:', {
-        start: filters.value.start_date,
-        end: filters.value.end_date
-    });
-};
-
-// Filter states
-const filters = ref({
-    status: 'all',
-    account_id: null,
-    search: '',
-    start_date: null,
-    end_date: null
-});
-
-// Status options
-const statusOptions = ref([
-    { label: 'Semua Status', value: 'all' },
-    { label: 'Posted', value: 'posted' },
-    { label: 'Draft', value: 'draft' }
-]);
-
-// Account options
-const accountOptions = ref([{ label: 'All Accounts', value: null }]);
-
-// Fetch COA List for modal
-const fetchCoaList = async (page = 0, search = '') => {
-    coaLoading.value = true;
-    try {
-        const params = {
-            page: page + 1,
-            per_page: coaRowsPerPage.value,
-            search: search,
-            sort: coaSortField.value,
-            order: coaSortOrder.value === 1 ? 'asc' : 'desc'
-        };
-
-        const response = await apiClient.get('/accounts', { params });
-        const accounts = response.data.data || response.data;
-
-        if (!Array.isArray(accounts)) {
-            throw new Error('Invalid accounts data format');
-        }
-
-        coaList.value = accounts;
-        coaTotal.value = response.data.total || accounts.length;
-    } catch (error) {
-        console.error('Error fetching COA:', error);
-        toast.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: 'Gagal memuat daftar akun',
-            life: 3000
-        });
-    } finally {
-        coaLoading.value = false;
-    }
-};
-
-// COA Modal functions
-const onCoaRowsPerPageChange = () => {
-    coaPage.value = 0;
-    fetchCoaList(0, coaSearch.value);
-};
-
-const onCoaPage = (event) => {
-    coaPage.value = event.page;
-    fetchCoaList(coaPage.value, coaSearch.value);
-};
-
-const onCoaSort = (event) => {
-    coaSortField.value = event.sortField;
-    coaSortOrder.value = event.sortOrder;
-    fetchCoaList(coaPage.value, coaSearch.value);
-};
-
-const onCoaRowSelect = (event) => {
-    selectedCoaModal.value = event.data;
-};
-
-const getCoaRowClass = (data) => {
-    return selectedCoaModal.value && selectedCoaModal.value.id === data.id ? 'p-highlight' : '';
-};
-
-const openCoaModal = () => {
-    selectedCoaModal.value = null;
-    showCoaModal.value = true;
-    fetchCoaList();
-};
-
-const closeCoaModal = () => {
-    showCoaModal.value = false;
-    selectedCoaModal.value = null;
-};
-
-const confirmCoa = () => {
-    if (selectedCoaModal.value) {
-        filters.value.account_id = selectedCoaModal.value.id;
-        selectedCoaName.value = `${selectedCoaModal.value.code} - ${selectedCoaModal.value.name}`;
-        showCoaModal.value = false;
-        selectedCoaModal.value = null;
-    }
-};
-
-// Watch untuk search COA
-watch(coaSearch, (val) => {
-    coaPage.value = 0;
-    fetchCoaList(coaPage.value, val);
-});
-
-const getData = async () => {
+const exportExcel = async () => {
     loading.value = true;
     try {
-        // Ensure we have dates
-        if (!filters.value.start_date || !filters.value.end_date) {
-            console.log('No dates set, initializing dates...');
-            initializeDates();
-        }
-
-        // Format dates for API
-        const params = {
-            status: filters.value.status,
-            account_id: filters.value.account_id,
-            search: filters.value.search,
-            start_date: filters.value.start_date ? new Date(filters.value.start_date).toISOString().split('T')[0] : null,
-            end_date: filters.value.end_date ? new Date(filters.value.end_date).toISOString().split('T')[0] : null
-        };
-
-        console.log('Request params:', params);
-
-        const response = await apiClient.get('/reports/weekly-transactions', { params });
-        console.log('API Response:', response.data); // For debugging
-        transactions.value = Array.isArray(response.data.data) ? response.data.data : [];
-        summary.value = response.data.summary || {
-            total_debit: 0,
-            total_credit: 0,
-            total_transactions: 0,
-            daily_trend: []
-        };
+        const params = buildApiParams();
+        const response = await apiClient.get('/weekly-transactions/export', {
+            params: { ...params, format: 'excel' },
+            responseType: 'blob'
+        });
+        downloadFile(response.data, 'laporan-transaksi-mingguan.xlsx');
+        toast.add({ severity: 'success', summary: 'Export Excel', detail: 'File berhasil diunduh', life: 2000 });
     } catch (error) {
-        console.error('Error fetching transactions:', error);
-        console.error('Request parameters:', filters.value);
-        toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal memuat data transaksi', life: 3000 });
+        toast.add({ severity: 'error', summary: 'Export Excel', detail: 'Gagal export Excel', life: 3000 });
     } finally {
         loading.value = false;
     }
 };
 
-// Format currency
-const formatCurrency = (value) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(value);
-};
-
-// Format date
-const formatDate = (value) => {
-    if (!value) return '-';
+const exportPDF = async () => {
+    loading.value = true;
     try {
-        // Parse the ISO date string manually to avoid timezone issues
-        const [datePart] = value.split('T');
-        const [year, month, day] = datePart.split('-').map(Number);
-
-        // Create date object using UTC components
-        const date = new Date(Date.UTC(year, month - 1, day));
-
-        if (isNaN(date.getTime())) return '-';
-
-        return new Intl.DateTimeFormat('id-ID', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric'
-        }).format(date);
+        const params = buildApiParams();
+        const response = await apiClient.get('/weekly-transactions/export', {
+            params: { ...params, format: 'pdf' },
+            responseType: 'blob'
+        });
+        downloadFile(response.data, 'laporan-transaksi-mingguan.pdf');
+        toast.add({ severity: 'success', summary: 'Export PDF', detail: 'File berhasil diunduh', life: 2000 });
     } catch (error) {
-        console.error('Error formatting date:', error);
-        return '-';
+        toast.add({ severity: 'error', summary: 'Export PDF', detail: 'Gagal export PDF', life: 3000 });
+    } finally {
+        loading.value = false;
     }
 };
 
-// Sort handler for main table
-const onSort = (event) => {
-    sortField.value = event.sortField;
-    sortOrder.value = event.sortOrder;
+const dateRange = ref(null);
+const cashInData = ref([]);
+const cashOutData = ref([]);
+const breakdownData = ref([]);
+const loading = ref(false);
+const toast = useToast();
+const searchVisible = ref(false);
+const monthFilter = ref(null);
+
+// Columns for weeks (1-5)
+const weekColumns = computed(() => {
+    const weeks = [];
+    
+    if (!dateRange.value || dateRange.value.length !== 2) {
+        for (let i = 1; i <= 5; i++) {
+            weeks.push({
+                field: `week${i}`,
+                header: `WEEK ${i}`
+            });
+        }
+        return weeks;
+    }
+
+    const startDate = new Date(dateRange.value[0]);
+    const endDate = new Date(dateRange.value[1]);
+    
+    let currentWeekStart = new Date(startDate);
+    let weekNumber = 1;
+
+    while (currentWeekStart <= endDate && weekNumber <= 5) {
+        const weekEnd = new Date(currentWeekStart);
+        weekEnd.setDate(weekEnd.getDate() + 6);
+        
+        if (weekEnd > endDate) {
+            weeks.push({
+                field: `week${weekNumber}`,
+                header: `WEEK ${weekNumber}`,
+                dateRange: `${formatShortDate(currentWeekStart)} - ${formatShortDate(endDate)}`
+            });
+            break;
+        } else {
+            weeks.push({
+                field: `week${weekNumber}`,
+                header: `WEEK ${weekNumber}`,
+                dateRange: `${formatShortDate(currentWeekStart)} - ${formatShortDate(weekEnd)}`
+            });
+        }
+        
+        currentWeekStart.setDate(currentWeekStart.getDate() + 7);
+        weekNumber++;
+    }
+
+    // Fill remaining weeks if less than 5
+    while (weekNumber <= 5) {
+        weeks.push({
+            field: `week${weekNumber}`,
+            header: `WEEK ${weekNumber}`
+        });
+        weekNumber++;
+    }
+
+    return weeks;
+});
+
+const formatShortDate = (date) => {
+    return date.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
+};
+
+const formatCurrency = (amount) => {
+    if (!amount || amount === 0) return '-';
+    return new Intl.NumberFormat('id-ID', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+    }).format(amount);
+};
+
+const buildApiParams = () => {
+    const params = {};
+    if (dateRange.value && dateRange.value.length === 2) {
+        params.start_date = formatDateForAPI(dateRange.value[0]);
+        params.end_date = formatDateForAPI(dateRange.value[1]);
+    }
+    return params;
+};
+
+const formatDateForAPI = (date) => {
+    if (!date) return null;
+    const d = new Date(date);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+};
+
+const getData = async () => {
+    loading.value = true;
+    try {
+        const params = buildApiParams();
+        const response = await apiClient.get('/weekly-transactions', { params });
+        
+        if (response?.data?.data) {
+            // Pisahkan data berdasarkan kategori
+            cashInData.value = response.data.data.cash_in || [];
+            cashOutData.value = response.data.data.cash_out || [];
+            breakdownData.value = response.data.data.breakdown || [];
+        } else {
+            cashInData.value = [];
+            cashOutData.value = [];
+            breakdownData.value = [];
+        }
+    } catch (error) {
+        console.error('API Error:', error);
+        cashInData.value = [];
+        cashOutData.value = [];
+        breakdownData.value = [];
+        toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal memuat data laporan', life: 3000 });
+    } finally {
+        loading.value = false;
+    }
+};
+
+const onMonthRangeChange = (range) => {
+    dateRange.value = range;
+    if (range) {
+        getData();
+    }
+};
+
+const toggleSearch = () => {
+    searchVisible.value = !searchVisible.value;
+};
+
+const handleSearch = () => {
+    if (monthFilter.value) {
+        dateRange.value = monthFilter.value;
+        getData();
+        searchVisible.value = false;
+    }
+};
+
+const handleReset = () => {
+    monthFilter.value = null;
+    dateRange.value = null;
     getData();
 };
 
-// Watch for filter changes
-watch(
-    filters,
-    () => {
-        getData();
-    },
-    { deep: true }
-);
+// Calculate totals
+const cashInTotal = computed(() => {
+    const totals = { week1: 0, week2: 0, week3: 0, week4: 0, week5: 0 };
+    cashInData.value.forEach(item => {
+        for (let i = 1; i <= 5; i++) {
+            totals[`week${i}`] += item[`week${i}`] || 0;
+        }
+    });
+    return totals;
+});
 
-// Initialize data on component mount
-onMounted(async () => {
-    initializeDates();
+const cashOutTotal = computed(() => {
+    const totals = { week1: 0, week2: 0, week3: 0, week4: 0, week5: 0 };
+    cashOutData.value.forEach(item => {
+        for (let i = 1; i <= 5; i++) {
+            totals[`week${i}`] += item[`week${i}`] || 0;
+        }
+    });
+    return totals;
+});
+
+onMounted(() => {
     getData();
 });
 </script>
@@ -243,204 +225,310 @@ onMounted(async () => {
 <template>
     <div>
         <div class="card">
-            <!-- Header with consistent styling -->
-            <header class="mb-6">
-                <div class="flex items-center justify-between">
-                    <div class="font-semibold text-xl">Laporan Transaksi Mingguan</div>
-                </div>
-            </header>
+            <Toolbar class="mb-6">
+                <template #start>
+                    <h4 class="m-0 font-semibold text-xl">Laporan Transaksi Mingguan</h4>
+                </template>
+            </Toolbar>
 
-            <!-- Filters with consistent styling -->
-            <div class="flex items-center justify-between mb-4">
-                <div class="flex flex-wrap gap-4 items-end">
-                    <div class="flex flex-col gap-2">
-                        <label class="text-sm font-medium">Status</label>
-                        <Dropdown v-model="filters.status" :options="statusOptions" optionLabel="label" optionValue="value" class="w-48" />
-                    </div>
-                    <div class="flex flex-col gap-2">
-                        <label class="text-sm font-medium">Account</label>
-                        <div class="flex gap-2 items-center">
-                            <Button type="button" icon="pi pi-search" @click="openCoaModal" :loading="coaLoading" class="p-button-secondary w-64" :label="selectedCoaName || 'Pilih Account'" />
-                            <Button
-                                v-if="filters.account_id"
-                                type="button"
-                                icon="pi pi-times"
-                                @click="
-                                    filters.account_id = null;
-                                    selectedCoaName = '';
-                                "
-                                class="p-button-danger p-button-text"
+            <div class="mb-4 flex justify-between items-start">
+                <div class="flex flex-col gap-3">
+                    <Button 
+                        label="Cari Data" 
+                        icon="pi pi-search" 
+                        severity="secondary"
+                        @click="toggleSearch"
+                        outlined
+                    />
+                    
+                    <!-- Search Panel -->
+                    <div v-if="searchVisible" class="search-panel bg-gray-50 dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700" style="width: 350px;">
+                        <h5 class="mb-3 font-semibold text-gray-700 dark:text-gray-300">Cari Data</h5>
+                        
+                        <div class="mb-3">
+                            <label class="block mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                                Bulan <span class="text-red-500">*</span>
+                            </label>
+                            <MonthRangePicker 
+                                v-model="monthFilter" 
+                                placeholder="Bulan" 
+                                class="w-full"
+                                :onlyMonth="true"
+                            />
+                        </div>
+
+                        <div class="flex gap-2 justify-end">
+                            <Button 
+                                label="Reset" 
+                                icon="pi pi-refresh" 
+                                severity="danger"
+                                @click="handleReset"
+                                outlined
+                                size="small"
+                            />
+                            <Button 
+                                label="Cari Data" 
+                                icon="pi pi-search" 
+                                severity="warning"
+                                @click="handleSearch"
+                                size="small"
                             />
                         </div>
                     </div>
-                    <div class="flex flex-col gap-2">
-                        <label class="text-sm font-medium">Search</label>
-                        <InputText v-model="filters.search" placeholder="Nomor atau keterangan..." class="w-64" />
-                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-2 items-center">
+                    <Button 
+                        label="Export PDF" 
+                        icon="pi pi-file-pdf" 
+                        severity="danger"
+                        @click="exportPDF" 
+                        :disabled="loading" 
+                    />
+                    <Button 
+                        label="Export Excel" 
+                        icon="pi pi-file-excel" 
+                        severity="success"
+                        @click="exportExcel" 
+                        :disabled="loading" 
+                    />
                 </div>
             </div>
 
-            <!-- Summary Cards with consistent styling -->
-            <div class="grid grid-cols-4 gap-4 mb-6">
-                <div class="bg-white rounded-lg shadow p-4 border border-gray-100">
-                    <div class="text-gray-600 text-sm font-medium mb-2">Total Debit</div>
-                    <div class="text-xl font-bold text-blue-600">{{ summary?.total_debit ? formatCurrency(summary.total_debit) : 'Rp 0' }}</div>
+            <!-- CASH IN Section -->
+            <div class="mb-6">
+                <div class="section-header bg-green-600 text-white px-4 py-3 font-bold text-lg rounded-t-lg">
+                    CASH IN
                 </div>
-                <div class="bg-white rounded-lg shadow p-4 border border-gray-100">
-                    <div class="text-gray-600 text-sm font-medium mb-2">Total Credit</div>
-                    <div class="text-xl font-bold text-green-600">{{ summary?.total_credit ? formatCurrency(summary.total_credit) : 'Rp 0' }}</div>
-                </div>
-                <div class="bg-white rounded-lg shadow p-4 border border-gray-100">
-                    <div class="text-gray-600 text-sm font-medium mb-2">Saldo</div>
-                    <div
-                        class="text-xl font-bold"
-                        :class="{
-                            'text-blue-600': summary?.total_debit > summary?.total_credit,
-                            'text-green-600': summary?.total_credit > summary?.total_debit,
-                            'text-gray-600': summary?.total_debit === summary?.total_credit
-                        }"
-                    >
-                        {{ summary ? formatCurrency(Math.abs(summary.total_debit - summary.total_credit)) : 'Rp 0' }}
-                    </div>
-                </div>
-                <div class="bg-white rounded-lg shadow p-4 border border-gray-100">
-                    <div class="text-gray-600 text-sm font-medium mb-2">Total Transaksi</div>
-                    <div class="text-xl font-bold text-gray-800">{{ summary?.total_transactions || 0 }}</div>
-                </div>
-            </div>
-
-            <!-- Transactions Table with consistent styling -->
-            <DataTable
-                :value="transactions"
-                :loading="loading"
-                dataKey="id"
-                class="border rounded-lg overflow-hidden shadow-sm"
-                :rowHover="true"
-                :stripedRows="true"
-                paginator
-                :rows="10"
-                :rowsPerPageOptions="[10, 25, 50]"
-                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
-                currentPageReportTemplate="Menampilkan {first} sampai {last} dari {totalRecords} transaksi"
-                responsiveLayout="scroll"
-                removableSort
-                sortMode="single"
-                :sortField="sortField"
-                :sortOrder="sortOrder"
-                @sort="onSort"
-            >
-                <template #empty>
-                    <div class="text-center py-8">
-                        <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
-                        <h5 class="text-gray-600 mb-2">Tidak ada transaksi</h5>
-                        <p class="text-sm text-gray-400">Tidak ada transaksi untuk periode yang dipilih.</p>
-                    </div>
-                </template>
-                <template #loading>
-                    <div class="text-center py-8">
-                        <i class="pi pi-spin pi-spinner text-4xl text-gray-400 mb-4"></i>
-                        <p class="text-gray-600">Memuat data transaksi...</p>
-                    </div>
-                </template>
-
-                <Column header="No" class="text-base" :sortable="false" style="min-width: 4rem; max-width: 5rem">
-                    <template #body="slotProps">
-                        {{ slotProps.index + 1 }}
-                    </template>
-                </Column>
-
-                <Column field="entry_no" header="Nomor Transaksi" sortable style="min-width: 12rem">
-                    <template #body="slotProps">
-                        {{ slotProps.data.entry_no || '-' }}
-                    </template>
-                </Column>
-
-                <Column field="reference" header="Referensi" sortable style="min-width: 12rem">
-                    <template #body="slotProps">
-                        {{ slotProps.data.reference || '-' }}
-                    </template>
-                </Column>
-
-                <Column field="entry_date" header="Tanggal" sortable style="min-width: 10rem">
-                    <template #body="slotProps">
-                        {{ formatDate(slotProps.data.entry_date) }}
-                    </template>
-                </Column>
-
-                <Column field="account_name" header="Akun" style="min-width: 16rem">
-                    <template #body="slotProps">
-                        {{ (slotProps.data.account_code || '-') + ' - ' + (slotProps.data.account_name || '-') }}
-                    </template>
-                </Column>
-
-                <Column field="debit" header="Debit" dataType="numeric" style="min-width: 12rem">
-                    <template #body="slotProps">
-                        <span class="font-semibold" :class="{ 'text-blue-600': slotProps.data.debit > 0 }">
-                            {{ slotProps.data.debit > 0 ? formatCurrency(slotProps.data.debit) : '-' }}
-                        </span>
-                    </template>
-                </Column>
-
-                <Column field="credit" header="Credit" dataType="numeric" style="min-width: 12rem">
-                    <template #body="slotProps">
-                        <span class="font-semibold" :class="{ 'text-green-600': slotProps.data.credit > 0 }">
-                            {{ slotProps.data.credit > 0 ? formatCurrency(slotProps.data.credit) : '-' }}
-                        </span>
-                    </template>
-                </Column>
-
-                <Column field="status" header="Status" style="min-width: 10rem">
-                    <template #body="slotProps">
-                        <Tag :value="slotProps.data.status ? slotProps.data.status.charAt(0).toUpperCase() + slotProps.data.status.slice(1) : '-'" :severity="slotProps.data.status === 'posted' ? 'success' : 'warning'" class="text-sm" />
-                    </template>
-                </Column>
-            </DataTable>
-        </div>
-
-        <!-- Modal COA -->
-        <Dialog v-model:visible="showCoaModal" :style="{ width: '800px' }" header="Pilih COA" :modal="true">
-            <div>
-                <div class="flex justify-between items-center mb-4">
-                    <InputText v-model="coaSearch" placeholder="Cari COA..." class="w-64" />
-                    <Dropdown v-model="coaRowsPerPage" :options="rowsPerPageOptions" @change="onCoaRowsPerPageChange" class="w-32" />
-                </div>
-
                 <DataTable
-                    :value="coaList"
-                    v-model:selection="selectedCoaModal"
-                    :loading="coaLoading"
-                    dataKey="id"
-                    :paginator="true"
-                    :rows="coaRowsPerPage"
-                    :totalRecords="coaTotal"
-                    :lazy="true"
-                    :sortField="coaSortField"
-                    :sortOrder="coaSortOrder"
-                    @sort="onCoaSort"
-                    @page="onCoaPage"
-                    selectionMode="single"
-                    @row-select="onCoaRowSelect"
-                    class="p-datatable-sm"
-                    :rowClass="getCoaRowClass"
+                    :value="cashInData"
+                    :loading="loading"
                     responsiveLayout="scroll"
+                    class="section-table"
+                    showGridlines
                 >
-                    <Column field="code" header="Kode" sortable style="width: 30%">
+                    <template #empty>
+                        <div class="text-center py-4 text-gray-500">Tidak ada data Cash In</div>
+                    </template>
+
+                    <Column field="description" header="KETERANGAN" frozen style="min-width: 20rem">
                         <template #body="slotProps">
-                            {{ slotProps.data.code }}
+                            <span class="font-medium">{{ slotProps.data.description }}</span>
                         </template>
                     </Column>
-                    <Column field="name" header="Nama" sortable style="width: 70%">
+
+                    <Column 
+                        v-for="week in weekColumns" 
+                        :key="week.field" 
+                        :field="week.field"
+                        style="min-width: 10rem"
+                    >
+                        <template #header>
+                            <div class="text-center w-full">
+                                <div class="font-bold">{{ week.header }}</div>
+                                <div v-if="week.dateRange" class="text-xs font-normal mt-1 whitespace-nowrap">
+                                    {{ week.dateRange }}
+                                </div>
+                            </div>
+                        </template>
                         <template #body="slotProps">
-                            {{ slotProps.data.name }}
+                            <div class="text-right font-medium">
+                                {{ formatCurrency(slotProps.data[week.field]) }}
+                            </div>
                         </template>
                     </Column>
                 </DataTable>
-
-                <div class="flex justify-end gap-2 mt-4">
-                    <Button label="Batal" icon="pi pi-times" @click="closeCoaModal" class="p-button-text" />
-                    <Button label="Pilih" icon="pi pi-check" @click="confirmCoa" :disabled="!selectedCoaModal" autofocus />
+                
+                <!-- Total Cash In -->
+                <div class="total-row bg-green-50 dark:bg-green-900 px-4 py-3 flex rounded-b-lg border-t-2 border-green-600">
+                    <div class="font-bold text-green-700 dark:text-green-300" style="min-width: 20rem">
+                        TOTAL ESTIMASI UANG MASUK
+                    </div>
+                    <div class="flex-1 flex">
+                        <div v-for="week in weekColumns" :key="week.field" class="font-bold text-green-700 dark:text-green-300 text-right" style="min-width: 10rem; padding-right: 1rem;">
+                            {{ formatCurrency(cashInTotal[week.field]) }}
+                        </div>
+                    </div>
                 </div>
             </div>
-        </Dialog>
+
+            <!-- CASH OUT Section -->
+            <div class="mb-6">
+                <div class="section-header bg-red-600 text-white px-4 py-3 font-bold text-lg rounded-t-lg">
+                    CASH OUT
+                </div>
+                <DataTable
+                    :value="cashOutData"
+                    :loading="loading"
+                    responsiveLayout="scroll"
+                    class="section-table"
+                    showGridlines
+                >
+                    <template #empty>
+                        <div class="text-center py-4 text-gray-500">Tidak ada data Cash Out</div>
+                    </template>
+
+                    <Column field="description" header="KETERANGAN" frozen style="min-width: 20rem">
+                        <template #body="slotProps">
+                            <span class="font-medium">{{ slotProps.data.description }}</span>
+                        </template>
+                    </Column>
+
+                    <Column 
+                        v-for="week in weekColumns" 
+                        :key="week.field" 
+                        :field="week.field"
+                        style="min-width: 10rem"
+                    >
+                        <template #header>
+                            <div class="text-center w-full">
+                                <div class="font-bold">{{ week.header }}</div>
+                                <div v-if="week.dateRange" class="text-xs font-normal mt-1 whitespace-nowrap">
+                                    {{ week.dateRange }}
+                                </div>
+                            </div>
+                        </template>
+                        <template #body="slotProps">
+                            <div class="text-right font-medium">
+                                {{ formatCurrency(slotProps.data[week.field]) }}
+                            </div>
+                        </template>
+                    </Column>
+                </DataTable>
+                
+                <!-- Total Cash Out -->
+                <div class="total-row bg-red-50 dark:bg-red-900 px-4 py-3 flex rounded-b-lg border-t-2 border-red-600">
+                    <div class="font-bold text-red-700 dark:text-red-300" style="min-width: 20rem">
+                        TOTAL ESTIMASI UANG KELUAR
+                    </div>
+                    <div class="flex-1 flex">
+                        <div v-for="week in weekColumns" :key="week.field" class="font-bold text-red-700 dark:text-red-300 text-right" style="min-width: 10rem; padding-right: 1rem;">
+                            {{ formatCurrency(cashOutTotal[week.field]) }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BREAKDOWN CASH OUT Section -->
+            <div class="mb-6">
+                <div class="section-header bg-orange-600 text-white px-4 py-3 font-bold text-lg rounded-t-lg">
+                    BREAKDOWN CASH OUT
+                </div>
+                <DataTable
+                    :value="breakdownData"
+                    :loading="loading"
+                    responsiveLayout="scroll"
+                    class="section-table"
+                    showGridlines
+                >
+                    <template #empty>
+                        <div class="text-center py-4 text-gray-500">Tidak ada data Breakdown</div>
+                    </template>
+
+                    <Column field="description" header="KETERANGAN" frozen style="min-width: 20rem">
+                        <template #body="slotProps">
+                            <span class="text-sm">{{ slotProps.data.description }}</span>
+                        </template>
+                    </Column>
+
+                    <Column 
+                        v-for="week in weekColumns" 
+                        :key="week.field" 
+                        :field="week.field"
+                        style="min-width: 10rem"
+                    >
+                        <template #header>
+                            <div class="text-center w-full">
+                                <div class="font-bold">{{ week.header }}</div>
+                                <div v-if="week.dateRange" class="text-xs font-normal mt-1 whitespace-nowrap">
+                                    {{ week.dateRange }}
+                                </div>
+                            </div>
+                        </template>
+                        <template #body="slotProps">
+                            <div class="text-right text-sm">
+                                {{ formatCurrency(slotProps.data[week.field]) }}
+                            </div>
+                        </template>
+                    </Column>
+                </DataTable>
+            </div>
+
+            <!-- Summary Info -->
+            <div v-if="dateRange && dateRange.length === 2" class="mt-4 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                <div class="text-sm text-gray-600 dark:text-gray-400">
+                    <span class="font-medium">Periode: </span>
+                    <span>{{ dateRange[0].toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }) }}</span>
+                    <span v-if="dateRange[0].getMonth() !== dateRange[1].getMonth() || dateRange[0].getFullYear() !== dateRange[1].getFullYear()">
+                        - {{ dateRange[1].toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }) }}
+                    </span>
+                </div>
+            </div>
+        </div>
     </div>
 </template>
+
+<style scoped>
+.section-header {
+    border: 1px solid transparent;
+}
+
+.search-panel {
+    animation: slideDown 0.3s ease-out;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+:deep(.section-table .p-datatable-thead > tr > th) {
+    background-color: #f3f4f6;
+    color: #374151;
+    font-weight: 600;
+    text-align: center;
+    padding: 0.75rem 1rem;
+    border: 1px solid #d1d5db;
+}
+
+:deep(.dark .section-table .p-datatable-thead > tr > th) {
+    background-color: #1f2937;
+    color: #d1d5db;
+    border-color: #4b5563;
+}
+
+:deep(.section-table .p-datatable-tbody > tr > td) {
+    padding: 0.75rem 1rem;
+    border: 1px solid #e5e7eb;
+}
+
+:deep(.dark .section-table .p-datatable-tbody > tr > td) {
+    border-color: #374151;
+}
+
+:deep(.section-table .p-datatable-tbody > tr:hover) {
+    background-color: #f9fafb;
+}
+
+:deep(.dark .section-table .p-datatable-tbody > tr:hover) {
+    background-color: #1f2937;
+}
+
+.total-row {
+    border: 1px solid transparent;
+}
+
+:deep(.section-table .p-datatable-wrapper) {
+    border-radius: 0;
+}
+
+:deep(.section-table .p-datatable) {
+    border-radius: 0;
+}
+</style>
