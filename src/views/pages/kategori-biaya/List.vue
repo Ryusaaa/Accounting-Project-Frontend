@@ -43,6 +43,16 @@
                                 :loading="refreshing"
                                 v-tooltip="'Refresh Data'"
                             />
+                            <!-- ✅ ADDED: Status Filter Dropdown -->
+                            <Dropdown 
+                                v-model="statusFilter" 
+                                :options="statusOptions" 
+                                optionLabel="label" 
+                                optionValue="value" 
+                                placeholder="Filter Status" 
+                                class="w-40" 
+                                showClear 
+                            />
                             <IconField>
                                 <InputIcon><i class="pi pi-search" /></InputIcon>
                                 <InputText v-model="filters" placeholder="Cari kategori biaya..." class="w-64" />
@@ -118,7 +128,7 @@
                                 size="small" 
                                 :severity="!slotProps.data.coa_id ? 'warning' : 'info'"
                                 @click="router.push({ name: 'kategori_biaya_edit', params: { id: slotProps.data.id } })" 
-                                :v-tooltip="!slotProps.data.coa_id ? 'Edit & Tambahkan COA' : 'Edit'"
+                                v-tooltip="!slotProps.data.coa_id ? 'Edit & Tambahkan COA' : 'Edit'"
                             />
                             <Button 
                                 v-if="hasPermission('kategori-biaya.delete')" 
@@ -159,6 +169,7 @@ import Button from 'primevue/button';
 import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
 import Dialog from 'primevue/dialog';
+import Dropdown from 'primevue/dropdown';
 import IconField from 'primevue/iconfield';
 import InputIcon from 'primevue/inputicon';
 import InputText from 'primevue/inputtext';
@@ -170,6 +181,7 @@ import { useRouter } from 'vue-router';
 
 const pagination = ref({ page: 1, rows: 10 });
 const filters = ref('');
+const statusFilter = ref(null); // ✅ ADDED: Status filter state
 const kategoriBiayaData = ref([]);
 const kategoriBiayaTotal = ref(0);
 const loading = ref(false);
@@ -183,6 +195,13 @@ const deleteDialog = ref(false);
 const sortField = ref('kode_kategori_biaya');
 const sortOrder = ref(1);
 
+// ✅ ADDED: Status options untuk filter dropdown
+const statusOptions = [
+    { label: 'Semua', value: null },
+    { label: 'Aktif', value: 1 },
+    { label: 'Nonaktif', value: 0 }
+];
+
 let refreshInterval = null;
 
 const getData = async (showLoading = true) => {
@@ -194,7 +213,8 @@ const getData = async (showLoading = true) => {
             page: pagination.value.page,
             rows: pagination.value.rows,
             sortBy: sortField.value,
-            sortDesc: sortOrder.value === -1
+            sortDesc: sortOrder.value === -1,
+            status: statusFilter.value !== null ? statusFilter.value : undefined // ✅ ADDED: Include status filter
         };
 
         const response = await apiClient.get('/kategori-biaya', { params });
@@ -278,9 +298,15 @@ const deleteData = async (id) => {
     }
 };
 
-watch(filters, () => {
-    pagination.value.page = 1;
-    getData();
+// ✅ UPDATED: Watch both filters and statusFilter with debounce
+let searchTimeout = null;
+watch([filters, statusFilter], () => {
+    if (searchTimeout) clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => {
+        pagination.value.page = 1;
+        getData();
+        console.log('🔍 Search/Filter changed:', { search: filters.value, status: statusFilter.value });
+    }, 300);
 });
 
 onMounted(() => {
@@ -293,6 +319,9 @@ onMounted(() => {
 onUnmounted(() => {
     if (refreshInterval) {
         clearInterval(refreshInterval);
+    }
+    if (searchTimeout) {
+        clearTimeout(searchTimeout);
     }
 });
 </script>
