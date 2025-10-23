@@ -77,23 +77,59 @@
                     </template>
                 </Column>
 
-                <Column field="coa_name" header="COA" :sortable="false" style="min-width: 16rem; white-space: nowrap">
+                <!-- ✅ UPDATED: Tambahkan warning jika COA kosong -->
+                <Column field="coa_name" header="COA" :sortable="false" style="min-width: 20rem; white-space: nowrap">
                     <template #body="slotProps">
-                        <div class="font-medium">{{ slotProps.data.coa_name || '-' }}</div>
+                        <div v-if="slotProps.data.coa_name" class="font-medium">
+                            {{ slotProps.data.coa_name }}
+                        </div>
+                        <div v-else class="flex items-center gap-2">
+                            <i class="pi pi-exclamation-triangle text-orange-500"></i>
+                            <span class="text-orange-600 font-semibold">Harap menambahkan COA</span>
+                        </div>
                     </template>
                 </Column>
 
-                <Column field="status" header="Status" :sortable="true" style="min-width: 8rem; white-space: nowrap">
+                <!-- ✅ UPDATED: Status dengan tooltip jika COA kosong -->
+                <Column field="status" header="Status" :sortable="true" style="min-width: 10rem; white-space: nowrap">
                     <template #body="slotProps">
-                        <Tag :value="slotProps.data.status ? 'Aktif' : 'Nonaktif'" :severity="slotProps.data.status ? 'success' : 'danger'" />
+                        <div class="flex items-center gap-2">
+                            <Tag 
+                                :value="slotProps.data.status ? 'Aktif' : 'Nonaktif'" 
+                                :severity="slotProps.data.status ? 'success' : 'danger'" 
+                            />
+                            <i 
+                                v-if="!slotProps.data.coa_id" 
+                                class="pi pi-info-circle text-orange-500"
+                                v-tooltip="'Status nonaktif karena COA belum ditambahkan'"
+                            ></i>
+                        </div>
                     </template>
                 </Column>
 
                 <Column header="Aksi" style="min-width: 8rem; white-space: nowrap">
                     <template #body="slotProps">
                         <div class="flex gap-2">
-                            <Button v-if="hasPermission('kategori-biaya.edit')" icon="pi pi-pencil" outlined rounded size="small" severity="warning" @click="router.push({ name: 'kategori_biaya_edit', params: { id: slotProps.data.id } })" v-tooltip="'Edit'" />
-                            <Button v-if="hasPermission('kategori-biaya.delete')" icon="pi pi-trash" outlined rounded size="small" severity="danger" @click="confirmDelete(slotProps.data)" v-tooltip="'Hapus'" />
+                            <Button 
+                                v-if="hasPermission('kategori-biaya.edit')" 
+                                icon="pi pi-pencil" 
+                                outlined 
+                                rounded 
+                                size="small" 
+                                :severity="!slotProps.data.coa_id ? 'warning' : 'info'"
+                                @click="router.push({ name: 'kategori_biaya_edit', params: { id: slotProps.data.id } })" 
+                                :v-tooltip="!slotProps.data.coa_id ? 'Edit & Tambahkan COA' : 'Edit'"
+                            />
+                            <Button 
+                                v-if="hasPermission('kategori-biaya.delete')" 
+                                icon="pi pi-trash" 
+                                outlined 
+                                rounded 
+                                size="small" 
+                                severity="danger" 
+                                @click="confirmDelete(slotProps.data)" 
+                                v-tooltip="'Hapus'" 
+                            />
                         </div>
                     </template>
                 </Column>
@@ -147,7 +183,6 @@ const deleteDialog = ref(false);
 const sortField = ref('kode_kategori_biaya');
 const sortOrder = ref(1);
 
-// Auto-refresh interval (optional - setiap 30 detik)
 let refreshInterval = null;
 
 const getData = async (showLoading = true) => {
@@ -165,6 +200,13 @@ const getData = async (showLoading = true) => {
         const response = await apiClient.get('/kategori-biaya', { params });
         kategoriBiayaData.value = response?.data?.data || [];
         kategoriBiayaTotal.value = response?.data?.total || 0;
+        
+        // ✅ Log data yang tidak punya COA
+        const withoutCoa = kategoriBiayaData.value.filter(item => !item.coa_id);
+        if (withoutCoa.length > 0) {
+            console.info(`${withoutCoa.length} kategori biaya belum memiliki COA`);
+        }
+        
     } catch (error) {
         console.error('Error loading data:', error);
         toast.add({
@@ -243,10 +285,8 @@ watch(filters, () => {
 
 onMounted(() => {
     getData();
-    
-    // Optional: Auto-refresh setiap 30 detik
     refreshInterval = setInterval(() => {
-        getData(false); // Silent refresh tanpa loading spinner
+        getData(false);
     }, 30000);
 });
 
