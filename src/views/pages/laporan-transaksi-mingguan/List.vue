@@ -19,40 +19,6 @@ function downloadFile(blob, filename) {
     window.URL.revokeObjectURL(url);
 }
 
-const exportExcel = async () => {
-    loading.value = true;
-    try {
-        const params = buildApiParams();
-        const response = await apiClient.get('/weekly-transactions/export', {
-            params: { ...params, format: 'excel' },
-            responseType: 'blob'
-        });
-        downloadFile(response.data, 'laporan-transaksi-mingguan.xlsx');
-        toast.add({ severity: 'success', summary: 'Export Excel', detail: 'File berhasil diunduh', life: 2000 });
-    } catch (error) {
-        toast.add({ severity: 'error', summary: 'Export Excel', detail: 'Gagal export Excel', life: 3000 });
-    } finally {
-        loading.value = false;
-    }
-};
-
-const exportPDF = async () => {
-    loading.value = true;
-    try {
-        const params = buildApiParams();
-        const response = await apiClient.get('/weekly-transactions/export', {
-            params: { ...params, format: 'pdf' },
-            responseType: 'blob'
-        });
-        downloadFile(response.data, 'laporan-transaksi-mingguan.pdf');
-        toast.add({ severity: 'success', summary: 'Export PDF', detail: 'File berhasil diunduh', life: 2000 });
-    } catch (error) {
-        toast.add({ severity: 'error', summary: 'Export PDF', detail: 'Gagal export PDF', life: 3000 });
-    } finally {
-        loading.value = false;
-    }
-};
-
 const dateRange = ref(null);
 const cashInData = ref([]);
 const cashOutData = ref([]);
@@ -148,7 +114,7 @@ const getData = async () => {
     loading.value = true;
     try {
         const params = buildApiParams();
-        const response = await apiClient.get('/weekly-transactions', { params });
+        const response = await apiClient.get('/laporan/mingguan', { params });
         
         if (response?.data?.data) {
             // Pisahkan data berdasarkan kategori
@@ -275,23 +241,6 @@ onMounted(() => {
                             />
                         </div>
                     </div>
-                </div>
-
-                <div class="flex flex-wrap gap-2 items-center">
-                    <Button 
-                        label="Export PDF" 
-                        icon="pi pi-file-pdf" 
-                        severity="danger"
-                        @click="exportPDF" 
-                        :disabled="loading" 
-                    />
-                    <Button 
-                        label="Export Excel" 
-                        icon="pi pi-file-excel" 
-                        severity="success"
-                        @click="exportExcel" 
-                        :disabled="loading" 
-                    />
                 </div>
             </div>
 
