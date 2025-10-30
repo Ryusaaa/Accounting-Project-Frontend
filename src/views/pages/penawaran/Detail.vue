@@ -72,7 +72,7 @@
                         </div>
 
                         <div class="space-y-2">
-                            <label class="text-sm font-medium text-gray-600">PIC</label>
+                            <label class="text-sm font-medium text-gray-600">Nama Klien</label>
                             <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.pic_name || '-' }}</div>
                         </div>
 
@@ -93,8 +93,8 @@
                     </div>
                 </div>
 
-                <!-- Tasks Card -->
-                <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                <!-- Tasks Card - Only show if tasks exist -->
+                <div v-if="data.tasks && data.tasks.length > 0" class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                     <h2 class="text-lg font-medium text-gray-900 mb-6 pb-2 border-b border-gray-100">Daftar Task</h2>
 
                     <div class="overflow-hidden border border-gray-200 rounded-md">
@@ -113,13 +113,6 @@
                                 </span>
                             </div>
                         </div>
-
-                        <div v-if="!data.tasks || data.tasks.length === 0" class="p-8 text-center text-gray-500">
-                            <svg class="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-                            </svg>
-                            <p>Belum ada task ditambahkan</p>
-                        </div>
                     </div>
                 </div>
 
@@ -128,6 +121,14 @@
                     <!-- Card Header -->
                     <div class="px-6 py-4 border-b border-gray-200 bg-gradient-to-r from-gray-50 to-white">
                         <h2 class="text-xl font-semibold text-gray-800">Detail Pekerjaan</h2>
+                    </div>
+
+                    <!-- Notes Card - Only show if notes exist -->
+                    <div v-if="data.notes && data.notes.trim()" class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                        <h2 class="text-lg font-medium text-gray-900 mb-4 pb-2 border-b border-gray-100">Catatan</h2>
+                        <div class="text-gray-700 bg-gray-50 p-4 rounded-md border whitespace-pre-wrap">
+                            {{ data.notes }}
+                        </div>
                     </div>
 
                     <!-- Table Container -->
@@ -246,8 +247,8 @@
                     </div>
                 </div>
 
-                <!-- Payment Terms Card -->
-                <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                <!-- Payment Terms Card - Only show if termins exist -->
+                <div v-if="data.termins && data.termins.length > 0" class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                     <h2 class="text-lg font-medium text-gray-900 mb-6 pb-2 border-b border-gray-100">Pengajuan Termin Pembayaran</h2>
 
                     <div class="overflow-hidden border border-gray-200 rounded-md">
@@ -265,18 +266,6 @@
                                 <span class="bg-primary-100 text-primary-700 px-2 py-1 rounded text-xs font-medium"> {{ term.persentase }}% </span>
                             </div>
                             <div class="col-span-6 text-gray-700 flex items-center">{{ term.keterangan }}</div>
-                        </div>
-
-                        <div v-if="!data.termins || data.termins.length === 0" class="p-8 text-center text-gray-500">
-                            <svg class="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    stroke-width="2"
-                                    d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"
-                                />
-                            </svg>
-                            <p>Belum ada termin pembayaran</p>
                         </div>
                     </div>
                 </div>
@@ -398,7 +387,7 @@ const createInvoice = async () => {
     isCreatingInvoice.value = true;
 
     let clientAddress = data.value.client_address;
-    
+
     // If we don't have address but have client ID, try to fetch it
     if (!clientAddress && data.value.client?.id) {
         try {
@@ -416,15 +405,17 @@ const createInvoice = async () => {
         client_address: clientAddress || data.value.client_address || data.value.client?.address || '',
         termins: JSON.stringify(data.value.termins || []),
         // Add details with their IDs
-        details: JSON.stringify(data.value.details.map(detail => ({
-            id: detail.id,
-            penawaran_id: data.value.id,
-            modul: detail.modul || detail.nama,
-            qty: detail.qty,
-            satuan: detail.satuan,
-            total: detail.total,
-            jenis_produk_id: detail.jenis_produk_id
-        })))
+        details: JSON.stringify(
+            data.value.details.map((detail) => ({
+                id: detail.id,
+                penawaran_id: data.value.id,
+                modul: detail.modul || detail.nama,
+                qty: detail.qty,
+                satuan: detail.satuan,
+                total: detail.total,
+                jenis_produk_id: detail.jenis_produk_id
+            }))
+        )
     };
 
     // Navigate to invoice creation
@@ -532,6 +523,7 @@ const loadData = async () => {
             ...resData,
             client_name: resData.client?.name || resData.client_name || '-',
             client_address: clientAddress || resData.client?.address || resData.client_address || '',
+            notes: resData.notes || '', // <-- Tambahkan notes
             tasks: resData.tasks || [],
             details: resData.details || [],
             termins: resData.termins || []

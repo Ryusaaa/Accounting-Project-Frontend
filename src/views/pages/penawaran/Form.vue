@@ -48,21 +48,23 @@ const fetchJenisProduk = async () => {
 
 const form = ref({
     type: 'DIM',
-    no_surat: null, // Nomor surat lengkap (e.g., DIM/PN/001/IX/2025)
-    number: '', // Bisa sama dengan no_surat atau format lain
+    no_surat: null,
+    number: '',
     perihal: '',
     lampiran: '',
     tanggal_terbit: new Date(),
     client_id: '',
+    client_name: '',
     pic_name: '',
     pic_phone: '',
     project_name: '',
-    tasks: [{ task: '', estimasi_waktu: '' }],
+    notes: '',
+    tasks: [],
     details: [{ modul: '', qty: 1, satuan: '', jenis_produk_id: null, total_manual: null }],
     discount_type: null,
     discount_value: 0,
     ppn_percent: 11,
-    termins: [{ termin_no: 1, nama_termin: '', persentase: null, keterangan: '' }],
+    termins: [],
     biaya: null
 });
 
@@ -398,7 +400,7 @@ const closeClientModal = () => {
 const confirmClient = () => {
     if (selectedClient.value) {
         form.value.client_id = selectedClient.value.id;
-        form.value.client_name = selectedClient.value.name; // simpan nama
+        form.value.client_name = selectedClient.value.name; // <-- Tambahkan ini
         form.value.pic_name = selectedClient.value.pic_name || selectedClient.value.pic || '';
         form.value.pic_phone = selectedClient.value.pic_phone || selectedClient.value.no_hp || '';
         showClientModal.value = false;
@@ -555,11 +557,10 @@ const formatDate = (date) => {
 const fieldErrors = ref({});
 
 const handleSubmit = async () => {
-    console.log('Form details before submit:', form.value.details); // Debug log
-
     fieldErrors.value = {};
     let valid = true;
-    const missingFields = []; // Validasi manual per field
+    const missingFields = [];
+
     if (!form.value.type) {
         fieldErrors.value.type = 'Tipe penawaran wajib diisi.';
         missingFields.push('Tipe Penawaran');
@@ -595,11 +596,9 @@ const handleSubmit = async () => {
         missingFields.push('Terbilang');
         valid = false;
     }
-    if (!form.value.tasks.some((task) => task.task && task.task.trim())) {
-        fieldErrors.value.tasks = 'Minimal satu task wajib diisi.';
-        missingFields.push('Task');
-        valid = false;
-    }
+
+    // HAPUS VALIDASI TASKS (line yang berisi validasi tasks)
+
     // Validate each detail row
     form.value.details.forEach((job, index) => {
         if (!job.modul || !job.modul.trim()) {
@@ -628,15 +627,11 @@ const handleSubmit = async () => {
             valid = false;
         }
     });
-    if (!form.value.termins.some((term) => term.persentase > 0)) {
-        fieldErrors.value.termins = 'Minimal satu termin dengan persentase > 0 wajib diisi.';
-        missingFields.push('Termin Pembayaran');
-        valid = false;
-    }
+
+    // HAPUS VALIDASI TERMINS (line yang berisi validasi termins)
 
     if (!valid) {
         errorMessage.value = 'Mohon lengkapi data yang wajib diisi.';
-        // Tampilkan toast untuk setiap field yang belum diisi
         missingFields.forEach((field) => {
             toast.add({ severity: 'warn', summary: 'Field Belum Diisi', detail: `${field} wajib diisi.`, life: 4000 });
         });
@@ -647,21 +642,8 @@ const handleSubmit = async () => {
     errorMessage.value = '';
 
     try {
-        // Debug logs for form data and details
-        console.log('Submitting form data:', JSON.stringify(form.value, null, 2));
-        const detailsWithNumbers = form.value.details.map((detail, index) => ({
-            no: index + 1,
-            modul: detail.modul,
-            qty: detail.qty,
-            satuan: detail.satuan,
-            jenis_produk_id: detail.jenis_produk_id,
-            total: parseFloat(detail.total_manual) || 0
-        }));
-        console.log('Details with numbers:', JSON.stringify(detailsWithNumbers, null, 2));
-
-        // Prepare details with sequential numbers
         const details = form.value.details.map((detail, index) => ({
-            no: index + 1, // Ensure no is always set and is a number
+            no: index + 1,
             modul: detail.modul,
             qty: parseInt(detail.qty) || 1,
             satuan: detail.satuan,
@@ -669,9 +651,6 @@ const handleSubmit = async () => {
             total: parseFloat(detail.total_manual) || 0
         }));
 
-        console.log('Prepared details:', JSON.stringify(details, null, 2));
-
-        // Base payload yang digunakan untuk create dan edit
         const basePayload = {
             type: form.value.type,
             no_surat: form.value.no_surat,
@@ -679,48 +658,49 @@ const handleSubmit = async () => {
             lampiran: form.value.lampiran,
             tanggal_terbit: formatDate(form.value.tanggal_terbit),
             client_id: form.value.client_id,
+            client_name: form.value.client_name,
             pic_name: form.value.pic_name,
             pic_phone: form.value.pic_phone,
             project_name: form.value.project_name,
             terbilang: form.value.terbilang,
+            notes: form.value.notes || '',
             details: details,
-            tasks: form.value.tasks.map((task) => ({
-                task: task.task,
-                estimasi_waktu: task.estimasi_waktu
-            })),
+            tasks:
+                form.value.tasks.length > 0
+                    ? form.value.tasks.map((task) => ({
+                          task: task.task,
+                          estimasi_waktu: task.estimasi_waktu
+                      }))
+                    : [], // <-- Kirim array kosong jika tidak ada tasks
             discount_type: form.value.discount_type,
             discount_value: parseFloat(form.value.discount_value) || 0,
             ppn_percent: form.value.ppn_percent,
-            termins: form.value.termins.map((term) => ({
-                termin_no: term.termin_no,
-                nama_termin: term.nama_termin,
-                persentase: term.persentase,
-                keterangan: term.keterangan
-            })),
+            termins:
+                form.value.termins.length > 0
+                    ? form.value.termins.map((term) => ({
+                          termin_no: term.termin_no,
+                          nama_termin: term.nama_termin,
+                          persentase: term.persentase,
+                          keterangan: term.keterangan
+                      }))
+                    : [], // <-- Kirim array kosong jika tidak ada termins
             besaran_biaya: form.value.biaya
         };
 
         if (id) {
-            // Untuk edit, gunakan basePayload tanpa field number
             await apiClient.put(`/penawarans/${id}`, basePayload);
             toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Penawaran berhasil diperbarui!', life: 3000 });
         } else {
-            // Untuk create, tambahkan field number ke payload sebagai integer
             const createPayload = {
                 ...basePayload,
-                number: form.value.no_surat ? parseInt(form.value.no_surat.replace(/\D/g, '')) || null : null // Extract numbers only and convert to integer if no_surat exists
+                number: form.value.no_surat ? parseInt(form.value.no_surat.replace(/\D/g, '')) || null : null
             };
             await apiClient.post('/penawarans', createPayload);
             toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Penawaran berhasil disimpan!', life: 3000 });
         }
         router.push({ name: 'penawaran_list' });
     } catch (error) {
-        console.error('Save error details:', {
-            status: error.response?.status,
-            statusText: error.response?.statusText,
-            data: error.response?.data,
-            fullError: error
-        });
+        console.error('Save error details:', error);
         const message = error.response?.data?.message || 'Terjadi kesalahan saat menyimpan!';
         errorMessage.value = message;
         toast.add({ severity: 'error', summary: 'Gagal', detail: message, life: 5000 });
@@ -735,7 +715,6 @@ const loadData = async () => {
     try {
         const response = await apiClient.get(`/penawarans/${id}`);
         const data = response.data;
-        console.log('Loading penawaran data:', data); // Tambahkan log untuk debug
 
         form.value = {
             ...form.value,
@@ -743,13 +722,14 @@ const loadData = async () => {
             no_surat: data.no_surat || '',
             number: data.number || '',
             tanggal_terbit: data.tanggal_terbit ? new Date(data.tanggal_terbit) : '',
-            client_name: data.client?.name || '',
+            client_name: data.client?.name || data.client_name || '', // <-- Update ini
             pic_name: data.pic_name || '',
             pic_phone: data.pic_phone || '',
             project_name: data.project_name || '',
+            notes: data.notes || '', // <-- Tambahkan notes
             discount_type: data.discount_type || null,
             discount_value: data.discount_value || 0,
-            tasks: data.tasks?.length ? data.tasks.map((t) => ({ task: t.task, estimasi_waktu: t.estimasi_waktu })) : [{ task: '', estimasi_waktu: '' }],
+            tasks: data.tasks?.length ? data.tasks.map((t) => ({ task: t.task, estimasi_waktu: t.estimasi_waktu })) : [], // <-- Kosong jika tidak ada
             details: data.details?.length
                 ? data.details.map((d) => ({
                       modul: d.modul,
@@ -759,7 +739,7 @@ const loadData = async () => {
                       total_manual: d.total || 0
                   }))
                 : [{ modul: '', qty: 1, satuan: '', jenis_produk_id: null, total_manual: 0 }],
-            termins: data.termins?.length ? data.termins.map((t) => ({ termin_no: t.termin_no, nama_termin: t.nama_termin, persentase: t.persentase, keterangan: t.keterangan })) : [{ termin_no: 1, nama_termin: '', persentase: null, keterangan: '' }],
+            termins: data.termins?.length ? data.termins.map((t) => ({ termin_no: t.termin_no, nama_termin: t.nama_termin, persentase: t.persentase, keterangan: t.keterangan })) : [], // <-- Kosong jika tidak ada
             terbilang: data.terbilang || '',
             biaya: data.biaya ?? data.besaran_biaya ?? null
         };
@@ -874,16 +854,16 @@ onMounted(async () => {
                             <span v-if="fieldErrors.client_id" class="text-red-500 text-xs mt-1">{{ fieldErrors.client_id }}</span>
                         </div>
 
-                        <!-- PIC -->
+                        <!-- Nama Klien (ganti dari PIC) -->
                         <div class="flex flex-col">
-                            <label class="mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">PIC</label>
-                            <InputText v-model="form.pic_name" placeholder="PIC" class="w-full bg-gray-50 dark:bg-gray-700" readonly />
+                            <label class="mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">Nama Klien</label>
+                            <InputText v-model="form.pic_name" placeholder="Nama Klien" class="w-full" />
                         </div>
 
                         <!-- No HP -->
                         <div class="flex flex-col">
                             <label class="mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">No HP</label>
-                            <InputText v-model="form.pic_phone" placeholder="No HP" class="w-full bg-gray-50 dark:bg-gray-700" readonly />
+                            <InputText v-model="form.pic_phone" placeholder="No HP" class="w-full" />
                         </div>
                     </div>
                 </div>
@@ -913,13 +893,25 @@ onMounted(async () => {
                             <InputText v-model="form.terbilang" placeholder="Terbilang" class="w-full" />
                             <span v-if="fieldErrors.terbilang" class="text-red-500 text-xs mt-1">{{ fieldErrors.terbilang }}</span>
                         </div>
+
+                        <!-- Notes -->
+                        <div class="flex flex-col lg:col-span-2">
+                            <label class="mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">Catatan</label>
+                            <textarea
+                                v-model="form.notes"
+                                placeholder="Catatan tambahan (opsional)"
+                                class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800"
+                                rows="3"
+                            ></textarea>
+                        </div>
                     </div>
                 </div>
 
                 <!-- Task Card -->
+                <!-- Task Card -->
                 <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
                     <div class="flex justify-between items-center mb-4">
-                        <h3 class="text-lg font-medium text-gray-800 dark:text-gray-200 flex items-center">Task</h3>
+                        <h3 class="text-lg font-medium text-gray-800 dark:text-gray-200 flex items-center">Task (Opsional)</h3>
                         <Button label="Tambah Task" icon="pi pi-plus" size="small" severity="success" @click="addTask" />
                     </div>
 
@@ -946,10 +938,15 @@ onMounted(async () => {
                                         <Button icon="pi pi-trash" severity="danger" size="small" text rounded @click="removeTask(idx)" />
                                     </td>
                                 </tr>
+                                <tr v-if="!form.tasks || form.tasks.length === 0" class="border-t border-gray-200 dark:border-gray-600">
+                                    <td colspan="4" class="p-8 text-center text-gray-500 dark:text-gray-400">
+                                        <i class="pi pi-info-circle text-2xl mb-2 block"></i>
+                                        <p class="text-sm">Tidak ada task. Klik "Tambah Task" untuk menambahkan.</p>
+                                    </td>
+                                </tr>
                             </tbody>
                         </table>
                     </div>
-                    <span v-if="fieldErrors.tasks" class="text-red-500 text-xs mt-2 block">{{ fieldErrors.tasks }}</span>
                 </div>
 
                 <!-- Detail Pekerjaan Card -->
@@ -1091,7 +1088,7 @@ onMounted(async () => {
                 <!-- Pengajuan Termin Pembayaran Card -->
                 <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
                     <div class="flex justify-between items-center mb-4">
-                        <h3 class="text-lg font-medium text-gray-800 dark:text-gray-200 flex items-center">Pengajuan Termin Pembayaran</h3>
+                        <h3 class="text-lg font-medium text-gray-800 dark:text-gray-200 flex items-center">Pengajuan Termin Pembayaran (Opsional)</h3>
                         <Button label="Tambah Termin" icon="pi pi-plus" class="text-white px-4 py-2 rounded border-0" size="small" @click="addTermin" />
                     </div>
 
@@ -1122,10 +1119,15 @@ onMounted(async () => {
                                         <Button icon="pi pi-trash" severity="danger" size="small" text rounded @click="removeTermin(idx)" />
                                     </td>
                                 </tr>
+                                <tr v-if="!form.termins || form.termins.length === 0" class="border-t border-gray-200 dark:border-gray-600">
+                                    <td colspan="5" class="p-8 text-center text-gray-500 dark:text-gray-400">
+                                        <i class="pi pi-info-circle text-2xl mb-2 block"></i>
+                                        <p class="text-sm">Tidak ada termin. Klik "Tambah Termin" untuk menambahkan.</p>
+                                    </td>
+                                </tr>
                             </tbody>
                         </table>
                     </div>
-                    <span v-if="fieldErrors.termins" class="text-red-500 text-xs mt-2 block">{{ fieldErrors.termins }}</span>
                 </div>
 
                 <!-- Sticky Form Actions -->
