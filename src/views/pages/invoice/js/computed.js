@@ -1,9 +1,9 @@
 import { computed } from 'vue';
 import { form, selectedPenawaranTermins } from './state.js';
 
-export const currentTerminPercent = computed(() => {    
+export const currentTerminPercent = computed(() => {
     if (!form.value.termin || !selectedPenawaranTermins.value.length) return null;
-    let selected = selectedPenawaranTermins.value.find(t => t.id == form.value.termin || t.nama_termin === form.value.termin);
+    let selected = selectedPenawaranTermins.value.find((t) => t.id == form.value.termin || t.nama_termin === form.value.termin);
     return selected && selected.persentase ? parseFloat(selected.persentase) : null;
 });
 
@@ -11,7 +11,7 @@ export const totalTerminAmount = computed(() => {
     if (currentTerminPercent.value !== null) {
         return (grandTotalFakturKerja.value * currentTerminPercent.value) / 100;
     }
-    return 0;
+    return grandTotalFakturKerja.value;
 });
 
 export const totalFakturKerja = computed(() => {

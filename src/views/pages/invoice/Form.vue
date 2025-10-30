@@ -38,19 +38,10 @@
 
                         <!-- Termin Penawaran -->
                         <div class="flex flex-col space-y-2">
-                            <label class="required font-medium text-sm">Termin Penawaran</label>
-                            <Dropdown
-                                v-model="form.termin"
-                                :options="selectedPenawaranTermins"
-                                optionLabel="nama_termin"
-                                optionValue="id"
-                                placeholder="Pilih termin"
-                                :disabled="!form.penawaran_number || !selectedPenawaranTermins.length"
-                            />
+                            <label class="font-medium text-sm">Termin Penawaran</label>
+                            <Dropdown v-model="form.termin" :options="selectedPenawaranTermins" optionLabel="nama_termin" optionValue="id" placeholder="Pilih termin" :disabled="!form.penawaran_number || !selectedPenawaranTermins.length" />
                             <span v-if="fieldErrors.termin" class="text-red-500 text-xs">{{ fieldErrors.termin }}</span>
-                            <small v-if="!selectedPenawaranTermins.length && form.penawaran_number" class="text-gray-500 dark:text-gray-400 text-xs">
-                                Tidak ada termin tersedia pada penawaran ini
-                            </small>
+                            <small v-if="!selectedPenawaranTermins.length && form.penawaran_number" class="text-gray-500 dark:text-gray-400 text-xs"> Tidak ada termin tersedia pada penawaran ini </small>
                         </div>
                     </div>
                 </div>
@@ -82,7 +73,9 @@
                         >
                             <Column field="no" header="No." style="width: 4rem; text-align: center">
                                 <template #body="slotProps">
-                                    <div class="text-center">{{ penawaranPage * penawaranRowsPerPage + slotProps.index + 1 }}</div>
+                                    <div class="text-center">
+                                        {{ penawaranPage * penawaranRowsPerPage + slotProps.index + 1 }}
+                                    </div>
                                 </template>
                             </Column>
                             <Column field="no_surat" header="No. Penawaran" style="min-width: 12rem" />
@@ -125,8 +118,7 @@
                         </div>
                         <div class="flex flex-col space-y-2">
                             <label class="required font-medium text-sm">Alamat Client</label>
-                            <Textarea v-model="form.client_address" placeholder="Alamat Client" class="w-full text-sm !cursor-not-allowed" 
-                                :class="{ '!bg-gray-50 dark:!bg-gray-700': !!form.penawaran_number }" rows="3" readonly />
+                            <Textarea v-model="form.client_address" placeholder="Alamat Client" class="w-full text-sm !cursor-not-allowed" :class="{ '!bg-gray-50 dark:!bg-gray-700': !!form.penawaran_number }" rows="3" readonly />
                             <span v-if="fieldErrors.client_address" class="text-red-500 text-xs">{{ fieldErrors.client_address }}</span>
                         </div>
                     </div>
@@ -169,53 +161,19 @@
                                     {{ idx + 1 }}
                                 </div>
                                 <div class="col-span-3 p-3 border-r border-gray-300 dark:border-gray-600">
-                                    <Dropdown
-                                        v-model="item.jenis_produk_id"
-                                        :options="jenisProdukList"
-                                        optionLabel="nama"
-                                        optionValue="id"
-                                        placeholder="Pilih Jenis"
-                                        class="w-full"
-                                        @change="(e) => handleJenisProdukChange(e.value, idx)"
-                                    />
+                                    <Dropdown v-model="item.jenis_produk_id" :options="jenisProdukList" optionLabel="nama" optionValue="id" placeholder="Pilih Jenis" class="w-full" @change="(e) => handleJenisProdukChange(e.value, idx)" />
                                 </div>
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
-                                    <InputText
-                                        v-model="item.modul"
-                                        placeholder="Modul"
-                                        class="!w-full"
-                                        :readonly="!!form.penawaran_number"
-                                    />
+                                    <InputText v-model="item.modul" placeholder="Modul" class="!w-full" :readonly="!!form.penawaran_number" />
                                 </div>
                                 <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600">
-                                    <InputNumber
-                                        v-model="item.qty"
-                                        placeholder="Qty"
-                                        class="!w-full"
-                                        :min="1"
-                                        mode="decimal"
-                                        :readonly="!!form.penawaran_number"
-                                    />
+                                    <InputNumber v-model="item.qty" placeholder="Qty" class="!w-full" :min="1" mode="decimal" :readonly="!!form.penawaran_number" />
                                 </div>
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
-                                    <InputText
-                                        v-model="item.satuan"
-                                        placeholder="Satuan"
-                                        :readonly="!!form.penawaran_number"
-                                        class="!w-full"
-                                    />
+                                    <InputText v-model="item.satuan" placeholder="Satuan" :readonly="!!form.penawaran_number" class="!w-full" />
                                 </div>
                                 <div class="col-span-3 p-3">
-                                    <InputNumber
-                                        v-model="item.total"
-                                        placeholder="0"
-                                        class="!w-full"
-                                        mode="currency"
-                                        currency="IDR"
-                                        locale="id-ID"
-                                        :readonly="!!form.penawaran_number"
-                                        @input="item.manualTotal = true"
-                                    />
+                                    <InputNumber v-model="item.total" placeholder="0" class="!w-full" mode="currency" currency="IDR" locale="id-ID" :readonly="!!form.penawaran_number" @input="item.manualTotal = true" />
                                 </div>
                             </div>
 
@@ -244,13 +202,7 @@
                                     <span>Diskon</span>
                                     <div class="flex items-center gap-2 ml-3">
                                         <Dropdown v-model="form.discount_type" :options="discountOptions" optionLabel="label" optionValue="value" class="w-28 text-xs" />
-                                        <InputNumber
-                                            v-model="form.discount_value"
-                                            :suffix="form.discount_type === 'percentage' ? '%' : ''"
-                                            :min="0"
-                                            :max="form.discount_type === 'percentage' ? 100 : null"
-                                            class="w-24"
-                                        />
+                                        <InputNumber v-model="form.discount_value" :suffix="form.discount_type === 'percentage' ? '%' : ''" :min="0" :max="form.discount_type === 'percentage' ? 100 : null" class="w-24" />
                                     </div>
                                 </div>
                                 <div class="p-3 text-right font-medium text-gray-700 dark:text-gray-300 min-w-[204px] border-l border-gray-300 dark:border-gray-500">
@@ -285,13 +237,19 @@
                                 </div>
                             </div>
 
-                            <div v-if="form.termin && currentTerminPercent !== null" 
-                                class="flex justify-between items-center bg-gradient-to-r from-blue-100 to-blue-200 dark:from-blue-900 dark:to-blue-800 border-t border-blue-200 dark:border-blue-700">
-                                <div class="p-4 text-center font-semibold text-blue-700 dark:text-blue-200 w-full">
-                                    Total Termin ({{ currentTerminPercent }}%)
-                                </div>
+                            <div
+                                v-if="form.termin && currentTerminPercent !== null"
+                                class="flex justify-between items-center bg-gradient-to-r from-blue-100 to-blue-200 dark:from-blue-900 dark:to-blue-800 border-t border-blue-200 dark:border-blue-700"
+                            >
+                                <div class="p-4 text-center font-semibold text-blue-700 dark:text-blue-200 w-full">Total Termin ({{ currentTerminPercent }}%)</div>
                                 <div class="p-4 text-right font-semibold text-blue-700 dark:text-blue-200 min-w-[204px] border-l border-blue-200 dark:border-blue-700">
                                     {{ formatCurrency(totalTerminAmount) }}
+                                </div>
+                            </div>
+                            <div v-else-if="!form.termin" class="flex justify-between items-center bg-gradient-to-r from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-600 border-t border-gray-200 dark:border-gray-500">
+                                <div class="p-4 text-center font-semibold text-gray-700 dark:text-gray-200 w-full">Total Invoice (Tanpa Termin)</div>
+                                <div class="p-4 text-right font-semibold text-gray-700 dark:text-gray-200 min-w-[204px] border-l border-gray-200 dark:border-gray-500">
+                                    {{ formatCurrency(grandTotalFakturKerja) }}
                                 </div>
                             </div>
                         </div>
@@ -305,19 +263,21 @@
                                 <label class="required font-medium text-sm">Tipe Jatuh Tempo</label>
                                 <Dropdown
                                     v-model="form.tipe_jatuh_tempo"
-                                    :options="[{ label: 'Hari', value: 'hari' }, { label: 'Tanggal', value: 'tanggal' }]"
+                                    :options="[
+                                        { label: 'Hari', value: 'hari' },
+                                        { label: 'Tanggal', value: 'tanggal' }
+                                    ]"
                                     optionLabel="label"
                                     optionValue="value"
                                     placeholder="Pilih tipe"
-                                    :disabled="!form.termin"
                                     @change="handleJatuhTempoTypeChange"
                                 />
                                 <span v-if="fieldErrors.tipe_jatuh_tempo" class="text-red-500 text-xs">{{ fieldErrors.tipe_jatuh_tempo }}</span>
                             </div>
                             <div class="flex flex-col space-y-2">
                                 <label class="required font-medium text-sm">{{ form.tipe_jatuh_tempo === 'hari' ? 'Jumlah Hari' : 'Tanggal Jatuh Tempo' }}</label>
-                                <InputNumber v-if="form.tipe_jatuh_tempo === 'hari'" v-model="form.jatuh_tempo" placeholder="30" :min="1" :disabled="!form.termin" />
-                                <Calendar v-else v-model="form.jatuh_tempo" dateFormat="dd-mm-yy" showIcon :disabled="!form.termin" />
+                                <InputNumber v-if="form.tipe_jatuh_tempo === 'hari'" v-model="form.jatuh_tempo" placeholder="30" :min="1" />
+                                <Calendar v-else v-model="form.jatuh_tempo" dateFormat="dd-mm-yy" showIcon />
                                 <span v-if="fieldErrors.jatuh_tempo" class="text-red-500 text-xs">{{ fieldErrors.jatuh_tempo }}</span>
                             </div>
                         </div>
@@ -344,32 +304,10 @@ import { useRoute, useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 
 // State
-import {
-    form,
-    jenisProdukList,
-    showPenawaranModal,
-    penawaranList,
-    selectedPenawaran,
-    penawaranSearch,
-    penawaranRowsPerPage,
-    penawaranPage,
-    calendarKey,
-    selectedPenawaranTermins,
-    fieldErrors,
-    errorMessage,
-    processing
-} from './js/state.js';
+import { form, jenisProdukList, showPenawaranModal, penawaranList, selectedPenawaran, penawaranSearch, penawaranRowsPerPage, penawaranPage, calendarKey, selectedPenawaranTermins, fieldErrors, errorMessage, processing } from './js/state.js';
 
 // Computed
-import {
-    currentTerminPercent,
-    totalTerminAmount,
-    totalFakturKerja,
-    discountAmount,
-    totalAfterDiscount,
-    ppnAmount,
-    grandTotalFakturKerja
-} from '@/views/pages/invoice/js/computed.js';
+import { currentTerminPercent, totalTerminAmount, totalFakturKerja, discountAmount, totalAfterDiscount, ppnAmount, grandTotalFakturKerja } from '@/views/pages/invoice/js/computed.js';
 
 // Functions
 import {
@@ -417,50 +355,53 @@ const discountOptions = [
 const filteredPenawaranList = computed(() => {
     if (!penawaranSearch.value) return penawaranList.value;
     const s = penawaranSearch.value.toLowerCase();
-    return penawaranList.value.filter(item => 
-        (item.no_surat && item.no_surat.toLowerCase().includes(s)) ||
-        (item.client?.name && item.client.name.toLowerCase().includes(s)) ||
-        (item.pic_name && item.pic_name.toLowerCase().includes(s))
-    );
+    return penawaranList.value.filter((item) => (item.no_surat && item.no_surat.toLowerCase().includes(s)) || (item.client?.name && item.client.name.toLowerCase().includes(s)) || (item.pic_name && item.pic_name.toLowerCase().includes(s)));
 });
 
 // Watch termin changes
-watch(() => form.value.termin, (newVal) => {
-    if (newVal && typeof newVal === 'object' && 'id' in newVal) {
-        form.value.penawaran_termin_id = newVal.id;
-    } else if (typeof newVal === 'number') {
-        form.value.penawaran_termin_id = newVal;
-    } else {
-        form.value.penawaran_termin_id = null;
+watch(
+    () => form.value.termin,
+    (newVal) => {
+        if (newVal && typeof newVal === 'object' && 'id' in newVal) {
+            form.value.penawaran_termin_id = newVal.id;
+        } else if (typeof newVal === 'number') {
+            form.value.penawaran_termin_id = newVal;
+        } else {
+            form.value.penawaran_termin_id = null;
+        }
+
+        if (newVal && fieldErrors.value.termin) {
+            delete fieldErrors.value.termin;
+        }
     }
-    
-    if (newVal && fieldErrors.value.termin) {
-        delete fieldErrors.value.termin;
-    }
-});
+);
 
 // Watch faktur_kerja for auto-calculation
-watch(() => form.value.faktur_kerja, (items) => {
-    items.forEach((item) => {
-        if (!item.manualTotal) {
-            const qty = Number(item.qty) || 0;
-            const harga = Number(item.harga_satuan) || 0;
-            item.total = qty * harga;
-        }
-    });
-}, { deep: true });
+watch(
+    () => form.value.faktur_kerja,
+    (items) => {
+        items.forEach((item) => {
+            if (!item.manualTotal) {
+                const qty = Number(item.qty) || 0;
+                const harga = Number(item.harga_satuan) || 0;
+                item.total = qty * harga;
+            }
+        });
+    },
+    { deep: true }
+);
 
 onMounted(async () => {
     console.log('onMounted called');
     await fetchJenisProduk();
     await loadPenawaranData();
-    
+
     console.log('Penawaran list after load:', penawaranList.value);
-    
+
     if (penawaranIdFromQuery && !id) {
         await confirmPenawaranFromQuery();
     }
-    
+
     if (id) {
         await loadInvoiceData(id);
     }
@@ -470,7 +411,7 @@ async function confirmPenawaranFromQuery() {
     try {
         const res = await axios.get(`/penawarans/${penawaranIdFromQuery}`);
         const penawaran = res.data;
-        
+
         let details = [];
         try {
             if (route.query.details) {
@@ -498,13 +439,9 @@ async function confirmPenawaranFromQuery() {
             console.error('Error parsing termins from query:', e);
         }
 
-        selectedPenawaranTermins.value = filterAvailableTermins(
-            termins.length > 0 ? termins : penawaran.termins
-        );
+        selectedPenawaranTermins.value = filterAvailableTermins(termins.length > 0 ? termins : penawaran.termins);
 
-        const defaultTermin = selectedPenawaranTermins.value.length > 0 
-            ? selectedPenawaranTermins.value[0].id 
-            : null;
+        const defaultTermin = selectedPenawaranTermins.value.length > 0 ? selectedPenawaranTermins.value[0].id : null;
 
         const mappedDetails = details.map((detail) => ({
             id: detail.id,

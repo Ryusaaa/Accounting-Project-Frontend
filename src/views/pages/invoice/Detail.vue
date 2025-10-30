@@ -179,30 +179,21 @@
                             <span class="font-bold text-xl">{{ formatCurrencyDecimal(data.grand_total) }}</span>
                         </div>
 
-                        <!-- Total per Termin -->
-                        <div class="flex justify-between items-center px-6 py-3 bg-blue-50 text-blue-900 border-t border-blue-100">
-                            <span class="font-medium">Total per Termin</span>
+                        <!-- Total per Termin - hanya tampil jika ada termin -->
+                        <div v-if="data.termin && data.termin.persentase" class="flex justify-between items-center px-6 py-3 bg-blue-50 text-blue-900 border-t border-blue-100">
+                            <span class="font-medium">Total per Termin ({{ data.termin.persentase }}%)</span>
                             <span class="font-bold text-lg">
-                                {{
-                                    (() => {
-                                        const grandTotal = Number(data.grand_total) || 0;
-                                        let percent = 100;
-                                        let termin = data.termin;
-                                        if (typeof termin === 'string') {
-                                            try {
-                                                termin = JSON.parse(termin);
-                                            } catch (e) {
-                                                termin = null;
-                                            }
-                                        }
-                                        if (termin && termin.persentase) {
-                                            percent = Number(termin.persentase) || 100;
-                                        }
-                                        return formatCurrencyDecimal((grandTotal * percent) / 100);
-                                    })()
-                                }}
+                                {{ formatCurrencyDecimal((Number(data.grand_total) * Number(data.termin.persentase)) / 100) }}
                             </span>
                         </div>
+
+                        <!-- Total Invoice Penuh - tampil jika TIDAK ada termin
+                        <div v-else class="flex justify-between items-center px-6 py-3 bg-gray-100 text-gray-900 border-t border-gray-200">
+                            <span class="font-medium">Total Invoice (Tanpa Termin)</span>
+                            <span class="font-bold text-lg">
+                                {{ formatCurrencyDecimal(data.grand_total) }}
+                            </span>
+                        </div> -->
                     </div>
                 </div>
 

@@ -3,27 +3,14 @@ import axios from '@/axios';
 import { nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
-import { 
-    form, 
-    jenisProdukList, 
-    showPenawaranModal,
-    penawaranList,
-    selectedPenawaran,
-    selectedPenawaranTermins,
-    fieldErrors,
-    errorMessage,
-    processing,
-    calendarKey
-} from './state.js';
+import { form, jenisProdukList, showPenawaranModal, penawaranList, selectedPenawaran, selectedPenawaranTermins, fieldErrors, errorMessage, processing, calendarKey } from './state.js';
 import { filterAvailableTermins, mapPenawaranDetailToFakturKerja, parseDate, formatDateYMD } from './helpers.js';
 
 // Fetch jenis produk
 export async function fetchJenisProduk() {
     try {
         const response = await axios.get('/jenis-produk');
-        jenisProdukList.value = (response.data.data || []).filter(
-            p => p.is_active && p.status?.toLowerCase() === 'active'
-        );
+        jenisProdukList.value = (response.data.data || []).filter((p) => p.is_active && p.status?.toLowerCase() === 'active');
     } catch (error) {
         console.error('Error fetching jenis produk:', error);
         jenisProdukList.value = [];
@@ -85,9 +72,7 @@ export async function loadPenawaranData() {
     try {
         const res = await axios.get('/penawarans');
         console.log('Penawaran data loaded:', res.data); // Debug log
-        penawaranList.value = (res.data.data || []).filter(
-            item => item.status?.toLowerCase() === 'release'
-        );
+        penawaranList.value = (res.data.data || []).filter((item) => item.status?.toLowerCase() === 'release');
         console.log('Filtered penawaran list:', penawaranList.value); // Debug log
     } catch (err) {
         console.error('Error fetching penawarans:', err);
@@ -98,7 +83,7 @@ export async function loadPenawaranData() {
 // Confirm penawaran selection
 export async function confirmPenawaran() {
     if (!selectedPenawaran.value) return;
-    
+
     try {
         const response = await axios.get(`/penawarans/${selectedPenawaran.value.id}`);
         const detailPenawaran = response.data;
@@ -118,9 +103,7 @@ export async function confirmPenawaran() {
         selectedPenawaranTermins.value = filterAvailableTermins(detailPenawaran.termins, form.value.termin);
 
         // Map details
-        const mappedDetails = Array.isArray(detailPenawaran.details)
-            ? detailPenawaran.details.map(detail => mapPenawaranDetailToFakturKerja(detail, form))
-            : [];
+        const mappedDetails = Array.isArray(detailPenawaran.details) ? detailPenawaran.details.map((detail) => mapPenawaranDetailToFakturKerja(detail, form)) : [];
 
         // Update form
         form.value = {
@@ -192,10 +175,10 @@ export function validateForm() {
         validationMessages.push('Nama client harus diisi');
     }
 
-    if (form.value.penawaran_number && !form.value.termin) {
-        errors.termin = 'Termin penawaran harus dipilih';
-        validationMessages.push('Termin penawaran harus dipilih');
-    }
+    // if (form.value.penawaran_number && !form.value.termin) {
+    //     errors.termin = 'Termin penawaran harus dipilih';
+    //     validationMessages.push('Termin penawaran harus dipilih');
+    // }
 
     if (!form.value.pic_name) {
         errors.pic_name = 'PIC harus diisi';
@@ -236,9 +219,7 @@ export function validateForm() {
     }
 
     if (!form.value.jatuh_tempo) {
-        const msg = form.value.tipe_jatuh_tempo === 'hari' 
-            ? 'Jumlah hari jatuh tempo harus diisi'
-            : 'Tanggal jatuh tempo harus dipilih';
+        const msg = form.value.tipe_jatuh_tempo === 'hari' ? 'Jumlah hari jatuh tempo harus diisi' : 'Tanggal jatuh tempo harus dipilih';
         errors.jatuh_tempo = msg;
         validationMessages.push(msg);
     }
@@ -261,7 +242,7 @@ export async function loadInvoiceData(id) {
 
         let fakturKerjaArr = [];
         if (Array.isArray(invoice.details) && invoice.details.length > 0) {
-            fakturKerjaArr = invoice.details.map(item => {
+            fakturKerjaArr = invoice.details.map((item) => {
                 const qty = parseFloat(item.qty || 1);
                 const total = parseFloat(item.total || 0);
                 const harga_satuan = total / qty;
@@ -288,11 +269,13 @@ export async function loadInvoiceData(id) {
                 if (Array.isArray(detailPenawaran.termins)) {
                     selectedPenawaranTermins.value = detailPenawaran.termins;
                 } else if (invoice.termin) {
-                    selectedPenawaranTermins.value = [{
-                        id: invoice.termin.id,
-                        nama_termin: invoice.termin.nama_termin,
-                        penawaran_id: invoice.penawaran.id
-                    }];
+                    selectedPenawaranTermins.value = [
+                        {
+                            id: invoice.termin.id,
+                            nama_termin: invoice.termin.nama_termin,
+                            penawaran_id: invoice.penawaran.id
+                        }
+                    ];
                 }
 
                 selectedPenawaran.value = {
@@ -331,7 +314,7 @@ export async function loadInvoiceData(id) {
             discount_value: parseFloat(invoice.discount_value) || 0
         };
 
-        await new Promise(resolve => setTimeout(resolve, 50));
+        await new Promise((resolve) => setTimeout(resolve, 50));
         calendarKey.value++;
     } catch (err) {
         console.error('Error loading invoice:', err);
@@ -353,7 +336,7 @@ export async function handleSubmit(router, toast, id) {
             fieldErrors.value = errors;
             errorMessage.value = 'Mohon lengkapi semua field yang wajib diisi';
 
-            validationMessages.forEach(message => {
+            validationMessages.forEach((message) => {
                 toast.add({
                     severity: 'warn',
                     summary: 'Field Belum Lengkap',
@@ -369,9 +352,7 @@ export async function handleSubmit(router, toast, id) {
             return;
         }
 
-        const clientId = id 
-            ? selectedPenawaran.value?.client_id || form.value.client_id 
-            : selectedPenawaran.value?.client_id;
+        const clientId = id ? selectedPenawaran.value?.client_id || form.value.client_id : selectedPenawaran.value?.client_id;
 
         const itemsData = form.value.faktur_kerja.map((item, index) => {
             let jenis_produk_id = null;
@@ -414,9 +395,7 @@ export async function handleSubmit(router, toast, id) {
             ppn_percent: form.value.ppn_percent,
             tipe_jatuh_tempo: form.value.tipe_jatuh_tempo,
             jatuh_tempo_days: form.value.tipe_jatuh_tempo === 'hari' ? parseInt(form.value.jatuh_tempo) : null,
-            jatuh_tempo_date: form.value.tipe_jatuh_tempo === 'tanggal' && form.value.jatuh_tempo 
-                ? formatDateYMD(form.value.jatuh_tempo) 
-                : null,
+            jatuh_tempo_date: form.value.tipe_jatuh_tempo === 'tanggal' && form.value.jatuh_tempo ? formatDateYMD(form.value.jatuh_tempo) : null,
             discount_type: form.value.discount_type,
             discount_value: form.value.discount_value,
             details: itemsData
@@ -430,7 +409,7 @@ export async function handleSubmit(router, toast, id) {
         }
 
         if (form.value.termin) {
-            const selectedTermin = selectedPenawaranTermins.value.find(t => t.id == form.value.termin);
+            const selectedTermin = selectedPenawaranTermins.value.find((t) => t.id == form.value.termin);
             if (selectedTermin) {
                 basePayload.jatuh_tempo_id = selectedTermin.id;
             }
