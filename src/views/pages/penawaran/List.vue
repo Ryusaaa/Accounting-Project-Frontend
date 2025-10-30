@@ -190,8 +190,8 @@ const loading = ref(false);
 const toast = useToast();
 const router = useRouter();
 
-const sortField = ref('created_at'); // Default sort by created_at
-const sortOrder = ref(-1); // -1 for descending (newest first)
+const sortField = ref('created_at');
+const sortOrder = ref(-1);
 
 const statusOptions = [
     { label: 'Semua', value: null },
@@ -200,7 +200,6 @@ const statusOptions = [
     { label: 'Void', value: 'void' }
 ];
 
-// gunakan data langsung dari backend, tidak filter manual di frontend
 const displayedData = computed(() => penawaranData.value);
 const actualTotal = computed(() => penawaranTotal.value);
 
@@ -234,14 +233,13 @@ const loadData = async () => {
             has_invoice: item.has_invoice || false
         }));
 
-        // Jika tidak ada sorting field yang dipilih, urutkan berdasarkan tanggal terbaru
         if (!sortField.value) {
             penawaranData.value.sort((a, b) => new Date(b.tanggal) - new Date(a.tanggal));
         }
 
         penawaranTotal.value = res.data.total;
     } catch (err) {
-        if (err.name === 'CanceledError') return; // request lama dibatalkan, abaikan
+        if (err.name === 'CanceledError') return;
         console.error('Error loading data:', err);
         toast.add({
             severity: 'error',
@@ -267,7 +265,6 @@ const onPage = (event) => {
     loadData();
 };
 
-// Debounce untuk search & filter
 let searchTimeout = null;
 watch([filters, statusFilter], () => {
     if (searchTimeout) clearTimeout(searchTimeout);
@@ -281,7 +278,6 @@ onMounted(() => {
     loadData();
 });
 
-// Modal & aksi konfirmasi
 const showConfirm = ref(false);
 const penawaranToDelete = ref(null);
 const showConfirmRelease = ref(false);
@@ -325,30 +321,7 @@ const onRelease = async () => {
     if (!penawaranToRelease.value?.id) return;
     loading.value = true;
     try {
-        const res = await axios.get(`/penawarans/${penawaranToRelease.value.id}`);
-        const data = res.data;
-        const payload = {
-            type: data.type,
-            perihal: data.perihal,
-            tanggal_terbit: data.tanggal_terbit,
-            client_id: data.client_id,
-            pic_name: data.pic_name,
-            pic_phone: data.pic_phone,
-            project_name: data.project_name,
-            subtotal: data.subtotal,
-            ppn_percent: data.ppn_percent,
-            ppn_amount: data.ppn_amount,
-            grand_total: data.grand_total,
-            besaran_biaya: data.besaran_biaya,
-            terbilang: data.terbilang,
-            lampiran: data.lampiran,
-            status: 'release',
-            details: data.details,
-            tasks: data.tasks,
-            termins: data.termins
-        };
-
-        await axios.patch(`/penawarans/${penawaranToRelease.value.id}`, payload);
+        await axios.patch(`/penawarans/${penawaranToRelease.value.id}/release`);
         toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Penawaran berhasil direlease', life: 2000 });
         loadData();
     } catch (error) {
