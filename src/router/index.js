@@ -429,6 +429,12 @@ const routes = [
                         name: 'manajemen-kontrak_edit',
                         component: () => import('@/views/pages/manajemen-kontrak/Form.vue'),
                         meta: { permission: 'manajemen-kontrak.edit' }
+                    },
+                    {
+                        path: ':id/detail',
+                        name: 'manajemen-kontrak_detail',
+                        component: () => import('@/views/pages/manajemen-kontrak/Detail.vue'),
+                        meta: { permission: 'manajemen-kontrak.view' }
                     }
                 ]
             },

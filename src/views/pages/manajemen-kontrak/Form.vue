@@ -6,11 +6,7 @@
             <header class="mb-4 pb-3 border-b border-gray-200 dark:border-gray-700">
                 <div class="font-semibold text-xl text-gray-800 dark:text-gray-200">{{ isEdit ? 'Edit' : 'Tambah' }} Kontrak</div>
             </header>
-
-            <div
-                v-if="loading"
-                class="flex justify-center ite try { loading.value = true; if (isEdit.value) { await kontrakService.updateKontrak(route.params.id, contract.value); toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Kontrak berhasil diperbarui', life: 3000 }); } else { await kontrakService.createKontrak(contract.value); toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Kontrak berhasil ditambahkan', life: 3000 }); } goBack();r py-8"
-            >
+            <div v-if="loading" class="flex justify-center items-center py-8">
                 <i class="pi pi-spinner pi-spin text-2xl text-blue-600"></i>
                 <div class="ml-2 text-gray-600">Memuat data...</div>
             </div>
@@ -286,15 +282,45 @@ export default {
             try {
                 loading.value = true;
                 const data = await kontrakService.getKontrakById(id);
+
+                console.log('Loaded contract data:', data); // Debug log
+
                 contract.value = {
-                    ...data,
-                    jenisKontrakId: data.jenisKontrakId,
-                    jenisKontrakName: data.jenisKontrakName,
-                    tglAwalKontrak: new Date(data.tglAwalKontrak),
-                    tglAkhirKontrak: new Date(data.tglAkhirKontrak)
+                    noKontrak: data.no_kontrak,
+                    jenisKontrakId: data.jenis_kontrak_id,
+                    jenisKontrakName: data.jenis_kontrak?.nama || '',
+                    tglAwalKontrak: data.tgl_awal ? new Date(data.tgl_awal) : null,
+                    tglAkhirKontrak: data.tgl_akhir ? new Date(data.tgl_akhir) : null,
+                    fileKontrak: null, // File baru akan diisi jika user upload
+                    fileName: data.file_kontrak ? data.file_kontrak.split('/').pop() : '',
+                    fileUrl: data.file_kontrak
                 };
+
+                // Load preview if file exists
+                if (data.file_kontrak) {
+                    try {
+                        const baseUrl = import.meta.env.VITE_API_BASE_URL || window.location.origin;
+                        const fullUrl = `${baseUrl.replace('/api', '')}/storage/${data.file_kontrak}`;
+                        previewUrl.value = fullUrl;
+
+                        const fileExt = data.file_kontrak.toLowerCase();
+                        if (fileExt.endsWith('.pdf')) {
+                            previewType.value = 'pdf';
+                        } else if (fileExt.match(/\.(jpg|jpeg|png|gif|webp)$/)) {
+                            previewType.value = 'image';
+                        }
+                    } catch (err) {
+                        console.error('Error loading preview:', err);
+                    }
+                }
             } catch (error) {
                 console.error('Error loading contract:', error);
+                toast.add({
+                    severity: 'error',
+                    summary: 'Error',
+                    detail: 'Gagal memuat data kontrak',
+                    life: 3000
+                });
             } finally {
                 loading.value = false;
             }
@@ -502,15 +528,23 @@ export default {
                 formData.append('no_kontrak', contract.value.noKontrak);
                 formData.append('jenis_kontrak_id', contract.value.jenisKontrakId);
 
-                // Format tanggal ke YYYY-MM-DD
+                // Format tanggal ke YYYY-MM-DD dengan timezone Jakarta
                 if (contract.value.tglAwalKontrak) {
                     const tglAwal = new Date(contract.value.tglAwalKontrak);
-                    formData.append('tgl_awal', tglAwal.toISOString().split('T')[0]);
+                    // Set ke awal hari timezone Jakarta
+                    const year = tglAwal.getFullYear();
+                    const month = String(tglAwal.getMonth() + 1).padStart(2, '0');
+                    const day = String(tglAwal.getDate()).padStart(2, '0');
+                    formData.append('tgl_awal', `${year}-${month}-${day}`);
                 }
 
                 if (contract.value.tglAkhirKontrak) {
                     const tglAkhir = new Date(contract.value.tglAkhirKontrak);
-                    formData.append('tgl_akhir', tglAkhir.toISOString().split('T')[0]);
+                    // Set ke awal hari timezone Jakarta
+                    const year = tglAkhir.getFullYear();
+                    const month = String(tglAkhir.getMonth() + 1).padStart(2, '0');
+                    const day = String(tglAkhir.getDate()).padStart(2, '0');
+                    formData.append('tgl_akhir', `${year}-${month}-${day}`);
                 }
 
                 // Append file jika ada
@@ -519,6 +553,8 @@ export default {
                 }
 
                 if (isEdit.value) {
+                    // Untuk update, gunakan _method PUT
+                    formData.append('_method', 'PUT');
                     await kontrakService.updateKontrak(route.params.id, formData);
                     toast.add({
                         severity: 'success',

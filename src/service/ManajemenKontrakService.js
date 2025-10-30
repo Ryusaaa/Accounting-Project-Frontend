@@ -21,7 +21,6 @@ export default class ManajemenKontrakService {
     }
 
     async updateKontrak(id, formData) {
-        formData.append('_method', 'PUT');
         const response = await axios.post(`/kontrak/${id}`, formData, {
             headers: {
                 'Content-Type': 'multipart/form-data'

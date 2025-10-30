@@ -112,8 +112,8 @@
                 <Column field="file_kontrak" header="File Kontrak" style="min-width: 8rem; white-space: nowrap">
                     <template #body="slotProps">
                         <div class="flex gap-2">
-                            <Button icon="pi pi-eye" outlined rounded size="small" severity="info" @click="previewFile(slotProps.data)" v-tooltip="'Lihat File'" :disabled="!slotProps.data.file_kontrak" />
-                            <Button icon="pi pi-download" outlined rounded size="small" severity="success" @click="downloadFile(slotProps.data)" v-tooltip="'Download File'" :disabled="!slotProps.data.file_kontrak" />
+                            <!-- <Button icon="pi pi-eye" outlined rounded size="small" severity="info" @click="previewFile(slotProps.data)" v-tooltip="'Lihat File'" :disabled="!slotProps.data.file_kontrak" /> -->
+                            <Button icon="pi pi-download" style="center" outlined rounded size="small" severity="success" @click="downloadFile(slotProps.data)" v-tooltip="'Download File'" :disabled="!slotProps.data.file_kontrak" />
                         </div>
                     </template>
                 </Column>
@@ -121,6 +121,7 @@
                 <Column header="Aksi" style="min-width: 8rem; white-space: nowrap">
                     <template #body="slotProps">
                         <div class="flex gap-2">
+                            <Button icon="pi pi-eye" outlined rounded size="small" severity="info" @click="viewDetail(slotProps.data)" v-tooltip="'Lihat Detail'" />
                             <Button icon="pi pi-pencil" outlined rounded size="small" severity="warning" @click="editContract(slotProps.data)" v-tooltip="'Edit'" />
                             <Button icon="pi pi-trash" outlined rounded size="small" severity="danger" @click="confirmDeleteContract(slotProps.data)" v-tooltip="'Hapus'" />
                         </div>
@@ -278,8 +279,12 @@ export default {
             }
         };
 
+        const viewDetail = (data) => {
+            router.push({ name: 'manajemen-kontrak_detail', params: { id: data.id } });
+        };
+
         const editContract = (data) => {
-            router.push(`/manajemen-kontrak/edit/${data.id}`);
+            router.push({ name: 'manajemen-kontrak_edit', params: { id: data.id } });
         };
 
         const confirmDeleteContract = async (data) => {
@@ -331,24 +336,24 @@ export default {
             }
         };
 
-        const previewFile = async (data) => {
-            try {
-                const response = await kontrakService.previewKontrak(data.id);
-                if (response && response.url) {
-                    window.open(response.url, '_blank');
-                } else {
-                    throw new Error('URL file tidak ditemukan');
-                }
-            } catch (error) {
-                console.error('Error previewing file:', error);
-                toast.add({
-                    severity: 'error',
-                    summary: 'Error',
-                    detail: 'Gagal menampilkan preview file kontrak',
-                    life: 3000
-                });
-            }
-        };
+        // const previewFile = async (data) => {
+        //     try {
+        //         const response = await kontrakService.previewKontrak(data.id);
+        //         if (response && response.url) {
+        //             window.open(response.url, '_blank');
+        //         } else {
+        //             throw new Error('URL file tidak ditemukan');
+        //         }
+        //     } catch (error) {
+        //         console.error('Error previewing file:', error);
+        //         toast.add({
+        //             severity: 'error',
+        //             summary: 'Error',
+        //             detail: 'Gagal menampilkan preview file kontrak',
+        //             life: 3000
+        //         });
+        //     }
+        // };
 
         const formatDate = (date) => {
             if (!date) return '-';
@@ -451,9 +456,10 @@ export default {
             hasActiveFilters,
             getActiveFilterCount,
             editContract,
+            viewDetail,
             confirmDeleteContract,
             downloadFile,
-            previewFile,
+            // previewFile,
             formatDate,
             formatDateRangeDisplay,
             getContractStatus,
