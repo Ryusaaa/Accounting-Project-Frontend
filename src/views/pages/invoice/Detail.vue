@@ -207,6 +207,9 @@
                         <!-- Right side - Back button -->
                         <div class="flex flex-col sm:flex-row gap-3">
                             <Button type="button" icon="pi pi-file-pdf" label="Export PDF" severity="danger" @click="exportPDF(data.id)" :loading="exportLoading" />
+
+                            <Button v-if="showDownloadButton" type="button" icon="pi pi-download" label="Download PDF Bertanda Tangan" severity="info" @click="downloadSignedPdf" />
+
                             <Button v-if="canEdit" type="button" icon="pi pi-pencil" label="Edit" severity="success" @click="router.push({ name: 'invoice_edit', params: { id: data.id } })" />
                         </div>
                     </div>
@@ -277,14 +280,78 @@ const canEdit = computed(() => {
     return data.value.status !== 'paid' && data.value.status !== 'void';
 });
 
+const showDownloadButton = computed(() => {
+    if (!data.value) return false;
+    console.log('Check download button:', {
+        signed_pdf_path: data.value.signed_pdf_path,
+        status: data.value.status
+    }); // Debug log
+    return !!(data.value.signed_pdf_path && data.value.status !== 'draft');
+});
+
 const loadData = async () => {
     if (!id) return;
     try {
         const response = await axios.get(`/invoices/${id}`);
         data.value = response.data;
+
+        // Debug log untuk memastikan data terload
+        console.log('Invoice data loaded:', {
+            id: data.value.id,
+            status: data.value.status,
+            signed_pdf_path: data.value.signed_pdf_path
+        });
     } catch (error) {
         console.error('Error loading invoice:', error);
         errorMessage.value = 'Gagal memuat data invoice';
+    }
+};
+
+const downloadSignedPdf = async () => {
+    if (!data.value?.id) return;
+
+    try {
+        // Gunakan endpoint khusus untuk download
+        const response = await axios.get(`/invoices/${data.value.id}/download-signed-pdf`, {
+            responseType: 'blob' // Penting untuk file download
+        });
+
+        // Create blob dan download
+        const blob = new Blob([response.data], { type: 'application/pdf' });
+        const url = window.URL.createObjectURL(blob);
+
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `invoice-signed-${data.value.no_invoice}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+
+        // Cleanup
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(url);
+
+        toast.add({
+            severity: 'success',
+            summary: 'Berhasil',
+            detail: 'File PDF bertanda tangan berhasil didownload',
+            life: 2000
+        });
+    } catch (error) {
+        console.error('Error downloading signed PDF:', error);
+
+        let errorMsg = 'Gagal mengunduh file';
+        if (error.response?.data?.message) {
+            errorMsg = error.response.data.message;
+        } else if (error.response?.status === 404) {
+            errorMsg = 'File tidak ditemukan';
+        }
+
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: errorMsg,
+            life: 3000
+        });
     }
 };
 

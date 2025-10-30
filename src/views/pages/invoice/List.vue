@@ -164,21 +164,60 @@
             </template>
         </Dialog>
 
-        <!-- Modal Konfirmasi Release -->
-        <Dialog v-model:visible="showConfirmRelease" :style="{ width: '450px' }" header="Konfirmasi Release" :modal="true" :closable="true" @hide="showConfirmRelease = false">
-            <div class="flex items-center gap-4">
-                <i class="pi pi-check-circle text-3xl text-green-500" />
-                <span v-if="invoiceToRelease">
-                    Apakah anda yakin ingin merelease invoice
-                    <b>{{ invoiceToRelease.no_invoice }}</b
-                    >?
-                    <br />
-                    <small class="text-gray-500">Status akan berubah menjadi UNPAID setelah direlease dan invoice dapat dicetak.</small>
-                </span>
+        <!-- Modal Konfirmasi Release dengan Upload PDF -->
+        <Dialog v-model:visible="showConfirmRelease" :style="{ width: '550px' }" header="Release Invoice" :modal="true" :closable="true">
+            <div class="space-y-4">
+                <!-- Info -->
+                <div class="flex items-start gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                    <i class="pi pi-info-circle text-xl text-blue-600 mt-1" />
+                    <div class="text-sm text-blue-800">
+                        <p class="font-medium mb-1">Langkah-langkah Release Invoice:</p>
+                        <ol class="list-decimal list-inside space-y-1 ml-2">
+                            <li>Export PDF invoice terlebih dahulu</li>
+                            <li>Cetak dan tandatangani dokumen tersebut</li>
+                            <li>Scan dokumen yang sudah ditandatangani</li>
+                            <li>Upload file PDF hasil scan di bawah ini</li>
+                        </ol>
+                    </div>
+                </div>
+
+                <!-- Invoice Info -->
+                <div v-if="invoiceToRelease" class="p-3 bg-gray-50 rounded-lg border">
+                    <p class="text-sm text-gray-600 mb-1">Invoice yang akan direlease:</p>
+                    <p class="font-semibold text-gray-900">{{ invoiceToRelease.no_invoice }}</p>
+                </div>
+
+                <!-- File Upload -->
+                <div class="space-y-2">
+                    <label class="block text-sm font-medium text-gray-700"> Upload PDF Bertanda Tangan <span class="text-red-500">*</span> </label>
+                    <input
+                        ref="signedPdfInput"
+                        type="file"
+                        accept="application/pdf"
+                        @change="onSignedPdfChange"
+                        class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer border border-gray-300 rounded-lg"
+                    />
+                    <p class="text-xs text-gray-500">Format: PDF, Max: 10MB</p>
+
+                    <!-- File Preview -->
+                    <div v-if="signedPdfFile" class="flex items-center gap-2 p-2 bg-green-50 border border-green-200 rounded">
+                        <i class="pi pi-file-pdf text-red-500"></i>
+                        <span class="text-sm text-gray-700 flex-1">{{ signedPdfFile.name }}</span>
+                        <span class="text-xs text-gray-500">{{ formatFileSize(signedPdfFile.size) }}</span>
+                        <Button icon="pi pi-times" text rounded severity="danger" size="small" @click="removeSignedPdf" />
+                    </div>
+
+                    <!-- Error message -->
+                    <p v-if="uploadError" class="text-xs text-red-500 mt-1">
+                        <i class="pi pi-exclamation-circle mr-1"></i>
+                        {{ uploadError }}
+                    </p>
+                </div>
             </div>
+
             <template #footer>
-                <Button label="Batal" icon="pi pi-times" text @click="showConfirmRelease = false" />
-                <Button label="Ya, Release" icon="pi pi-check" severity="success" @click="onRelease" :disabled="loading" />
+                <Button label="Batal" icon="pi pi-times" text @click="cancelRelease" :disabled="loading" />
+                <Button label="Release Invoice" icon="pi pi-check" severity="success" @click="onRelease" :disabled="!signedPdfFile || loading" :loading="loading" />
             </template>
         </Dialog>
     </div>
@@ -210,6 +249,9 @@ const invoiceTotal = ref(0);
 const loading = ref(false);
 const toast = useToast();
 const router = useRouter();
+const signedPdfInput = ref(null);
+const signedPdfFile = ref(null);
+const uploadError = ref('');
 
 // Sorting variables
 const sortField = ref('created_at'); // Default sort by created_at (newest first)
@@ -388,35 +430,141 @@ const onPaid = async () => {
     }
 };
 
+const onSignedPdfChange = (event) => {
+    const file = event.target.files[0];
+    uploadError.value = '';
+
+    if (!file) {
+        signedPdfFile.value = null;
+        return;
+    }
+
+    // Validasi file type
+    if (file.type !== 'application/pdf') {
+        uploadError.value = 'File harus berformat PDF';
+        signedPdfFile.value = null;
+        return;
+    }
+
+    // Validasi file size (max 10MB)
+    const maxSize = 10 * 1024 * 1024; // 10MB in bytes
+    if (file.size > maxSize) {
+        uploadError.value = 'Ukuran file maksimal 10MB';
+        signedPdfFile.value = null;
+        return;
+    }
+
+    signedPdfFile.value = file;
+};
+
+const removeSignedPdf = () => {
+    signedPdfFile.value = null;
+    uploadError.value = '';
+    if (signedPdfInput.value) {
+        signedPdfInput.value.value = '';
+    }
+};
+
+const formatFileSize = (bytes) => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
+};
+
+const cancelRelease = () => {
+    showConfirmRelease.value = false;
+    invoiceToRelease.value = null;
+    removeSignedPdf();
+};
+
 const onRelease = async () => {
     if (!invoiceToRelease.value?.id) return;
+    if (!signedPdfFile.value) {
+        uploadError.value = 'Harap upload PDF yang sudah ditandatangani';
+        return;
+    }
+
     loading.value = true;
+    uploadError.value = '';
+
     try {
-        // Use dedicated release endpoint
-        await axios.patch(`/invoices/${invoiceToRelease.value.id}/release`);
-        await loadData(); // Reload the data after successful release
+        console.log('Starting release process for invoice:', invoiceToRelease.value.id);
+
+        // STEP 1: Upload signed PDF
+        const formData = new FormData();
+        formData.append('signed_pdf', signedPdfFile.value);
+
+        console.log('Uploading signed PDF...');
+        const uploadRes = await axios.post(`/invoices/${invoiceToRelease.value.id}/upload-signed-pdf`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+
+        console.log('Upload response:', uploadRes.data);
+
+        // Validasi upload berhasil
+        if (!uploadRes.data.path) {
+            throw new Error('Upload berhasil tapi path tidak ditemukan');
+        }
+
+        // STEP 2: Wait a bit untuk memastikan database updated
+        await new Promise((resolve) => setTimeout(resolve, 500));
+
+        // STEP 3: Release invoice
+        console.log('Releasing invoice...');
+        const releaseRes = await axios.patch(`/invoices/${invoiceToRelease.value.id}/release`);
+
+        console.log('Release response:', releaseRes.data);
+
+        // STEP 4: Update local data
+        const returnedInvoice = releaseRes?.data?.invoice;
+        if (returnedInvoice) {
+            const index = invoiceData.value.findIndex((inv) => inv.id === returnedInvoice.id);
+            if (index !== -1) {
+                invoiceData.value[index] = {
+                    ...invoiceData.value[index],
+                    status: returnedInvoice.status,
+                    signed_pdf_path: returnedInvoice.signed_pdf_path
+                };
+            }
+        }
+
+        // STEP 5: Reload data untuk sinkronisasi penuh
+        await loadData();
 
         toast.add({
             severity: 'success',
             summary: 'Berhasil',
-            detail: 'Invoice berhasil direlease',
-            life: 2000
+            detail: 'Invoice berhasil direlease dengan dokumen bertanda tangan',
+            life: 3000
         });
     } catch (error) {
-        console.error('Error releasing:', error);
+        console.error('Error releasing invoice:', error);
+        console.error('Error details:', {
+            message: error.message,
+            response: error.response?.data,
+            status: error.response?.status
+        });
+
+        let errorMsg = 'Gagal release invoice';
+        if (error.response?.data?.message) {
+            errorMsg = error.response.data.message;
+        } else if (error.message) {
+            errorMsg = error.message;
+        }
+
         toast.add({
             severity: 'error',
             summary: 'Error',
-            detail: error?.response?.data?.message || 'Gagal release invoice',
-            life: 3000
+            detail: errorMsg,
+            life: 5000
         });
     } finally {
         showConfirmRelease.value = false;
         invoiceToRelease.value = null;
+        removeSignedPdf();
         loading.value = false;
     }
 };
-
 const getStatusSeverity = (status) => {
     switch (status) {
         case 'paid':
