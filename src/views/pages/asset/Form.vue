@@ -67,6 +67,40 @@
                         <p v-if="formErrors.nilai_perolehan" class="text-red-500 text-sm">{{ formErrors.nilai_perolehan }}</p>
                     </div>
                 </div>
+
+                <!-- Row 4: Upload Foto -->
+                <div class="flex flex-col gap-2">
+                    <label for="photos" class="font-medium">Foto Asset (Maksimal 10 foto, masing-masing max 1MB)</label>
+                    <FileUpload name="photos[]" :multiple="true" accept="image/jpeg,image/jpg,image/png" :maxFileSize="1048576" @select="onPhotoSelect" :showUploadButton="false" :showCancelButton="false" chooseLabel="Pilih Foto">
+                        <template #empty>
+                            <p class="text-sm text-gray-500">Drag and drop foto disini atau klik untuk pilih foto</p>
+                        </template>
+                    </FileUpload>
+                    <small class="text-gray-500">Format: JPG, JPEG, PNG. Maksimal 1MB per foto.</small>
+                    <p v-if="formErrors.photos" class="text-red-500 text-sm">{{ formErrors.photos }}</p>
+                </div>
+
+                <!-- Preview Foto Existing (untuk edit) -->
+                <div v-if="existingPhotos.length > 0" class="flex flex-col gap-2">
+                    <label class="font-medium">Foto Saat Ini:</label>
+                    <div class="grid grid-cols-5 gap-3">
+                        <div v-for="(photo, index) in existingPhotos" :key="'existing-' + index" class="relative group">
+                            <img :src="getPhotoUrl(photo)" :alt="'Asset Photo ' + (index + 1)" class="w-full h-32 object-cover rounded border border-gray-300" />
+                            <Button icon="pi pi-times" class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity" severity="danger" rounded size="small" @click="deleteExistingPhoto(photo, index)" v-tooltip="'Hapus foto'" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Preview Foto Baru -->
+                <div v-if="newPhotoPreviews.length > 0" class="flex flex-col gap-2">
+                    <label class="font-medium">Foto Baru yang Akan Diupload:</label>
+                    <div class="grid grid-cols-5 gap-3">
+                        <div v-for="(preview, index) in newPhotoPreviews" :key="'new-' + index" class="relative group">
+                            <img :src="preview" :alt="'New Photo ' + (index + 1)" class="w-full h-32 object-cover rounded border border-gray-300" />
+                            <Button icon="pi pi-times" class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity" severity="danger" rounded size="small" @click="removeNewPhoto(index)" v-tooltip="'Hapus foto'" />
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- Modal Golongan Asset -->
@@ -136,6 +170,7 @@
 import apiClient from '@/axios';
 import Calendar from 'primevue/calendar';
 import Dropdown from 'primevue/dropdown';
+import FileUpload from 'primevue/fileupload';
 import InputNumber from 'primevue/inputnumber';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
@@ -146,10 +181,16 @@ const form = ref({
     golongan_asset_id: null,
     kode_asset: '',
     nama_asset: '',
-    tanggal_perolehan: new Date(), // Set default to today
+    tanggal_perolehan: new Date(),
     umur_asset: null,
     nilai_perolehan: null
 });
+
+// Photo management
+const newPhotos = ref([]);
+const newPhotoPreviews = ref([]);
+const existingPhotos = ref([]);
+const deletedPhotos = ref([]);
 
 // Daftar kode asset untuk validasi duplikat
 const existingCodes = ref([]);
@@ -164,13 +205,11 @@ const assetGroupLoading = ref(false);
 const assetGroupPage = ref(0);
 const selectedAssetGroup = ref(null);
 
-// Rows per page options
 const rowsPerPage = ref(5);
 const rowsPerPageOptions = ref([5, 10, 25, 50]);
 
-// Sorting variables
 const sortField = ref('kode');
-const sortOrder = ref(1); // 1 for ascending, -1 for descending
+const sortOrder = ref(1);
 
 const formErrors = ref({});
 const router = useRouter();
@@ -179,6 +218,74 @@ const id = route.params?.id;
 const processing = ref(false);
 const toast = useToast();
 const errorMessage = ref('');
+const originalCode = ref('');
+
+// Photo handling functions
+const onPhotoSelect = (event) => {
+    const files = event.files;
+    const totalPhotos = existingPhotos.value.length + newPhotos.value.length + files.length;
+
+    if (totalPhotos > 10) {
+        toast.add({
+            severity: 'error',
+            summary: 'Error!',
+            detail: `Maksimal 10 foto. Saat ini: ${existingPhotos.value.length + newPhotos.value.length}, mencoba tambah: ${files.length}`,
+            life: 3000
+        });
+        return;
+    }
+
+    files.forEach((file) => {
+        // Check file size (max 1MB)
+        if (file.size > 1048576) {
+            toast.add({
+                severity: 'error',
+                summary: 'Error!',
+                detail: `File ${file.name} terlalu besar. Maksimal 1MB per foto.`,
+                life: 3000
+            });
+            return;
+        }
+
+        newPhotos.value.push(file);
+
+        // Create preview
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            newPhotoPreviews.value.push(e.target.result);
+        };
+        reader.readAsDataURL(file);
+    });
+};
+
+const removeNewPhoto = (index) => {
+    newPhotos.value.splice(index, 1);
+    newPhotoPreviews.value.splice(index, 1);
+};
+
+const deleteExistingPhoto = (photoPath, index) => {
+    deletedPhotos.value.push(photoPath);
+    existingPhotos.value.splice(index, 1);
+    toast.add({
+        severity: 'info',
+        summary: 'Info',
+        detail: 'Foto akan dihapus saat menyimpan',
+        life: 2000
+    });
+};
+
+const getPhotoUrl = (path) => {
+    // Get base URL - adjust based on your axios config
+    const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+
+    // Remove /api if present at the end
+    const cleanBaseUrl = baseUrl.replace(/\/api\/?$/, '');
+
+    const finalUrl = `${cleanBaseUrl}/storage/${path}`;
+    console.log('Photo URL:', finalUrl); // Debug
+
+    return finalUrl;
+};
 
 /* =======================
    VALIDATION
@@ -223,7 +330,6 @@ const validateForm = async () => {
 
         formErrors.value = errors;
 
-        // Show toast for each validation error
         missingFields.forEach((message) => {
             toast.add({
                 severity: 'error',
@@ -242,7 +348,7 @@ const validateForm = async () => {
 =========================*/
 
 const onRowsPerPageChange = () => {
-    assetGroupPage.value = 0; // Reset to first page
+    assetGroupPage.value = 0;
     fetchAssetGroupList(0, assetGroupSearch.value);
 };
 
@@ -260,7 +366,7 @@ const fetchAssetGroupList = async (page = 0, search = '') => {
             }
         });
         assetGroupList.value = response.data.data || [];
-        assetGroupTotal.value = response.data.total; // Use total from API response
+        assetGroupTotal.value = response.data.total;
     } catch (e) {
         assetGroupList.value = [];
         assetGroupTotal.value = 0;
@@ -308,17 +414,16 @@ const confirmAssetGroup = () => {
     }
 };
 
-// Watch untuk search
 watch(assetGroupSearch, (val) => {
-    assetGroupPage.value = 0; // Reset ke halaman pertama saat search
+    assetGroupPage.value = 0;
     fetchAssetGroupList(assetGroupPage.value, val);
 });
 
 const handleSubmit = async () => {
-    if (processing.value) return; // Prevent multiple submissions
+    if (processing.value) return;
 
     processing.value = true;
-    errorMessage.value = ''; // Clear previous errors
+    errorMessage.value = '';
 
     try {
         const isValid = await validateForm();
@@ -327,22 +432,43 @@ const handleSubmit = async () => {
             return;
         }
 
-        // Prepare payload - match backend field names
-        const payload = {
-            golongan_asset_id: form.value.golongan_asset_id,
-            kode_asset: form.value.kode_asset,
-            nama_asset: form.value.nama_asset,
-            tanggal_perolehan: form.value.tanggal_perolehan,
-            umur_asset: form.value.umur_asset,
-            nilai_perolehan: form.value.nilai_perolehan,
-            is_active: true
-        };
+        // Create FormData for file upload
+        const formData = new FormData();
+        formData.append('golongan_asset_id', form.value.golongan_asset_id);
+        formData.append('kode_asset', form.value.kode_asset);
+        formData.append('nama_asset', form.value.nama_asset);
+        formData.append('tanggal_perolehan', form.value.tanggal_perolehan.toISOString().split('T')[0]);
+        formData.append('umur_asset', form.value.umur_asset);
+        formData.append('nilai_perolehan', form.value.nilai_perolehan);
+        formData.append('is_active', true);
+
+        // Append new photos
+        newPhotos.value.forEach((photo, index) => {
+            formData.append(`photos[${index}]`, photo);
+        });
+
+        // Append deleted photos (for edit mode)
+        if (id && deletedPhotos.value.length > 0) {
+            deletedPhotos.value.forEach((photo, index) => {
+                formData.append(`deleted_photos[${index}]`, photo);
+            });
+        }
 
         let response;
         if (id) {
-            response = await apiClient.put(`/assets/${id}`, payload);
+            // For PUT request with FormData, we need to use POST with _method
+            formData.append('_method', 'PUT');
+            response = await apiClient.post(`/assets/${id}`, formData, {
+                headers: {
+                    'Content-Type': 'multipart/form-data'
+                }
+            });
         } else {
-            response = await apiClient.post('/assets', payload);
+            response = await apiClient.post('/assets', formData, {
+                headers: {
+                    'Content-Type': 'multipart/form-data'
+                }
+            });
         }
 
         toast.add({
@@ -356,22 +482,17 @@ const handleSubmit = async () => {
     } catch (error) {
         console.error('Error saat submit:', error);
 
-        // Handle different types of errors
         if (error.response) {
-            // Server responded with error status
             const serverMessage = error.response.data?.message || error.response.data?.error;
             if (error.response.status === 422 && error.response.data?.errors) {
-                // Validation errors from server
                 formErrors.value = error.response.data.errors;
                 errorMessage.value = 'Terdapat kesalahan validasi. Silakan periksa form kembali.';
             } else {
                 errorMessage.value = serverMessage || `Error ${error.response.status}: Terjadi kesalahan pada server.`;
             }
         } else if (error.request) {
-            // Network error
             errorMessage.value = 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
         } else {
-            // Other errors
             errorMessage.value = error.message || 'Terjadi kesalahan! Silahkan hubungi admin.';
         }
 
@@ -402,12 +523,15 @@ const loadAsset = async () => {
             form.value.umur_asset = data.umur_asset;
             form.value.nilai_perolehan = data.nilai_perolehan;
 
-            // Set asset group name dengan format kode - nama golongan
+            // Load existing photos
+            if (data.photos && Array.isArray(data.photos)) {
+                existingPhotos.value = [...data.photos];
+            }
+
             if (data.golongan_asset) {
                 assetGroupName.value = `${data.golongan_asset.kode} - ${data.golongan_asset.nama_golongan}`;
             }
 
-            // Simpan kode asli untuk pengecualian edit
             originalCode.value = data.kode_asset;
         }
     } catch (error) {
@@ -422,12 +546,11 @@ const loadAsset = async () => {
     }
 };
 
-// Ambil semua kode asset untuk validasi duplikat
 const fetchAllCodes = async () => {
     try {
         const response = await apiClient.get('/golongan-assets', {
             params: {
-                rows: 1000, // ambil banyak data, sesuaikan jika perlu
+                rows: 1000,
                 active: 1
             }
         });
@@ -437,11 +560,28 @@ const fetchAllCodes = async () => {
     }
 };
 
-// Untuk edit, simpan kode asli agar tidak dianggap duplikat
-const originalCode = ref('');
-
 onMounted(() => {
     if (id) loadAsset();
     fetchAllCodes();
 });
 </script>
+
+<style scoped>
+.required::after {
+    content: ' *';
+    color: red;
+}
+
+/* Photo grid responsive */
+@media (max-width: 768px) {
+    .grid-cols-5 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 480px) {
+    .grid-cols-5 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+</style>

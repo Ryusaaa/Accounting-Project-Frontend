@@ -379,6 +379,34 @@ const fetchSelectedGolonganName = async () => {
         }
     }
 };
+// Photo preview dialog
+const showPhotoDialog = ref(false);
+const selectedAssetPhotos = ref([]);
+const selectedAssetName = ref('');
+
+const viewPhotos = (asset) => {
+    console.log('View photos clicked', asset); // Debug
+    selectedAssetName.value = asset.nama_asset;
+    selectedAssetPhotos.value = asset.photos || [];
+    showPhotoDialog.value = true;
+};
+
+const getPhotoUrl = (path) => {
+    // Get base URL - adjust based on your axios config
+    const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+
+    // Remove /api if present at the end
+    const cleanBaseUrl = baseUrl.replace(/\/api\/?$/, '');
+
+    const finalUrl = `${cleanBaseUrl}/storage/${path}`;
+    console.log('Photo URL:', finalUrl); // Debug
+
+    return finalUrl;
+};
+
+const openImageInNewTab = (url) => {
+    window.open(url, '_blank');
+};
 
 // Watch untuk search golongan
 watch(golonganSearch, (val) => {
@@ -541,6 +569,20 @@ onMounted(async () => {
                     </template>
                 </Column>
 
+                <Column header="Foto" style="min-width: 5rem; text-align: center; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="flex justify-center">
+                            <Button v-if="slotProps.data.photos && slotProps.data.photos.length > 0" outlined rounded size="small" severity="info" @click="viewPhotos(slotProps.data)" v-tooltip="`Lihat ${slotProps.data.photos.length} foto`">
+                                <div class="flex items-center gap-1">
+                                    <i class="pi pi-images"></i>
+                                    <span class="text-xs font-semibold">{{ slotProps.data.photos.length }}</span>
+                                </div>
+                            </Button>
+                            <span v-else class="text-gray-400 text-sm">-</span>
+                        </div>
+                    </template>
+                </Column>
+
                 <Column header="Aksi" style="min-width: 8rem; white-space: nowrap">
                     <template #body="slotProps">
                         <div class="flex gap-2">
@@ -644,6 +686,39 @@ onMounted(async () => {
                     </div>
                 </div>
             </Dialog>
+
+            <!-- Photo Preview Dialog -->
+            <Dialog v-model:visible="showPhotoDialog" :style="{ width: '900px', maxWidth: '95vw' }" :header="`Foto Asset: ${selectedAssetName}`" :modal="true">
+                <div v-if="selectedAssetPhotos.length > 0">
+                    <div class="grid grid-cols-3 gap-4 max-h-96 overflow-y-auto p-2">
+                        <div v-for="(photo, index) in selectedAssetPhotos" :key="index" class="relative group">
+                            <img
+                                :src="getPhotoUrl(photo)"
+                                :alt="`Photo ${index + 1}`"
+                                class="w-full h-48 object-cover rounded-lg border-2 border-gray-300 cursor-pointer hover:border-blue-500 transition-all shadow-sm hover:shadow-md"
+                                @click="openImageInNewTab(getPhotoUrl(photo))"
+                                @error="
+                                    (e) => {
+                                        e.target.src = 'https://via.placeholder.com/300x200?text=Image+Not+Found';
+                                    }
+                                "
+                            />
+                            <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-40 transition-all rounded-lg flex items-center justify-center">
+                                <i class="pi pi-search-plus text-white text-2xl opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                            </div>
+                            <div class="absolute bottom-2 left-2 right-2 bg-black bg-opacity-70 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity text-center">Foto {{ index + 1 }}</div>
+                        </div>
+                    </div>
+                </div>
+                <div v-else class="text-center py-12 text-gray-500">
+                    <i class="pi pi-image text-6xl mb-4 text-gray-300"></i>
+                    <p class="text-lg">Tidak ada foto untuk asset ini</p>
+                </div>
+
+                <template #footer>
+                    <Button label="Tutup" icon="pi pi-times" @click="showPhotoDialog = false" severity="secondary" />
+                </template>
+            </Dialog>
         </div>
     </div>
 </template>
@@ -653,6 +728,9 @@ onMounted(async () => {
 @media (max-width: 768px) {
     .card {
         padding: 1rem;
+    }
+    .grid-cols-3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     :deep(.p-datatable .p-datatable-header) {
@@ -674,6 +752,17 @@ onMounted(async () => {
         align-items: flex-start;
         gap: 1rem;
     }
+}
+
+@media (max-width: 480px) {
+    .grid-cols-3 {
+        grid-template-columns: repeat(1, minmax(0, 1fr));
+    }
+}
+
+img {
+    image-rendering: -webkit-optimize-contrast;
+    image-rendering: crisp-edges;
 }
 
 /* Clean minimalist styling */
