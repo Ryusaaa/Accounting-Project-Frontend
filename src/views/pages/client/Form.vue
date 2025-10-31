@@ -17,8 +17,8 @@
                 <!-- Row 1: PIC and Nama -->
                 <div class="flex gap-6">
                     <div class="flex flex-col gap-2 w-1/2">
-                        <label for="pic" class="required">PIC</label>
-                        <InputText id="pic" v-model="form.pic" placeholder="PIC" />
+                        <label for="pic">PIC <small class="text-gray-500">(Opsional)</small></label>
+                        <InputText id="pic" v-model="form.pic" placeholder="PIC (Opsional)" />
                         <p v-if="formErrors.pic" class="text-red-500 text-sm">{{ formErrors.pic }}</p>
                     </div>
 
@@ -58,8 +58,8 @@
                     </div>
 
                     <div class="flex flex-col gap-2 w-1/2">
-                        <label for="company" class="required">Perusahaan</label>
-                        <InputText id="company" v-model="form.company" placeholder="Perusahaan" />
+                        <label for="company">Perusahaan <small class="text-gray-500">(Opsional)</small></label>
+                        <InputText id="company" v-model="form.company" placeholder="Perusahaan (Opsional)" />
                         <p v-if="formErrors.company" class="text-red-500 text-sm">{{ formErrors.company }}</p>
                     </div>
                 </div>
@@ -73,8 +73,8 @@
                     </div>
 
                     <div class="flex flex-col gap-2 w-1/2">
-                        <label for="kategori" class="required">Kategori</label>
-                        <InputText id="kategori" v-model="form.kategori" placeholder="Kategori" />
+                        <label for="kategori">Kategori <small class="text-gray-500">(Opsional)</small></label>
+                        <InputText id="kategori" v-model="form.kategori" placeholder="Kategori (Opsional)" />
                         <p v-if="formErrors.kategori" class="text-red-500 text-sm">{{ formErrors.kategori }}</p>
                     </div>
                 </div>
@@ -127,14 +127,15 @@ const processing = ref(false);
 const toast = useToast();
 const errorMessage = ref('');
 
+// ← UPDATE VALIDATION SCHEMA
 const getSchema = () =>
     yup.object({
-        pic: yup.string().required('PIC harus di isi'),
+        pic: yup.string().nullable(),  // ← TIDAK WAJIB
         name: yup.string().required('Nama harus di isi'),
         phone: yup.string().required('No HP harus di isi'),
-        company: yup.string().required('Perusahaan harus di isi'),
+        company: yup.string().nullable(),  // ← TIDAK WAJIB
         domisili: yup.string().required('Domisili harus di isi'),
-        kategori: yup.string().required('Kategori harus di isi')
+        kategori: yup.string().nullable()  // ← TIDAK WAJIB
     });
 
 const validateForm = async () => {
@@ -148,6 +149,18 @@ const validateForm = async () => {
             errors[error.path] = error.message;
         });
         formErrors.value = errors;
+        
+        // Show toast for required fields only
+        const requiredErrors = err.inner.filter(e => e.message.includes('harus'));
+        requiredErrors.forEach((error) => {
+            toast.add({
+                severity: 'error',
+                summary: 'Validasi Error!',
+                detail: error.message,
+                life: 3000
+            });
+        });
+        
         return false;
     }
 };
@@ -161,22 +174,25 @@ const handleSubmit = async () => {
         if (!isValid) {
             return;
         }
+        
         // Mapping field agar sesuai backend
         const payload = {
             name: form.value.name,
-            pic_name: form.value.pic,
+            pic_name: form.value.pic || null,  // ← KIRIM null jika kosong
             pic_phone: form.value.phone,
-            perusahaan: form.value.company,
+            perusahaan: form.value.company || null,  // ← KIRIM null jika kosong
             domisili: form.value.domisili,
-            category: form.value.kategori,
+            category: form.value.kategori || null,  // ← KIRIM null jika kosong
             status: form.value.status ? 'active' : 'inactive'
         };
+        
         let response;
         if (id) {
             response = await apiClient.put(`/clients/${id}`, payload);
         } else {
             response = await apiClient.post('/clients', payload);
         }
+        
         toast.add({
             severity: 'success',
             summary: 'Sukses!',
@@ -237,3 +253,10 @@ onMounted(() => {
     if (id) loadClient();
 });
 </script>
+
+<style scoped>
+.required::after {
+    content: ' *';
+    color: red;
+}
+</style>
