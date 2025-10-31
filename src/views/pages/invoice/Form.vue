@@ -151,7 +151,7 @@
                                 <div class="col-span-3 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Jenis Produk</div>
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Produk & Layanan</div>
                                 <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Qty.</div>
-                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Satuan</div>
+                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Harga Satuan</div>
                                 <div class="col-span-3 p-3 text-center font-medium text-gray-700 dark:text-gray-300">Sub Total</div>
                             </div>
 
@@ -164,16 +164,16 @@
                                     <Dropdown v-model="item.jenis_produk_id" :options="jenisProdukList" optionLabel="nama" optionValue="id" placeholder="Pilih Jenis" class="w-full" @change="(e) => handleJenisProdukChange(e.value, idx)" />
                                 </div>
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
-                                    <InputText v-model="item.modul" placeholder="Modul" class="!w-full" :readonly="!!form.penawaran_number" />
+                                    <InputText v-model="item.modul" placeholder="Modul" class="w-full" :readonly="!!form.penawaran_number" />
                                 </div>
                                 <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600">
-                                    <InputNumber v-model="item.qty" placeholder="Qty" class="!w-full" :min="1" mode="decimal" :readonly="!!form.penawaran_number" />
+                                    <InputNumber v-model="item.qty" placeholder="Qty" class="w-full" :min="1" mode="decimal" :readonly="!!form.penawaran_number" />
                                 </div>
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
-                                    <InputText v-model="item.satuan" placeholder="Satuan" :readonly="!!form.penawaran_number" class="!w-full" />
+                                    <InputNumber v-model="item.harga_satuan" placeholder="0" class="w-full" mode="currency" currency="IDR" locale="id-ID" :readonly="!!form.penawaran_number" @input="calculateSubTotal(item)" />
                                 </div>
                                 <div class="col-span-3 p-3">
-                                    <InputNumber v-model="item.total" placeholder="0" class="!w-full" mode="currency" currency="IDR" locale="id-ID" :readonly="!!form.penawaran_number" @input="item.manualTotal = true" />
+                                    <InputNumber v-model="item.total" placeholder="0" class="w-full" mode="currency" currency="IDR" locale="id-ID" :readonly="!!form.penawaran_number" @input="item.manualTotal = true" />
                                 </div>
                             </div>
 
@@ -383,8 +383,8 @@ watch(
         items.forEach((item) => {
             if (!item.manualTotal) {
                 const qty = Number(item.qty) || 0;
-                const harga = Number(item.harga_satuan) || 0;
-                item.total = qty * harga;
+                const satuan = Number(item.satuan) || 0;
+                item.total = qty * satuan;
             }
         });
     },
@@ -448,7 +448,7 @@ async function confirmPenawaranFromQuery() {
             penawaran_id: detail.penawaran_id,
             modul: detail.modul || detail.nama || '',
             qty: parseFloat(detail.qty) || 1,
-            satuan: detail.satuan || '',
+            satuan: parseFloat(detail.satuan) || 0,
             total: parseFloat(detail.total) || 0,
             jenis_produk_id: detail.jenis_produk_id || null,
             manualTotal: true
@@ -516,5 +516,29 @@ function onSubmit() {
 .dark .p-inputtext[readonly] {
     background-color: #374151 !important;
     color: #d1d5db !important;
+}
+
+/* Pastikan input components tidak melebihi container */
+:deep(.p-inputtext),
+:deep(.p-inputnumber),
+:deep(.p-inputnumber-input),
+:deep(.p-dropdown) {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Mencegah overflow pada table cells */
+.grid > div {
+    overflow: hidden;
+}
+
+/* Pastikan input number dan dropdown fit dalam cell */
+:deep(.p-inputnumber) {
+    display: flex;
+}
+
+:deep(.p-inputnumber-input) {
+    flex: 1;
+    min-width: 0;
 }
 </style>

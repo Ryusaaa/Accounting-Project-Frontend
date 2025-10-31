@@ -104,8 +104,8 @@
                             <div class="col-span-1 text-center">No.</div>
                             <div class="col-span-5">Produk & Layanan</div>
                             <div class="col-span-2 text-center">Qty</div>
-                            <div class="col-span-2 text-center">Satuan</div>
-                            <div class="col-span-2 text-center">Harga</div>
+                            <div class="col-span-2 text-center">Harga Satuan</div>
+                            <div class="col-span-2 text-center">Total Harga</div>
                         </div>
 
                         <!-- Table Body -->
@@ -126,13 +126,13 @@
                                 <!-- Quantity -->
                                 <div class="col-span-2 flex items-center justify-center">
                                     <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800 group-hover:bg-green-200 transition-colors">
-                                        {{ item.qty }}
+                                        {{ formatQty(item.qty) }}
                                     </span>
                                 </div>
 
-                                <!-- Unit -->
+                                <!-- Unit/Harga Satuan -->
                                 <div class="col-span-2 flex items-center justify-center">
-                                    <span class="text-gray-600 font-medium">{{ item.satuan }}</span>
+                                    <span class="text-gray-900 font-semibold">{{ formatCurrencyDecimal(calculateUnitPrice(item)) }}</span>
                                 </div>
 
                                 <!-- Price -->
@@ -288,6 +288,18 @@ const showDownloadButton = computed(() => {
     }); // Debug log
     return !!(data.value.signed_pdf_path && data.value.status !== 'draft');
 });
+
+const formatQty = (qty) => {
+    if (!qty) return '0';
+    // Mengubah ke integer/angka bulat
+    return Math.floor(Number(qty)).toString();
+};
+
+const calculateUnitPrice = (item) => {
+    if (!item || !item.qty || item.qty === 0) return 0;
+    // Hitung harga satuan dari total / qty
+    return Number(item.total) / Number(item.qty);
+};
 
 const loadData = async () => {
     if (!id) return;

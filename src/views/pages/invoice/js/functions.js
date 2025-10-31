@@ -80,6 +80,14 @@ export async function loadPenawaranData() {
     }
 }
 
+export async function calculateSubtotal(item) {
+     if (!item.manualTotal) {
+        const qty = Number(item.qty) || 0;
+        const harga = Number(item.harga_satuan) || 0;
+        item.total = qty * harga;
+    }
+}
+
 // Confirm penawaran selection
 export async function confirmPenawaran() {
     if (!selectedPenawaran.value) return;
