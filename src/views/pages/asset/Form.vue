@@ -71,33 +71,69 @@
                 <!-- Row 4: Upload Foto -->
                 <div class="flex flex-col gap-2">
                     <label for="photos" class="font-medium">Foto Asset (Maksimal 10 foto, masing-masing max 1MB)</label>
-                    <FileUpload name="photos[]" :multiple="true" accept="image/jpeg,image/jpg,image/png" :maxFileSize="1048576" @select="onPhotoSelect" :showUploadButton="false" :showCancelButton="false" chooseLabel="Pilih Foto">
-                        <template #empty>
-                            <p class="text-sm text-gray-500">Drag and drop foto disini atau klik untuk pilih foto</p>
-                        </template>
-                    </FileUpload>
-                    <small class="text-gray-500">Format: JPG, JPEG, PNG. Maksimal 1MB per foto.</small>
+                    
+                    <!-- Hidden file input -->
+                    <input 
+                        ref="fileInput"
+                        type="file" 
+                        multiple 
+                        accept="image/jpeg,image/jpg,image/png"
+                        @change="onPhotoSelect"
+                        class="hidden"
+                    />
+                    
+                    <!-- Custom upload button -->
+                    <Button 
+                        label="Pilih Foto" 
+                        icon="pi pi-upload" 
+                        @click="$refs.fileInput.click()"
+                        outlined
+                        :disabled="(existingPhotos.length + newPhotos.length) >= 10"
+                    />
+                    
+                    <small class="text-gray-500">
+                        Format: JPG, JPEG, PNG. Maksimal 1MB per foto. 
+                        <span class="font-semibold">
+                            ({{ existingPhotos.length + newPhotos.length }}/10 foto)
+                        </span>
+                    </small>
                     <p v-if="formErrors.photos" class="text-red-500 text-sm">{{ formErrors.photos }}</p>
                 </div>
 
                 <!-- Preview Foto Existing (untuk edit) -->
                 <div v-if="existingPhotos.length > 0" class="flex flex-col gap-2">
-                    <label class="font-medium">Foto Saat Ini:</label>
+                    <label class="font-medium">Foto Saat Ini ({{ existingPhotos.length }}):</label>
                     <div class="grid grid-cols-5 gap-3">
                         <div v-for="(photo, index) in existingPhotos" :key="'existing-' + index" class="relative group">
                             <img :src="getPhotoUrl(photo)" :alt="'Asset Photo ' + (index + 1)" class="w-full h-32 object-cover rounded border border-gray-300" />
-                            <Button icon="pi pi-times" class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity" severity="danger" rounded size="small" @click="deleteExistingPhoto(photo, index)" v-tooltip="'Hapus foto'" />
+                            <Button 
+                                icon="pi pi-times" 
+                                class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity" 
+                                severity="danger" 
+                                rounded 
+                                size="small" 
+                                @click="deleteExistingPhoto(photo, index)" 
+                                v-tooltip="'Hapus foto'" 
+                            />
                         </div>
                     </div>
                 </div>
 
                 <!-- Preview Foto Baru -->
                 <div v-if="newPhotoPreviews.length > 0" class="flex flex-col gap-2">
-                    <label class="font-medium">Foto Baru yang Akan Diupload:</label>
+                    <label class="font-medium">Foto Baru yang Akan Diupload ({{ newPhotoPreviews.length }}):</label>
                     <div class="grid grid-cols-5 gap-3">
                         <div v-for="(preview, index) in newPhotoPreviews" :key="'new-' + index" class="relative group">
                             <img :src="preview" :alt="'New Photo ' + (index + 1)" class="w-full h-32 object-cover rounded border border-gray-300" />
-                            <Button icon="pi pi-times" class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity" severity="danger" rounded size="small" @click="removeNewPhoto(index)" v-tooltip="'Hapus foto'" />
+                            <Button 
+                                icon="pi pi-times" 
+                                class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity" 
+                                severity="danger" 
+                                rounded 
+                                size="small" 
+                                @click="removeNewPhoto(index)" 
+                                v-tooltip="'Hapus foto'" 
+                            />
                         </div>
                     </div>
                 </div>
@@ -170,7 +206,6 @@
 import apiClient from '@/axios';
 import Calendar from 'primevue/calendar';
 import Dropdown from 'primevue/dropdown';
-import FileUpload from 'primevue/fileupload';
 import InputNumber from 'primevue/inputnumber';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
@@ -191,6 +226,7 @@ const newPhotos = ref([]);
 const newPhotoPreviews = ref([]);
 const existingPhotos = ref([]);
 const deletedPhotos = ref([]);
+const fileInput = ref(null);
 
 // Daftar kode asset untuk validasi duplikat
 const existingCodes = ref([]);
@@ -220,20 +256,28 @@ const toast = useToast();
 const errorMessage = ref('');
 const originalCode = ref('');
 
-// Photo handling functions
+// Photo handling functions - FIXED VERSION
 const onPhotoSelect = (event) => {
-    const files = event.files;
+    const files = Array.from(event.target.files);
+    
+    if (files.length === 0) return;
+
     const totalPhotos = existingPhotos.value.length + newPhotos.value.length + files.length;
 
+    // Validasi total maksimal 10 foto
     if (totalPhotos > 10) {
         toast.add({
             severity: 'error',
             summary: 'Error!',
-            detail: `Maksimal 10 foto. Saat ini: ${existingPhotos.value.length + newPhotos.value.length}, mencoba tambah: ${files.length}`,
-            life: 3000
+            detail: `Maksimal 10 foto. Saat ini ada ${existingPhotos.value.length + newPhotos.value.length} foto, tidak bisa menambah ${files.length} foto lagi.`,
+            life: 4000
         });
+        // Reset file input
+        event.target.value = '';
         return;
     }
+
+    let hasError = false;
 
     files.forEach((file) => {
         // Check file size (max 1MB)
@@ -244,6 +288,19 @@ const onPhotoSelect = (event) => {
                 detail: `File ${file.name} terlalu besar. Maksimal 1MB per foto.`,
                 life: 3000
             });
+            hasError = true;
+            return;
+        }
+
+        // Check file type
+        if (!['image/jpeg', 'image/jpg', 'image/png'].includes(file.type)) {
+            toast.add({
+                severity: 'error',
+                summary: 'Error!',
+                detail: `File ${file.name} bukan format gambar yang didukung.`,
+                life: 3000
+            });
+            hasError = true;
             return;
         }
 
@@ -256,11 +313,29 @@ const onPhotoSelect = (event) => {
         };
         reader.readAsDataURL(file);
     });
+
+    event.target.value = '';
+
+    if (!hasError && files.length > 0) {
+        toast.add({
+            severity: 'success',
+            summary: 'Berhasil!',
+            detail: `${files.length} foto berhasil ditambahkan`,
+            life: 2000
+        });
+    }
 };
 
 const removeNewPhoto = (index) => {
     newPhotos.value.splice(index, 1);
     newPhotoPreviews.value.splice(index, 1);
+    
+    toast.add({
+        severity: 'info',
+        summary: 'Info',
+        detail: 'Foto dihapus dari daftar upload',
+        life: 2000
+    });
 };
 
 const deleteExistingPhoto = (photoPath, index) => {
@@ -275,16 +350,9 @@ const deleteExistingPhoto = (photoPath, index) => {
 };
 
 const getPhotoUrl = (path) => {
-    // Get base URL - adjust based on your axios config
     const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-
-    // Remove /api if present at the end
     const cleanBaseUrl = baseUrl.replace(/\/api\/?$/, '');
-
-    const finalUrl = `${cleanBaseUrl}/storage/${path}`;
-    console.log('Photo URL:', finalUrl); // Debug
-
-    return finalUrl;
+    return `${cleanBaseUrl}/storage/${path}`;
 };
 
 /* =======================
@@ -583,5 +651,9 @@ onMounted(() => {
     .grid-cols-5 {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+}
+
+.hidden {
+    display: none;
 }
 </style>
