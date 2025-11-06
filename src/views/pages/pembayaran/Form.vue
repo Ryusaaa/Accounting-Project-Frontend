@@ -126,6 +126,7 @@
                         <div v-if="filePreview" class="w-full border border-gray-200 dark:border-gray-600 rounded-lg p-4">
                             <div class="flex items-center justify-between mb-4">
                                 <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Preview:</span>
+                                <Button icon="pi pi-times" severity="danger" text rounded @click="removePreview" size="small" title="Hapus file" />
                             </div>
 
                             <!-- Image Preview - Full Width -->
@@ -141,10 +142,17 @@
 
                             <!-- PDF Preview - Full Width -->
                             <div v-else-if="filePreview.type === 'pdf'" class="w-full">
-                                <div class="flex flex-col items-center p-6 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                                    <i class="pi pi-file-pdf text-6xl text-red-500 mb-4"></i>
-                                    <p class="text-lg text-gray-700 dark:text-gray-300 font-medium mb-2">{{ filePreview.name }}</p>
+                                <!-- PDF Iframe Preview -->
+                                <div class="mb-3 border border-gray-300 dark:border-gray-600 rounded-lg overflow-hidden">
+                                    <iframe :src="filePreview.url" class="w-full h-[500px]" title="PDF Preview" />
+                                </div>
+                                <div class="text-center">
+                                    <div class="flex justify-center items-center gap-2 mb-2">
+                                        <i class="pi pi-file-pdf text-2xl text-red-500"></i>
+                                        <p class="text-lg text-gray-700 dark:text-gray-300 font-medium">{{ filePreview.name }}</p>
+                                    </div>
                                     <p class="text-sm text-gray-500 dark:text-gray-400">File PDF siap diupload</p>
+                                    <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Size: {{ formatFileSize(filePreview.size) }}</p>
                                 </div>
                             </div>
                         </div>
@@ -500,13 +508,22 @@ const remainingAmount = computed(() => {
     return totalInvoiceAmount.value - currentPaidAmount.value;
 });
 
-// === File Upload Functions ===
+// Add helper function for file size formatting
+const formatFileSize = (bytes) => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+};
+
+// Update handleFileUpload function to support PDF
 const handleFileUpload = (event) => {
     const file = event.files[0];
     if (!file) return;
 
     // Clean up previous preview
-    if (filePreview.value && filePreview.value.type === 'image' && filePreview.value.url) {
+    if (filePreview.value && filePreview.value.url) {
         URL.revokeObjectURL(filePreview.value.url);
     }
 
@@ -527,9 +544,11 @@ const handleFileUpload = (event) => {
         };
         reader.readAsDataURL(file);
     } else if (file.type === 'application/pdf') {
-        // Preview for PDF
+        // Preview for PDF using URL.createObjectURL
+        const url = URL.createObjectURL(file);
         filePreview.value = {
             type: 'pdf',
+            url: url,
             name: file.name,
             size: file.size
         };
@@ -538,7 +557,7 @@ const handleFileUpload = (event) => {
 
 const removePreview = () => {
     // Clean up object URL if it exists
-    if (filePreview.value && filePreview.value.type === 'image' && filePreview.value.url) {
+    if (filePreview.value && filePreview.value.url) {
         URL.revokeObjectURL(filePreview.value.url);
     }
 
@@ -546,6 +565,7 @@ const removePreview = () => {
     uploadedFile.value = null;
     formData.value.bukti_pembayaran = null;
 };
+
 
 // === Modal Invoice Functions ===
 const onInvoiceRowsPerPageChange = () => {

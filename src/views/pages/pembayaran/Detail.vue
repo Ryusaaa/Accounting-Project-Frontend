@@ -52,6 +52,7 @@
                 </div>
 
                 <!-- Bukti Pembayaran Card -->
+                <!-- Bukti Pembayaran Card -->
                 <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                     <h2 class="text-lg font-medium text-gray-900 mb-6 pb-2 border-b border-gray-100">Bukti Pembayaran</h2>
 
@@ -61,10 +62,10 @@
                             <div class="bg-gray-50 p-4 rounded-md border border-gray-200">
                                 <div class="flex items-center justify-between">
                                     <div class="flex items-center space-x-3">
-                                        <i class="pi pi-file text-2xl text-gray-400"></i>
+                                        <i :class="getFileIcon(data.bukti_pembayaran)" class="text-2xl text-gray-400"></i>
                                         <div>
                                             <p class="text-sm font-medium text-gray-900">{{ getFileName(data.bukti_pembayaran) }}</p>
-                                            <p class="text-xs text-gray-500">Bukti pembayaran yang diupload</p>
+                                            <p class="text-xs text-gray-500">{{ getFileType(data.bukti_pembayaran) }}</p>
                                         </div>
                                     </div>
                                     <div class="flex space-x-2">
@@ -74,7 +75,7 @@
                             </div>
                         </div>
 
-                        <!-- Image Preview Section with Slide Animation -->
+                        <!-- Image/PDF Preview Section with Slide Animation -->
                         <Transition
                             name="slide-down"
                             enter-active-class="transition-all duration-500 ease-out"
@@ -89,7 +90,9 @@
                                     <div class="flex justify-between items-center mb-3">
                                         <h3 class="text-sm font-medium text-gray-700">Preview Bukti Pembayaran</h3>
                                     </div>
-                                    <div class="flex justify-center bg-white rounded-lg p-4 shadow-inner">
+
+                                    <!-- Image Preview -->
+                                    <div v-if="isImageFile(data.bukti_pembayaran)" class="flex justify-center bg-white rounded-lg p-4 shadow-inner">
                                         <img
                                             :src="selectedImage"
                                             :alt="'Bukti pembayaran ' + data?.no_transaksi"
@@ -98,6 +101,12 @@
                                             @load="imageLoaded = true"
                                         />
                                     </div>
+
+                                    <!-- PDF Preview -->
+                                    <div v-else-if="isPdfFile(data.bukti_pembayaran)" class="bg-white rounded-lg shadow-inner">
+                                        <iframe :src="selectedImage" class="w-full h-[600px] rounded-lg border-0" @error="imageError = true" @load="imageLoaded = true" />
+                                    </div>
+
                                     <div class="mt-3 text-center">
                                         <p class="text-xs text-gray-500">{{ getFileName(data.bukti_pembayaran) }}</p>
                                     </div>
@@ -105,16 +114,16 @@
                             </div>
                         </Transition>
 
-                        <!-- Loading state for image -->
+                        <!-- Loading state -->
                         <div v-if="showPreview && !selectedImage && !imageError" class="mt-4 text-center py-8">
                             <i class="pi pi-spin pi-spinner text-2xl text-gray-400 mb-2"></i>
                             <p class="text-sm text-gray-500">Memuat preview...</p>
                         </div>
 
-                        <!-- Error state for image -->
+                        <!-- Error state -->
                         <div v-if="showPreview && imageError" class="mt-4 text-center py-8 bg-red-50 rounded-lg border border-red-200">
                             <i class="pi pi-exclamation-triangle text-2xl text-red-400 mb-2"></i>
-                            <p class="text-sm text-red-600">Gagal memuat preview gambar</p>
+                            <p class="text-sm text-red-600">Gagal memuat preview file</p>
                         </div>
                     </div>
 
@@ -463,6 +472,52 @@ const handleDelete = async () => {
         showDeleteDialog.value = false;
     }
 };
+
+// Add new helper functions
+const getFileIcon = (filePath) => {
+    if (!filePath) return 'pi pi-file';
+    const ext = filePath.split('.').pop().toLowerCase();
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
+        return 'pi pi-image';
+    } else if (ext === 'pdf') {
+        return 'pi pi-file-pdf';
+    }
+    return 'pi pi-file';
+};
+
+const getFileType = (filePath) => {
+    if (!filePath) return '';
+    const ext = filePath.split('.').pop().toLowerCase();
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
+        return 'Gambar';
+    } else if (ext === 'pdf') {
+        return 'Dokumen PDF';
+    }
+    return 'File';
+};
+
+const isImageFile = (filePath) => {
+    if (!filePath) return false;
+    const ext = filePath.split('.').pop().toLowerCase();
+    return ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext);
+};
+
+const isPdfFile = (filePath) => {
+    if (!filePath) return false;
+    const ext = filePath.split('.').pop().toLowerCase();
+    return ext === 'pdf';
+};
+
+// Update the watch to automatically show preview
+watch(
+    () => data.value?.id,
+    async (newId) => {
+        if (newId && data.value.bukti_pembayaran) {
+            selectedImage.value = await getFileUrl(newId);
+            showPreview.value = true;
+        }
+    }
+);
 
 const loadData = async () => {
     if (!id) return;
