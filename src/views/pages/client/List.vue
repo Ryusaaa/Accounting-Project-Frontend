@@ -24,8 +24,8 @@ const toast = useToast();
 const router = useRouter();
 const client = ref({});
 const deleteClientDialog = ref(false);
-const sortField = ref('');
-const sortOrder = ref(0);
+const sortField = ref('name');  // ← DEFAULT SORT
+const sortOrder = ref(1);       // ← DEFAULT ASCENDING
 
 const updateClientStatus = async (clientId, newStatus) => {
     updatingStatus.value[clientId] = true;
@@ -73,20 +73,12 @@ const getData = async () => {
             per_page: pagination.value.rows
         };
 
-        // Add sorting parameters - simplified and standardized
+        // Add sorting parameters
         if (sortField.value && sortOrder.value !== 0) {
             params.sort_by = sortField.value;
             params.sort_direction = sortOrder.value === 1 ? 'asc' : 'desc';
-
-            console.log('Sorting params:', {
-                sort_by: params.sort_by,
-                sort_direction: params.sort_direction,
-                sortField: sortField.value,
-                sortOrder: sortOrder.value
-            });
         }
 
-        console.log('API Request URL:', '/clients');
         console.log('API Request Params:', params);
 
         const response = await apiClient.get('/clients', { params });
@@ -97,16 +89,16 @@ const getData = async () => {
             let items = [];
             let total = 0;
 
-            // Handle different response structures
+            // Handle paginated response
             if (response.data.data && Array.isArray(response.data.data)) {
                 items = response.data.data;
-                total = response.data.total || response.data.meta?.total || items.length;
+                total = response.data.total || 0;
             } else if (Array.isArray(response.data)) {
                 items = response.data;
                 total = items.length;
             }
 
-            // Map the data to consistent structure and filter out void status
+            // Map and filter data
             const mappedData = items
                 .map((item) => ({
                     id: item.id,
@@ -116,38 +108,17 @@ const getData = async () => {
                     company: item.perusahaan || item.company || '',
                     domisili: item.domisili || '',
                     kategori: item.category || item.kategori || '',
+                    npwp: item.npwp || '',      // ← TAMBAHAN
+                    nik: item.nik || '',        // ← TAMBAHAN
                     status: item.status || 'active'
                 }))
                 .filter((item) => item.status !== 'void');
 
-            // Update total count to reflect filtered data
-            total = mappedData.length;
-
-            // Only apply client-side sorting if server doesn't handle it
-            // Check if data comes pre-sorted from server
-            let finalData = mappedData;
-
-            // If server doesn't handle sorting or returns unsorted data, apply client-side sorting
-            if (sortField.value && sortOrder.value !== 0) {
-                const isServerSorted = checkIfServerSorted(mappedData);
-
-                if (!isServerSorted) {
-                    console.log('Applying client-side sorting');
-                    finalData = sortData(mappedData, sortField.value, sortOrder.value);
-                } else {
-                    console.log('Using server-side sorted data');
-                }
-            }
-
-            clientData.value = finalData;
+            clientData.value = mappedData;
             clientTotal.value = total;
 
-            if (Array.isArray(finalData)) {
-                console.log(
-                    'Final data status check:',
-                    finalData.map((item) => ({ name: item.name, status: item.status }))
-                );
-            }
+            console.log('Mapped data count:', mappedData.length);
+            console.log('Total from API:', total);
         } else {
             clientData.value = [];
             clientTotal.value = 0;
@@ -167,71 +138,15 @@ const getData = async () => {
     }
 };
 
-// Helper function to check if data is already sorted by server
-const checkIfServerSorted = (data) => {
-    if (data.length < 2) return true;
-
-    // Simple check: if first few items are in correct order, assume server sorted
-    const field = sortField.value;
-    const order = sortOrder.value;
-
-    for (let i = 0; i < Math.min(3, data.length - 1); i++) {
-        const current = (data[i][field] || '').toString().toLowerCase();
-        const next = (data[i + 1][field] || '').toString().toLowerCase();
-
-        if (order === 1) {
-            // ascending
-            if (current > next) return false;
-        } else {
-            // descending
-            if (current < next) return false;
-        }
-    }
-    return true;
-};
-
-// Improved client-side sorting function
-const sortData = (data, field, order) => {
-    return [...data].sort((a, b) => {
-        let aVal = a[field];
-        let bVal = b[field];
-
-        // Handle null/undefined values
-        if (aVal == null) aVal = '';
-        if (bVal == null) bVal = '';
-
-        // Convert to string for comparison
-        aVal = aVal.toString().toLowerCase();
-        bVal = bVal.toString().toLowerCase();
-
-        // Handle numeric values
-        const aNum = parseFloat(aVal);
-        const bNum = parseFloat(bVal);
-
-        if (!isNaN(aNum) && !isNaN(bNum)) {
-            return order === 1 ? aNum - bNum : bNum - aNum;
-        }
-
-        // String comparison
-        if (order === 1) {
-            return aVal.localeCompare(bVal, 'id', { numeric: true, sensitivity: 'base' });
-        } else {
-            return bVal.localeCompare(aVal, 'id', { numeric: true, sensitivity: 'base' });
-        }
-    });
-};
-
 const onSort = (event) => {
     console.log('Sort event received:', event);
-
-    // Update sort parameters
+    
     sortField.value = event.sortField || '';
     sortOrder.value = event.sortOrder || 0;
-
+    
     // Reset to first page when sorting
     pagination.value.page = 1;
-
-    // Fetch data with new sort parameters
+    
     getData();
 };
 
@@ -339,7 +254,7 @@ onMounted(() => {
                                 <InputIcon>
                                     <i class="pi pi-search" />
                                 </InputIcon>
-                                <InputText v-model="filters" placeholder="Cari nama/perusahaan client..." class="w-full md:w-auto" />
+                                <InputText v-model="filters" placeholder="Cari nama/perusahaan/NPWP/NIK..." class="w-full md:w-auto" />
                             </IconField>
                         </div>
                     </div>
@@ -399,6 +314,21 @@ onMounted(() => {
                 <Column field="kategori" header="Kategori" sortable style="min-width: 10rem">
                     <template #body="slotProps">
                         <span :title="slotProps.data.kategori">{{ slotProps.data.kategori || '-' }}</span>
+                    </template>
+                </Column>
+
+                <!-- KOLOM BARU: NPWP/NIK -->
+                <Column field="npwp" header="NPWP/NIK" sortable style="min-width: 12rem">
+                    <template #body="slotProps">
+                        <div class="flex flex-col gap-1">
+                            <span v-if="slotProps.data.npwp" class="text-sm">
+                                <strong>NPWP:</strong> {{ slotProps.data.npwp }}
+                            </span>
+                            <span v-if="slotProps.data.nik" class="text-sm">
+                                <strong>NIK:</strong> {{ slotProps.data.nik }}
+                            </span>
+                            <span v-if="!slotProps.data.npwp && !slotProps.data.nik" class="text-gray-400">-</span>
+                        </div>
                     </template>
                 </Column>
 
@@ -484,7 +414,6 @@ onMounted(() => {
 </template>
 
 <style scoped>
-/* Enhanced button animations */
 button:not(:disabled):hover {
     transform: translateY(-1px);
 }
@@ -493,7 +422,6 @@ button:not(:disabled):active {
     transform: translateY(0);
 }
 
-/* Custom shadow effects */
 .shadow-green-200 {
     --tw-shadow: 0 10px 15px -3px rgba(34, 197, 94, 0.2), 0 4px 6px -2px rgba(34, 197, 94, 0.1);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);

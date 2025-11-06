@@ -79,7 +79,47 @@
                     </div>
                 </div>
 
-                <!-- Row 4: Status -->
+                <!-- Row 4: NPWP and NIK (BARU) -->
+                <div class="flex gap-6">
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="npwp">NPWP <small class="text-gray-500">(Opsional)</small></label>
+                        <InputText 
+                            id="npwp" 
+                            v-model="form.npwp" 
+                            placeholder="NPWP (Opsional)"
+                            maxlength="20"
+                        />
+                        <p v-if="formErrors.npwp" class="text-red-500 text-sm">{{ formErrors.npwp }}</p>
+                    </div>
+
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="nik">NIK <small class="text-gray-500">(Opsional)</small></label>
+                        <InputText 
+                            id="nik" 
+                            v-model="form.nik" 
+                            placeholder="NIK (Opsional)"
+                            maxlength="20"
+                            @keypress="
+                                (e) => {
+                                    if (!/[0-9]/.test(e.key)) {
+                                        e.preventDefault();
+                                    }
+                                }
+                            "
+                            @paste.prevent="
+                                (e) => {
+                                    const pastedData = e.clipboardData.getData('text');
+                                    if (/^\d+$/.test(pastedData)) {
+                                        form.nik = pastedData;
+                                    }
+                                }
+                            "
+                        />
+                        <p v-if="formErrors.nik" class="text-red-500 text-sm">{{ formErrors.nik }}</p>
+                    </div>
+                </div>
+
+                <!-- Row 5: Status -->
                 <div class="flex gap-6">
                     <div class="flex flex-col gap-2 w-1/2">
                         <label for="status" class="required">Status</label>
@@ -117,6 +157,8 @@ const form = ref({
     company: '',
     domisili: '',
     kategori: '',
+    npwp: '',    // ← TAMBAHAN
+    nik: '',     // ← TAMBAHAN
     status: true
 });
 const formErrors = ref({});
@@ -127,15 +169,16 @@ const processing = ref(false);
 const toast = useToast();
 const errorMessage = ref('');
 
-// ← UPDATE VALIDATION SCHEMA
 const getSchema = () =>
     yup.object({
-        pic: yup.string().nullable(),  // ← TIDAK WAJIB
+        pic: yup.string().nullable(),
         name: yup.string().required('Nama harus di isi'),
         phone: yup.string().required('No HP harus di isi'),
-        company: yup.string().nullable(),  // ← TIDAK WAJIB
+        company: yup.string().nullable(),
         domisili: yup.string().required('Domisili harus di isi'),
-        kategori: yup.string().nullable()  // ← TIDAK WAJIB
+        kategori: yup.string().nullable(),
+        npwp: yup.string().nullable(),    // ← TAMBAHAN
+        nik: yup.string().nullable()      // ← TAMBAHAN
     });
 
 const validateForm = async () => {
@@ -150,7 +193,6 @@ const validateForm = async () => {
         });
         formErrors.value = errors;
         
-        // Show toast for required fields only
         const requiredErrors = err.inner.filter(e => e.message.includes('harus'));
         requiredErrors.forEach((error) => {
             toast.add({
@@ -175,14 +217,15 @@ const handleSubmit = async () => {
             return;
         }
         
-        // Mapping field agar sesuai backend
         const payload = {
             name: form.value.name,
-            pic_name: form.value.pic || null,  // ← KIRIM null jika kosong
+            pic_name: form.value.pic || null,
             pic_phone: form.value.phone,
-            perusahaan: form.value.company || null,  // ← KIRIM null jika kosong
+            perusahaan: form.value.company || null,
             domisili: form.value.domisili,
-            category: form.value.kategori || null,  // ← KIRIM null jika kosong
+            category: form.value.kategori || null,
+            npwp: form.value.npwp || null,      // ← TAMBAHAN
+            nik: form.value.nik || null,        // ← TAMBAHAN
             status: form.value.status ? 'active' : 'inactive'
         };
         
@@ -236,6 +279,8 @@ const loadClient = async () => {
             form.value.company = data.perusahaan || '';
             form.value.domisili = data.domisili || '';
             form.value.kategori = data.category || '';
+            form.value.npwp = data.npwp || '';      // ← TAMBAHAN
+            form.value.nik = data.nik || '';        // ← TAMBAHAN
             form.value.status = data.status === 'active';
         }
     } catch (error) {
