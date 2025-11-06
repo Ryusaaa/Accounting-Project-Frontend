@@ -106,8 +106,29 @@
                                 v-if="hasPermission('invoice.release') && slotProps.data.is_active && slotProps.data.status === 'draft'"
                             />
 
-                            <!-- Tombol Export PDF - hanya untuk yang berstatus PAID -->
-                            <Button icon="pi pi-file-pdf" outlined rounded severity="secondary" size="small" title="Export PDF" @click="exportPDF(slotProps.data.id)" v-if="hasPermission('invoice.print') && slotProps.data.status === 'paid'" />
+                            <!-- Tombol Export PDF Draft - untuk draft, buka di tab baru -->
+                            <Button 
+                                icon="pi pi-file-pdf" 
+                                outlined 
+                                rounded 
+                                severity="secondary" 
+                                size="small" 
+                                title="Export PDF Draft" 
+                                @click="exportPDF(slotProps.data.id)" 
+                                v-if="hasPermission('invoice.print') && slotProps.data.status === 'draft'" 
+                            />
+
+                            <!-- Tombol Preview PDF Bertanda Tangan - untuk yang sudah release -->
+                            <Button
+                                v-if="hasPermission('invoice.detail') && slotProps.data.status !== 'draft' && slotProps.data.status !== 'void'"
+                                icon="pi pi-file-pdf"
+                                outlined
+                                rounded
+                                severity="warning"
+                                size="small"
+                                title="Preview PDF Bertanda Tangan"
+                                @click="previewSignedPdf(slotProps.data.id)"
+                            />
 
                             <!-- Tombol Delete - hanya untuk draft dan unpaid -->
                             <Button
@@ -455,6 +476,53 @@ const onSignedPdfChange = (event) => {
     }
 
     signedPdfFile.value = file;
+};
+
+const previewSignedPdf = async (id) => {
+    try {
+        loading.value = true;
+
+        const response = await axios.get(`/invoices/${id}/export-pdf`, {
+            responseType: 'blob'
+        });
+
+        // Create blob URL and open in new window
+        const blob = new Blob([response.data], { type: 'application/pdf' });
+        const url = window.URL.createObjectURL(blob);
+        
+        // Open in new window for preview
+        window.open(url, '_blank');
+
+        // Optional: cleanup after some delay
+        setTimeout(() => {
+            window.URL.revokeObjectURL(url);
+        }, 100);
+
+        toast.add({
+            severity: 'success',
+            summary: 'Berhasil',
+            detail: 'PDF bertanda tangan dibuka di tab baru',
+            life: 2000
+        });
+    } catch (error) {
+        console.error('Error previewing signed PDF:', error);
+
+        let errorMsg = 'Gagal membuka PDF';
+        if (error.response?.data?.message) {
+            errorMsg = error.response.data.message;
+        } else if (error.response?.status === 404) {
+            errorMsg = 'File tidak ditemukan';
+        }
+
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: errorMsg,
+            life: 3000
+        });
+    } finally {
+        loading.value = false;
+    }
 };
 
 const removeSignedPdf = () => {

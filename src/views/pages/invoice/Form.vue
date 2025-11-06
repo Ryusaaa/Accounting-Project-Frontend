@@ -164,7 +164,7 @@
                                     <Dropdown v-model="item.jenis_produk_id" :options="jenisProdukList" optionLabel="nama" optionValue="id" placeholder="Pilih Jenis" class="w-full" @change="(e) => handleJenisProdukChange(e.value, idx)" />
                                 </div>
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
-                                    <InputText v-model="item.modul" placeholder="Modul" class="w-full" :readonly="!!form.penawaran_number" />
+                                    <Textarea v-model="item.modul" placeholder="Modul" class="w-full" rows="2" :readonly="!!form.penawaran_number" />
                                 </div>
                                 <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600">
                                     <InputNumber v-model="item.qty" placeholder="Qty" class="w-full" :min="1" mode="decimal" :readonly="!!form.penawaran_number" />

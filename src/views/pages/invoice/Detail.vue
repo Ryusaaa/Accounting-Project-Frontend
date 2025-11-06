@@ -167,6 +167,21 @@
                             <span class="text-gray-900 font-semibold text-lg">{{ formatCurrencyDecimal(data.subtotal) }}</span>
                         </div>
 
+                        <!-- Discount - hanya tampil jika ada diskon -->
+                        <div v-if="data.discount_amount && data.discount_amount > 0" class="flex justify-between items-center px-6 py-3 border-b border-gray-200 bg-yellow-50">
+                            <span class="text-gray-700 font-medium">
+                                Diskon
+                                <span v-if="data.discount_type === 'percentage'">({{ data.discount_value }}%)</span>
+                            </span>
+                            <span class="text-red-600 font-semibold text-lg">- {{ formatCurrencyDecimal(data.discount_amount) }}</span>
+                        </div>
+
+                        <!-- Subtotal After Discount -->
+                        <div v-if="data.discount_amount && data.discount_amount > 0" class="flex justify-between items-center px-6 py-3 border-b border-gray-200">
+                            <span class="text-gray-700 font-medium">Total Setelah Diskon</span>
+                            <span class="text-gray-900 font-semibold text-lg">{{ formatCurrencyDecimal(data.subtotal_after_discount) }}</span>
+                        </div>
+
                         <!-- PPN -->
                         <div class="flex justify-between items-center px-6 py-3 border-b border-gray-200">
                             <span class="text-gray-700 font-medium">PPN ({{ data.ppn_percent }}%)</span>
@@ -206,9 +221,25 @@
                         </div>
                         <!-- Right side - Back button -->
                         <div class="flex flex-col sm:flex-row gap-3">
-                            <Button type="button" icon="pi pi-file-pdf" label="Export PDF" severity="danger" @click="exportPDF(data.id)" :loading="exportLoading" />
+                            <!-- Export PDF - untuk draft tampil "Export PDF Draft", untuk released tampil "Preview PDF" -->
+                            <Button 
+                                v-if="data.status === 'draft'"
+                                type="button" 
+                                icon="pi pi-file-pdf" 
+                                label="Export PDF Draft" 
+                                severity="danger" 
+                                @click="exportPDF(data.id)" 
+                                :loading="exportLoading" 
+                            />
 
-                            <Button v-if="showDownloadButton" type="button" icon="pi pi-download" label="Download PDF Bertanda Tangan" severity="info" @click="downloadSignedPdf" />
+                            <Button 
+                                v-else
+                                type="button" 
+                                icon="pi pi-eye" 
+                                label="Preview PDF Bertanda Tangan" 
+                                severity="warning" 
+                                @click="previewSignedPdf" 
+                            />
 
                             <Button v-if="canEdit" type="button" icon="pi pi-pencil" label="Edit" severity="success" @click="router.push({ name: 'invoice_edit', params: { id: data.id } })" />
                         </div>
@@ -275,19 +306,57 @@ const getStatusSeverity = (status) => {
     }
 };
 
+
 const canEdit = computed(() => {
     if (!data.value) return false;
-    return data.value.status !== 'paid' && data.value.status !== 'void';
+    // Hanya bisa edit jika status draft
+    return data.value.status === 'draft';
 });
 
-const showDownloadButton = computed(() => {
-    if (!data.value) return false;
-    console.log('Check download button:', {
-        signed_pdf_path: data.value.signed_pdf_path,
-        status: data.value.status
-    }); // Debug log
-    return !!(data.value.signed_pdf_path && data.value.status !== 'draft');
-});
+const previewSignedPdf = async () => {
+    if (!data.value?.id) return;
+
+    try {
+        const response = await axios.get(`/invoices/${data.value.id}/export-pdf`, {
+            responseType: 'blob'
+        });
+
+        // Create blob URL and open in new window
+        const blob = new Blob([response.data], { type: 'application/pdf' });
+        const url = window.URL.createObjectURL(blob);
+        
+        // Open in new window for preview
+        window.open(url, '_blank');
+
+        // Cleanup after some delay
+        setTimeout(() => {
+            window.URL.revokeObjectURL(url);
+        }, 100);
+
+        toast.add({
+            severity: 'success',
+            summary: 'Berhasil',
+            detail: 'PDF bertanda tangan dibuka di tab baru',
+            life: 2000
+        });
+    } catch (error) {
+        console.error('Error previewing signed PDF:', error);
+
+        let errorMsg = 'Gagal membuka PDF';
+        if (error.response?.data?.message) {
+            errorMsg = error.response.data.message;
+        } else if (error.response?.status === 404) {
+            errorMsg = 'File tidak ditemukan';
+        }
+
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: errorMsg,
+            life: 3000
+        });
+    }
+};
 
 const formatQty = (qty) => {
     if (!qty) return '0';
@@ -372,33 +441,47 @@ const exportPDF = async (id) => {
         exportLoading.value = true;
         const response = await axios.get(`/invoices/${id}/export-pdf`, {
             responseType: 'blob',
-            timeout: 30000 // 30 seconds timeout for PDF generation
+            timeout: 30000
         });
 
-        // Create blob and download link
+        // Create blob
         const blob = new Blob([response.data], { type: 'application/pdf' });
         const fileURL = window.URL.createObjectURL(blob);
 
-        // Create sanitized filename using invoice number
-        const sanitizedFilename = data.value.no_invoice.replace(/[/\\:*?"<>|]/g, '-');
-
-        // Create and trigger download
-        const link = document.createElement('a');
-        link.href = fileURL;
-        link.download = `invoice-${sanitizedFilename}.pdf`;
-        document.body.appendChild(link);
-        link.click();
+        // Jika draft, download. Jika released, buka di tab baru
+        if (data.value.status === 'draft') {
+            // Download untuk draft
+            const sanitizedFilename = data.value.no_invoice.replace(/[/\\:*?"<>|]/g, '-');
+            const link = document.createElement('a');
+            link.href = fileURL;
+            link.download = `invoice-draft-${sanitizedFilename}.pdf`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            toast.add({
+                severity: 'success',
+                summary: 'Berhasil',
+                detail: 'PDF draft berhasil di-export',
+                life: 3000
+            });
+        } else {
+            // Preview untuk released (buka di tab baru)
+            window.open(fileURL, '_blank');
+            
+            toast.add({
+                severity: 'success',
+                summary: 'Berhasil',
+                detail: 'PDF bertanda tangan dibuka di tab baru',
+                life: 2000
+            });
+        }
 
         // Cleanup
-        document.body.removeChild(link);
-        window.URL.revokeObjectURL(fileURL);
+        setTimeout(() => {
+            window.URL.revokeObjectURL(fileURL);
+        }, 100);
 
-        toast.add({
-            severity: 'success',
-            summary: 'Berhasil',
-            detail: 'PDF berhasil di-export',
-            life: 3000
-        });
     } catch (error) {
         console.error('Error exporting PDF:', error);
         toast.add({
