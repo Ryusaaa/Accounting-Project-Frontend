@@ -408,6 +408,18 @@ const downloadPaymentProof = async (payment) => {
                     </template>
                 </Column>
 
+                <Column field="account" header="COA" sortable style="min-width: 12rem; white-space: nowrap">
+                    <template #body="slotProps">
+                        <div class="text-left">
+                            <div v-if="slotProps.data.account" class="flex flex-col">
+                                <span class="font-medium">{{ slotProps.data.account.name }}</span>
+                                <span class="text-xs text-gray-500 dark:text-gray-400">{{ slotProps.data.account.code }}</span>
+                            </div>
+                            <span v-else>-</span>
+                        </div>
+                    </template>
+                </Column>
+
                 <Column field="client" header="Customer" sortable style="min-width: 12rem; white-space: nowrap">
                     <template #body="slotProps">
                         <div class="text-left">

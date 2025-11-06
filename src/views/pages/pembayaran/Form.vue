@@ -71,41 +71,23 @@
                 </div>
 
                 <!-- Detail Invoice Card -->
-                <div v-if="selectedInvoice && !loading" class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-                    <h3 class="text-lg font-medium text-gray-800 dark:text-gray-200 mb-4 flex items-center">
-                        <i class="pi pi-info-circle mr-2"></i>
-                        Detail Invoice
-                    </h3>
-
-                    <div class="bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-700 dark:to-gray-600 border border-gray-200 dark:border-gray-600 rounded-lg overflow-hidden">
-                        <div class="grid grid-cols-3 gap-4 p-4 text-sm">
-                            <div class="text-center">
-                                <span class="font-medium text-gray-600 dark:text-gray-400">Total Invoice (Termin):</span>
-                                <div class="text-lg font-bold text-gray-800 dark:text-gray-200">{{ formatCurrency(totalTerminAmount) }}</div>
-                            </div>
-                            <div class="text-center">
-                                <span class="font-medium text-gray-600 dark:text-gray-400">Sudah Dibayar:</span>
-                                <div class="text-lg font-bold text-blue-600">
-                                    {{
-                                        formatCurrency(
-                                            selectedInvoice.total_paid ||
-                                                (selectedInvoice.pembayaran || []).filter((p) => p.invoice_id === selectedInvoice.id && p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_pembayaran) || 0), 0)
-                                        )
-                                    }}
-                                </div>
-                            </div>
-                            <div class="text-center">
-                                <span class="font-medium text-gray-600 dark:text-gray-400">Sisa Pembayaran:</span>
-                                <div class="text-lg font-bold text-red-600">
-                                    {{
-                                        formatCurrency(
-                                            selectedInvoice.remaining_payment ||
-                                                (selectedInvoice.grand_total || 0) -
-                                                    (selectedInvoice.pembayaran || []).filter((p) => p.invoice_id === selectedInvoice.id && p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_pembayaran) || 0), 0)
-                                        )
-                                    }}
-                                </div>
-                            </div>
+                <div class="grid grid-cols-3 gap-4 p-4 text-sm">
+                    <div class="text-center">
+                        <span class="font-medium text-gray-600 dark:text-gray-400">Total Invoice:</span>
+                        <div class="text-lg font-bold text-gray-800 dark:text-gray-200">
+                            {{ formatCurrency(totalInvoiceAmount) }}
+                        </div>
+                    </div>
+                    <div class="text-center">
+                        <span class="font-medium text-gray-600 dark:text-gray-400">Sudah Dibayar:</span>
+                        <div class="text-lg font-bold text-blue-600">
+                            {{ formatCurrency(paidAmount) }}
+                        </div>
+                    </div>
+                    <div class="text-center">
+                        <span class="font-medium text-gray-600 dark:text-gray-400">Sisa Pembayaran:</span>
+                        <div class="text-lg font-bold text-red-600">
+                            {{ formatCurrency(remainingAmount) }}
                         </div>
                     </div>
                 </div>
@@ -233,35 +215,15 @@
 
                 <Column field="grand_total" header="Total Invoice" :sortable="true" style="width: 120px; white-space: nowrap">
                     <template #body="slotProps">
-                        {{
-                            (() => {
-                                // Ambil grand_total dan termin
-                                const grandTotal = Number(slotProps.data.grand_total) || 0;
-                                let percent = 100;
-                                let termin = slotProps.data.termin;
-                                // Jika termin string (JSON), parse
-                                if (typeof termin === 'string') {
-                                    try {
-                                        termin = JSON.parse(termin);
-                                    } catch (e) {
-                                        termin = null;
-                                    }
-                                }
-                                if (termin && termin.persentase) {
-                                    percent = Number(termin.persentase) || 100;
-                                }
-                                // Hitung total per termin
-                                return formatCurrency((grandTotal * percent) / 100);
-                            })()
-                        }}
+                        {{ formatCurrency(slotProps.data.grand_total || 0) }}
                     </template>
                 </Column>
 
-                <Column field="termin" header="Termin" :sortable="true" style="width: 100px; white-space: nowrap">
+                <!-- <Column field="termin" header="Termin" :sortable="true" style="width: 100px; white-space: nowrap">
                     <template #body="slotProps">
                         {{ typeof slotProps.data.termin === 'string' ? JSON.parse(slotProps.data.termin).nama_termin : slotProps.data.termin?.nama_termin || '-' }}
                     </template>
-                </Column>
+                </Column> -->
 
                 <Column field="total_paid" header="Sudah Dibayar" style="width: 120px; white-space: nowrap">
                     <template #body="slotProps">
@@ -453,10 +415,15 @@ const totalTerminAmount = computed(() => {
     return (grandTotal * percent) / 100;
 });
 
-const paidTerminAmount = computed(() => {
+const paidAmount = computed(() => {
     if (!selectedInvoice.value || !selectedInvoice.value.pembayaran) return 0;
-    const validatedPayments = selectedInvoice.value.pembayaran.filter((pembayaran) => pembayaran.invoice_id === selectedInvoice.value.id && pembayaran.status === 'validated');
-    return validatedPayments.reduce((sum, pembayaran) => sum + (Number(pembayaran.jumlah_pembayaran) || 0), 0);
+
+    // Hitung HANYA pembayaran yang validated
+    const validatedPayments = selectedInvoice.value.pembayaran.filter((p) => p.invoice_id === selectedInvoice.value.id && p.status === 'validated');
+
+    return validatedPayments.reduce((sum, p) => {
+        return sum + (Number(p.jumlah_pembayaran) || 0);
+    }, 0);
 });
 
 const sisaTerminAmount = computed(() => {
@@ -491,7 +458,7 @@ const coaRowsPerPage = ref(5);
 // === Computed untuk perhitungan otomatis ===
 const totalInvoiceAmount = computed(() => {
     if (!selectedInvoice.value) return 0;
-    return selectedInvoice.value.grand_total || selectedInvoice.value.total_amount || 0;
+    return Number(selectedInvoice.value.grand_total) || 0;
 });
 
 const basePaidAmount = computed(() => {
@@ -500,12 +467,14 @@ const basePaidAmount = computed(() => {
     return validatedPayments.reduce((sum, pembayaran) => sum + (Number(pembayaran.jumlah_pembayaran) || 0), 0);
 });
 
-const currentPaidAmount = computed(() => {
-    return basePaidAmount.value + (formData.value.jumlah_pembayaran || 0);
-});
+// const currentPaidAmount = computed(() => {current
+//     return basePaidAmount.value + (formData.value.jumlah_pembayaran || 0);
+// });
 
 const remainingAmount = computed(() => {
-    return totalInvoiceAmount.value - currentPaidAmount.value;
+    const total = totalInvoiceAmount.value;
+    const paid = paidAmount.value;
+    return Math.max(total - paid, 0);
 });
 
 // Add helper function for file size formatting
@@ -514,7 +483,7 @@ const formatFileSize = (bytes) => {
     const k = 1024;
     const sizes = ['Bytes', 'KB', 'MB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+    return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
 };
 
 // Update handleFileUpload function to support PDF
@@ -566,7 +535,6 @@ const removePreview = () => {
     formData.value.bukti_pembayaran = null;
 };
 
-
 // === Modal Invoice Functions ===
 const onInvoiceRowsPerPageChange = () => {
     invoicePage.value = 0; // Reset to first page
@@ -583,8 +551,8 @@ const fetchInvoiceList = async (page = 0, search = '') => {
             per_page: invoiceRowsPerPage.value,
             sort: sortField.value,
             order: sortOrder.value === 1 ? 'asc' : 'desc',
-            with: ['pembayaran'],
-            status: 'unpaid'
+            with: ['pembayaran']
+            // status: 'unpaid'
         };
 
         console.log('Fetching invoices with params:', params);
@@ -676,31 +644,25 @@ const confirmInvoice = async () => {
     if (selectedInvoiceModal.value) {
         formData.value.invoice_id = selectedInvoiceModal.value.id;
         const clientName = selectedInvoiceModal.value.client_name || 'Unknown Client';
+        const grandTotal = Number(selectedInvoiceModal.value.grand_total) || 0;
 
-        // Set the payment amount to the remaining_payment from the invoice
-        formData.value.jumlah_pembayaran = Number(selectedInvoiceModal.value.remaining_payment) || 0;
+        // Pastikan pembayaran array ada
+        const pembayaranList = selectedInvoiceModal.value.pembayaran || [];
 
-        // Hitung total per termin
-        let grandTotal = Number(selectedInvoiceModal.value.grand_total) || 0;
-        let percent = 100;
-        let termin = selectedInvoiceModal.value.termin;
-        if (typeof termin === 'string') {
-            try {
-                termin = JSON.parse(termin);
-            } catch (e) {
-                termin = null;
-            }
-        }
-        if (termin && termin.persentase) {
-            percent = Number(termin.persentase) || 100;
-        }
-        const totalPerTermin = (grandTotal * percent) / 100;
+        // Hitung yang SUDAH validated
+        const paidSoFar = pembayaranList.filter((p) => p.invoice_id === selectedInvoiceModal.value.id && p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_pembayaran) || 0), 0);
 
-        invoiceName.value = `${selectedInvoiceModal.value.no_invoice} - ${clientName} (${formatCurrency(totalPerTermin)})`;
+        const remaining = Math.max(grandTotal - paidSoFar, 0);
+
+        // Set sisa sebagai default jumlah pembayaran
+        formData.value.jumlah_pembayaran = remaining;
+
+        invoiceName.value = `${selectedInvoiceModal.value.no_invoice} - ${clientName} (${formatCurrency(grandTotal)})`;
 
         showInvoiceModal.value = false;
         selectedInvoiceModal.value = null;
 
+        // Load detail invoice dengan pembayaran
         await onInvoiceChange();
     }
 };
@@ -719,44 +681,32 @@ const onInvoiceChange = async () => {
     }
 
     try {
-        const [invoiceResponse, pembayaranResponse] = await Promise.all([
-            apiClient.get(`/invoices/${formData.value.invoice_id}`),
-            apiClient.get('/pembayaran', {
-                params: {
-                    invoice_id: formData.value.invoice_id,
-                    status: 'validated',
-                    per_page: 100
-                }
-            })
-        ]);
+        // Fetch invoice dengan parameter 'with' untuk eager load pembayaran
+        const invoiceResponse = await apiClient.get(`/invoices/${formData.value.invoice_id}`, { params: { with: ['pembayaran'] } });
 
         const invoice = invoiceResponse.data.data || invoiceResponse.data;
-        const pembayaranList = pembayaranResponse.data.data || [];
 
-        const paidAmount = pembayaranList
-            .filter((pembayaran) => pembayaran.invoice_id === formData.value.invoice_id && pembayaran.status === 'validated')
-            .reduce((sum, pembayaran) => {
-                const amount = Number(pembayaran.jumlah_pembayaran);
-                if (isNaN(amount)) {
-                    console.warn('Invalid payment amount:', pembayaran.jumlah_pembayaran);
-                    return sum;
+        // Pastikan pembayaran ter-load
+        if (!invoice.pembayaran) {
+            // Fetch manual jika tidak ada
+            const pembayaranResponse = await apiClient.get('/pembayaran', {
+                params: {
+                    invoice_id: formData.value.invoice_id,
+                    per_page: 100
                 }
-                return sum + amount;
-            }, 0);
+            });
+            invoice.pembayaran = pembayaranResponse.data.data || [];
+        }
 
-        const totalAmount = invoice.grand_total || invoice.total_amount || 0;
-        const remaining = totalAmount - paidAmount;
+        selectedInvoice.value = invoice;
 
-        selectedInvoice.value = {
-            ...invoice,
-            total_paid: paidAmount,
-            total_amount: totalAmount
-        };
-
-        // We don't need to set jumlah_pembayaran here since it's already set in confirmInvoice
-        // if (!isEdit.value) {
-        //     formData.value.jumlah_pembayaran = remaining;
-        // }
+        // Log untuk debugging
+        console.log('Invoice loaded:', {
+            id: invoice.id,
+            grand_total: invoice.grand_total,
+            pembayaran_count: invoice.pembayaran?.length || 0,
+            pembayaran: invoice.pembayaran
+        });
     } catch (error) {
         console.error('Error fetching invoice details:', error);
         toast.add({
@@ -897,52 +847,15 @@ const submitForm = async () => {
 
         // Validasi tanggal pembayaran
         if (selectedInvoice.value) {
-            const paymentDate = new Date(formData.value.tanggal_pembayaran);
-            const invoiceDate = new Date(selectedInvoice.value.tanggal_terbit);
-            const dueDate = selectedInvoice.value.jatuh_tempo_date ? new Date(selectedInvoice.value.jatuh_tempo_date) : null;
+            const grandTotal = Number(selectedInvoice.value.grand_total) || 0;
+            const paidSoFar = (selectedInvoice.value.pembayaran || []).filter((p) => p.invoice_id === selectedInvoice.value.id && p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_pembayaran) || 0), 0);
+            const remaining = Math.max(grandTotal - paidSoFar, 0);
 
-            if (paymentDate < invoiceDate) {
-                errors.push('Tanggal pembayaran tidak boleh lebih awal dari tanggal terbit invoice');
-            }
-            if (dueDate && paymentDate > dueDate) {
-                errors.push('Tanggal pembayaran tidak boleh melewati tanggal jatuh tempo');
-            }
-        }
-
-        // Jika ada error, tampilkan semua toast dan hentikan submit
-        if (errors.length > 0) {
-            errors.forEach((msg) => {
-                toast.add({ severity: 'warn', summary: 'Peringatan', detail: msg, life: 3000 });
-            });
-            submitting.value = false;
-            return;
-        }
-
-        // Validasi jumlah pembayaran tidak boleh melebihi sisa pembayaran PER TERMIN
-        if (selectedInvoice.value) {
-            // Hitung total termin dan pembayaran valid per termin
-            let grandTotal = Number(selectedInvoice.value.grand_total) || 0;
-            let percent = 100;
-            let termin = selectedInvoice.value.termin;
-            if (typeof termin === 'string') {
-                try {
-                    termin = JSON.parse(termin);
-                } catch (e) {
-                    termin = null;
-                }
-            }
-            if (termin && termin.persentase) {
-                percent = Number(termin.persentase) || 100;
-            }
-            const totalPerTermin = (grandTotal * percent) / 100;
-            // Sudah dibayar untuk termin ini
-            const paidPerTermin = (selectedInvoice.value.pembayaran || []).filter((p) => p.invoice_id === selectedInvoice.value.id && p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_pembayaran) || 0), 0);
-            const sisaPerTermin = Math.max(totalPerTermin - paidPerTermin, 0);
-            if (formData.value.jumlah_pembayaran > sisaPerTermin) {
+            if (formData.value.jumlah_pembayaran > remaining) {
                 toast.add({
                     severity: 'warn',
                     summary: 'Peringatan',
-                    detail: `Jumlah pembayaran tidak boleh melebihi sisa pembayaran (${formatCurrency(sisaPerTermin)})`,
+                    detail: `Jumlah pembayaran tidak boleh melebihi sisa pembayaran (${formatCurrency(remaining)})`,
                     life: 4000
                 });
                 submitting.value = false;

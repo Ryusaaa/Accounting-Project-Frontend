@@ -31,6 +31,17 @@
                         </div>
 
                         <div class="space-y-2">
+                            <label class="text-sm font-medium text-gray-600">COA</label>
+                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">
+                                <div v-if="data.account" class="flex flex-col">
+                                    <span class="font-medium">{{ data.account.name }}</span>
+                                    <span class="text-xs text-gray-500">{{ data.account.code }}</span>
+                                </div>
+                                <span v-else>-</span>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
                             <label class="text-sm font-medium text-gray-600">Tanggal Pembayaran</label>
                             <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ formatDate(data.tanggal_pembayaran) }}</div>
                         </div>
@@ -51,7 +62,6 @@
                     </div>
                 </div>
 
-                <!-- Bukti Pembayaran Card -->
                 <!-- Bukti Pembayaran Card -->
                 <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                     <h2 class="text-lg font-medium text-gray-900 mb-6 pb-2 border-b border-gray-100">Bukti Pembayaran</h2>
@@ -156,19 +166,14 @@
                         <div class="space-y-2">
                             <label class="text-sm font-medium text-gray-600">Sudah Dibayar</label>
                             <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">
-                                {{ formatCurrency(invoiceData.total_paid || (invoiceData.pembayaran || []).filter((p) => p.invoice_id === invoiceData.id && p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_pembayaran) || 0), 0)) }}
+                                {{ formatCurrency(validatedPaidAmount) }}
                             </div>
                         </div>
 
                         <div class="space-y-2">
                             <label class="text-sm font-medium text-gray-600">Sisa Pembayaran</label>
                             <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">
-                                {{
-                                    formatCurrency(
-                                        invoiceData.remaining_payment ||
-                                            (invoiceData.grand_total || 0) - (invoiceData.pembayaran || []).filter((p) => p.invoice_id === invoiceData.id && p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_pembayaran) || 0), 0)
-                                    )
-                                }}
+                                {{ formatCurrency(actualRemaining) }}
                             </div>
                         </div>
 
@@ -528,8 +533,23 @@ const loadData = async () => {
         // Load related invoice data if invoice_id exists
         if (data.value.invoice_id) {
             try {
-                const invoiceResponse = await axios.get(`/invoices/${data.value.invoice_id}`);
-                invoiceData.value = invoiceResponse.data;
+                // Load invoice dengan pembayaran
+                const invoiceResponse = await axios.get(`/invoices/${data.value.invoice_id}`, {
+                    params: { with: ['pembayaran'] }
+                });
+                invoiceData.value = invoiceResponse.data.data || invoiceResponse.data;
+
+                // Jika tidak ada field pembayaran, fetch manual
+                if (!invoiceData.value.pembayaran) {
+                    const pembayaranResponse = await axios.get('/pembayaran', {
+                        params: {
+                            invoice_id: data.value.invoice_id,
+                            status: 'validated',
+                            per_page: 100
+                        }
+                    });
+                    invoiceData.value.pembayaran = pembayaranResponse.data.data || [];
+                }
             } catch (invoiceError) {
                 console.warn('Could not load invoice data:', invoiceError);
             }
@@ -539,6 +559,18 @@ const loadData = async () => {
         errorMessage.value = 'Gagal memuat data pembayaran';
     }
 };
+
+const validatedPaidAmount = computed(() => {
+    if (!invoiceData.value || !invoiceData.value.pembayaran) return 0;
+
+    return invoiceData.value.pembayaran.filter((p) => p.invoice_id === invoiceData.value.id && p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_pembayaran) || 0), 0);
+});
+
+const actualRemaining = computed(() => {
+    if (!invoiceData.value) return 0;
+    const total = Number(invoiceData.value.grand_total) || 0;
+    return Math.max(total - validatedPaidAmount.value, 0);
+});
 
 onMounted(() => {
     loadData();
