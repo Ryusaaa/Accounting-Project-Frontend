@@ -166,7 +166,7 @@
 
                                 <!-- Unit -->
                                 <div class="col-span-2 flex items-center justify-center">
-                                    <span class="text-gray-600 font-medium">{{ job.satuan }}</span>
+                                    <span class="text-gray-600 font-medium">{{ formatCurrencyDecimal(job.satuan || 0) }}</span>
                                 </div>
 
                                 <!-- Total -->

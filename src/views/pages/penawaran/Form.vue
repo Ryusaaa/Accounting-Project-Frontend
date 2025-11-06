@@ -60,7 +60,7 @@ const form = ref({
     project_name: '',
     notes: '',
     tasks: [],
-    details: [{ modul: '', qty: 1, satuan: '', jenis_produk_id: null, total_manual: null }],
+    details: [{ modul: '', qty: 1, satuan: 0, jenis_produk_id: null, total_manual: null }],
     discount_type: null,
     discount_value: 0,
     ppn_percent: 11,
@@ -105,8 +105,14 @@ function clientNameSort(a, b) {
 =========================*/
 // Calculate row total, but if manual total is set, use it
 const calculateRowTotal = (detail) => {
-    // Only use total_manual
-    return parseFloat(detail.total_manual) || 0;
+    const qty = parseFloat(detail.qty) || 0;
+    const satuan = parseFloat(detail.satuan) || 0;
+    const calculated = qty * satuan;
+
+    // Auto-update total_manual dengan hasil perhitungan
+    detail.total_manual = calculated;
+
+    return calculated;
 };
 
 // Input total: format rupiah real-time di input, simpan angka mentah
@@ -220,11 +226,13 @@ const formatRupiahInput = (value) => {
 };
 
 const updateTotals = () => {
+    // Calculate subtotal from all details
     const subTotal = form.value.details.reduce((sum, detail) => {
         return sum + calculateRowTotal(detail);
     }, 0);
-    // Do not automatically update biaya, let user input it manually
+
     totalJob.value = subTotal;
+    // Besaran biaya akan diupdate otomatis oleh watcher grandTotal
 };
 
 /* =======================
@@ -444,7 +452,7 @@ const removeTask = (idx) => {
 };
 
 const addDetail = () => {
-    form.value.details.push({ modul: '', qty: 1, satuan: '', jenis_produk_id: null, total_manual: null });
+    form.value.details.push({ modul: '', qty: 1, satuan: 0, jenis_produk_id: null, total_manual: null });
 };
 
 // Fetch initial data
@@ -504,6 +512,80 @@ const ppnValue = computed(() => {
 const grandTotal = computed(() => {
     return subtotalAfterDiscount.value + ppnValue.value;
 });
+
+watch(
+    grandTotal,
+    (newVal) => {
+        // Selalu update besaran biaya mengikuti grand total
+        form.value.biaya = newVal;
+    },
+    { immediate: true }
+);
+
+// Helper function to convert number to Indonesian words
+const numberToWords = (num) => {
+    if (num === 0) return 'NOL RUPIAH'; // ← UPPERCASE
+
+    const ones = ['', 'SATU', 'DUA', 'TIGA', 'EMPAT', 'LIMA', 'ENAM', 'TUJUH', 'DELAPAN', 'SEMBILAN']; // ← UPPERCASE
+    const teens = ['SEPULUH', 'SEBELAS', 'DUA BELAS', 'TIGA BELAS', 'EMPAT BELAS', 'LIMA BELAS', 'ENAM BELAS', 'TUJUH BELAS', 'DELAPAN BELAS', 'SEMBILAN BELAS']; // ← UPPERCASE
+    const tens = ['', '', 'DUA PULUH', 'TIGA PULUH', 'EMPAT PULUH', 'LIMA PULUH', 'ENAM PULUH', 'TUJUH PULUH', 'DELAPAN PULUH', 'SEMBILAN PULUH']; // ← UPPERCASE
+
+    const convertLessThanThousand = (n) => {
+        if (n === 0) return '';
+        if (n < 10) return ones[n];
+        if (n < 20) return teens[n - 10];
+        if (n < 100) {
+            const ten = Math.floor(n / 10);
+            const one = n % 10;
+            return tens[ten] + (one ? ' ' + ones[one] : '');
+        }
+        const hundred = Math.floor(n / 100);
+        const remainder = n % 100;
+        const hundredWord = hundred === 1 ? 'SERATUS' : ones[hundred] + ' RATUS'; // ← UPPERCASE
+        return hundredWord + (remainder ? ' ' + convertLessThanThousand(remainder) : '');
+    };
+
+    if (num < 1000) return convertLessThanThousand(num) + ' RUPIAH'; // ← UPPERCASE
+    if (num < 1000000) {
+        const thousands = Math.floor(num / 1000);
+        const remainder = num % 1000;
+        const thousandWord = thousands === 1 ? 'SERIBU' : convertLessThanThousand(thousands) + ' RIBU'; // ← UPPERCASE
+        return thousandWord + (remainder ? ' ' + convertLessThanThousand(remainder) : '') + ' RUPIAH'; // ← UPPERCASE
+    }
+    if (num < 1000000000) {
+        const millions = Math.floor(num / 1000000);
+        const remainder = num % 1000000;
+        const millionWord = millions === 1 ? 'SATU JUTA' : convertLessThanThousand(millions) + ' JUTA'; // ← UPPERCASE
+        let result = millionWord;
+        if (remainder >= 1000) {
+            result += ' ' + numberToWords(remainder).replace(' RUPIAH', ''); // ← UPPERCASE
+        } else if (remainder > 0) {
+            result += ' ' + convertLessThanThousand(remainder);
+        }
+        return result + ' RUPIAH'; // ← UPPERCASE
+    }
+    // For billions
+    const billions = Math.floor(num / 1000000000);
+    const remainder = num % 1000000000;
+    let result = convertLessThanThousand(billions) + ' MILIAR'; // ← UPPERCASE
+    if (remainder > 0) {
+        result += ' ' + numberToWords(remainder).replace(' RUPIAH', ''); // ← UPPERCASE
+    }
+    return result + ' RUPIAH'; // ← UPPERCASE
+};
+
+watch(
+    () => form.value.biaya,
+    (newVal) => {
+        if (newVal && newVal > 0) {
+            const words = numberToWords(Math.round(newVal));
+            form.value.terbilang = words;
+        } else {
+            form.value.terbilang = '';
+        }
+    },
+    { immediate: true }
+);
 
 const isFormValid = computed(() => {
     return (
@@ -611,8 +693,9 @@ const handleSubmit = async () => {
             missingFields.push(` Di "Detail Pekerjaan" Qty pada baris ${index + 1}`);
             valid = false;
         }
-        if (!job.satuan || !job.satuan.trim()) {
-            fieldErrors.value[`detail_${index}_satuan`] = 'Satuan wajib diisi';
+        // Satuan adalah number, jadi cek apakah null/undefined/0
+        if (job.satuan === null || job.satuan === undefined || job.satuan === '' || parseFloat(job.satuan) === 0) {
+            fieldErrors.value[`detail_${index}_satuan`] = 'Satuan wajib diisi dan harus lebih dari 0';
             missingFields.push(` Di "Detail Pekerjaan" Satuan pada baris ${index + 1}`);
             valid = false;
         }
@@ -646,7 +729,7 @@ const handleSubmit = async () => {
             no: index + 1,
             modul: detail.modul,
             qty: parseInt(detail.qty) || 1,
-            satuan: detail.satuan,
+            satuan: parseFloat(detail.satuan) || 0,
             jenis_produk_id: parseInt(detail.jenis_produk_id),
             total: parseFloat(detail.total_manual) || 0
         }));
@@ -671,7 +754,7 @@ const handleSubmit = async () => {
                           task: task.task,
                           estimasi_waktu: task.estimasi_waktu
                       }))
-                    : [], // <-- Kirim array kosong jika tidak ada tasks
+                    : [],
             discount_type: form.value.discount_type,
             discount_value: parseFloat(form.value.discount_value) || 0,
             ppn_percent: form.value.ppn_percent,
@@ -683,25 +766,47 @@ const handleSubmit = async () => {
                           persentase: term.persentase,
                           keterangan: term.keterangan
                       }))
-                    : [], // <-- Kirim array kosong jika tidak ada termins
+                    : [],
             besaran_biaya: form.value.biaya
         };
 
+
         if (id) {
-            await apiClient.put(`/penawarans/${id}`, basePayload);
+            const response = await apiClient.put(`/penawarans/${id}`, basePayload);
+            console.log('=== RESPONSE UPDATE ===', response);
             toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Penawaran berhasil diperbarui!', life: 3000 });
         } else {
             const createPayload = {
                 ...basePayload,
                 number: form.value.no_surat ? parseInt(form.value.no_surat.replace(/\D/g, '')) || null : null
             };
-            await apiClient.post('/penawarans', createPayload);
+
+            const response = await apiClient.post('/penawarans', createPayload);
+            console.log('=== RESPONSE CREATE ===', response);
             toast.add({ severity: 'success', summary: 'Berhasil', detail: 'Penawaran berhasil disimpan!', life: 3000 });
         }
         router.push({ name: 'penawaran_list' });
     } catch (error) {
-        console.error('Save error details:', error);
-        const message = error.response?.data?.message || 'Terjadi kesalahan saat menyimpan!';
+        // LOG ERROR LENGKAP
+        console.error('=== ERROR DETAILS ===');
+        console.error('Full error:', error);
+        console.error('Error response:', error.response);
+        console.error('Error response data:', error.response?.data);
+        console.error('Error response status:', error.response?.status);
+        console.error('Error message:', error.message);
+
+        let message = 'Terjadi kesalahan saat menyimpan!';
+
+        if (error.response?.data) {
+            // Laravel validation errors
+            if (error.response.data.errors) {
+                const errors = error.response.data.errors;
+                message = Object.values(errors).flat().join(', ');
+            } else if (error.response.data.message) {
+                message = error.response.data.message;
+            }
+        }
+
         errorMessage.value = message;
         toast.add({ severity: 'error', summary: 'Gagal', detail: message, life: 5000 });
     } finally {
@@ -734,11 +839,11 @@ const loadData = async () => {
                 ? data.details.map((d) => ({
                       modul: d.modul,
                       qty: d.qty,
-                      satuan: d.satuan,
+                      satuan: parseFloat(d.satuan) || 0,
                       jenis_produk_id: d.jenis_produk_id,
                       total_manual: d.total || 0
                   }))
-                : [{ modul: '', qty: 1, satuan: '', jenis_produk_id: null, total_manual: 0 }],
+                : [{ modul: '', qty: 1, satuan: 0, jenis_produk_id: null, total_manual: 0 }],
             termins: data.termins?.length ? data.termins.map((t) => ({ termin_no: t.termin_no, nama_termin: t.nama_termin, persentase: t.persentase, keterangan: t.keterangan })) : [], // <-- Kosong jika tidak ada
             terbilang: data.terbilang || '',
             biaya: data.biaya ?? data.besaran_biaya ?? null
@@ -883,14 +988,38 @@ onMounted(async () => {
                         <!-- Besaran Biaya -->
                         <div class="flex flex-col">
                             <label class="required mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">Besaran Biaya (Rp.)</label>
-                            <InputNumber v-model="form.biaya" :min="0" mode="currency" currency="IDR" locale="id-ID" class="w-full" placeholder="Besaran Biaya" />
+                            <template v-if="form.details.length === 0 || !form.details.some((d) => d.modul && d.qty && d.satuan)">
+                                <div class="w-full border border-amber-300 bg-amber-50 dark:bg-amber-900/20 rounded px-3 py-3 text-sm text-amber-700 dark:text-amber-400 flex items-start gap-2">
+                                    <i class="pi pi-info-circle mt-0.5"></i>
+                                    <span>Harap isi <strong>Detail Pekerjaan</strong> terlebih dahulu untuk menghitung besaran biaya secara otomatis</span>
+                                </div>
+                            </template>
+                            <template v-else>
+                                <InputNumber v-model="form.biaya" :min="0" mode="currency" currency="IDR" locale="id-ID" class="w-full" placeholder="Besaran Biaya" readonly :disabled="true" :class="'bg-gray-100 dark:bg-gray-700'" />
+                                <small class="text-gray-500 dark:text-gray-400 mt-1 text-xs">
+                                    <i class="pi pi-calculator mr-1"></i>
+                                    Dihitung otomatis dari Detail Pekerjaan
+                                </small>
+                            </template>
                             <span v-if="fieldErrors.biaya" class="text-red-500 text-xs mt-1">{{ fieldErrors.biaya }}</span>
                         </div>
 
                         <!-- Terbilang -->
                         <div class="flex flex-col">
                             <label class="required mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">Terbilang</label>
-                            <InputText v-model="form.terbilang" placeholder="Terbilang" class="w-full" />
+                            <template v-if="form.details.length === 0 || !form.details.some((d) => d.modul && d.qty && d.satuan)">
+                                <div class="w-full border border-amber-300 bg-amber-50 dark:bg-amber-900/20 rounded px-3 py-3 text-sm text-amber-700 dark:text-amber-400 flex items-start gap-2">
+                                    <i class="pi pi-info-circle mt-0.5"></i>
+                                    <span>Harap isi <strong>Detail Pekerjaan</strong> terlebih dahulu untuk menghasilkan terbilang secara otomatis</span>
+                                </div>
+                            </template>
+                            <template v-else>
+                                <InputText v-model="form.terbilang" placeholder="Terbilang" class="w-full bg-gray-100 dark:bg-gray-700" readonly :disabled="true" />
+                                <small class="text-gray-500 dark:text-gray-400 mt-1 text-xs">
+                                    <i class="pi pi-align-left mr-1"></i>
+                                    Dihasilkan otomatis dari Besaran Biaya
+                                </small>
+                            </template>
                             <span v-if="fieldErrors.terbilang" class="text-red-500 text-xs mt-1">{{ fieldErrors.terbilang }}</span>
                         </div>
 
@@ -978,12 +1107,13 @@ onMounted(async () => {
                                 <Dropdown v-model="job.jenis_produk_id" :options="jenisProdukList" optionLabel="nama" optionValue="id" placeholder="Pilih Jenis" class="w-full" :class="{ 'border-gray-300 dark:border-gray-600': true }" required />
                             </div>
                             <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
-                                <InputText
+                                <textarea
                                     v-model="job.modul"
                                     placeholder="Modul"
-                                    class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800"
+                                    rows="3"
+                                    class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800 resize-vertical"
                                     required
-                                />
+                                ></textarea>
                             </div>
                             <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
                                 <InputText
@@ -993,18 +1123,24 @@ onMounted(async () => {
                                     required
                                     type="number"
                                     min="1"
+                                    @input="updateTotals"
                                 />
                             </div>
                             <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
-                                <InputText
-                                    v-model="job.satuan"
-                                    placeholder="Satuan"
-                                    class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800"
-                                    required
-                                />
+                                <InputNumber v-model="job.satuan" :min="0" mode="currency" currency="IDR" locale="id-ID" class="w-full !max-w-full" :inputStyle="{ width: '100%' }" placeholder="Satuan (Rp.)" @input="updateTotals" />
                             </div>
                             <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
-                                <InputNumber v-model="job.total_manual" :min="0" mode="currency" currency="IDR" locale="id-ID" class="w-full !max-w-full" :inputStyle="{ width: '100%' }" placeholder="Total" @input="updateTotals" />
+                                <InputNumber
+                                    v-model="job.total_manual"
+                                    :min="0"
+                                    mode="currency"
+                                    currency="IDR"
+                                    locale="id-ID"
+                                    class="w-full !max-w-full bg-gray-50"
+                                    :inputStyle="{ width: '100%', backgroundColor: '#f9fafb' }"
+                                    placeholder="Total (Auto)"
+                                    @input="updateTotals"
+                                />
                             </div>
                             <div class="col-span-1 p-3 text-center flex items-center justify-center">
                                 <Button icon="pi pi-trash" severity="danger" size="small" text rounded @click="removeDetail(idx)" />
@@ -1045,6 +1181,7 @@ onMounted(async () => {
                                         :max="form.discount_type === 'percentage' ? 100 : undefined"
                                         class="w-24"
                                         :useGrouping="false"
+                                        @input="updateTotals"
                                     />
                                 </div>
                             </div>
@@ -1207,6 +1344,36 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+/* Styling untuk disabled inputs */
+.p-inputtext:disabled,
+.p-inputnumber:disabled input {
+    background-color: #f3f4f6 !important;
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+
+/* Dark mode untuk disabled inputs */
+.dark .p-inputtext:disabled,
+.dark .p-inputnumber:disabled input {
+    background-color: #374151 !important;
+    color: #d1d5db !important;
+}
+
+/* Info box animation */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(-5px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.border-amber-300 {
+    animation: fadeIn 0.3s ease-in-out;
+}
 .required {
     position: relative;
 }
