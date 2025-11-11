@@ -71,31 +71,16 @@
                 <!-- Row 4: Upload Foto -->
                 <div class="flex flex-col gap-2">
                     <label for="photos" class="font-medium">Foto Asset (Maksimal 10 foto, masing-masing max 1MB)</label>
-                    
+
                     <!-- Hidden file input -->
-                    <input 
-                        ref="fileInput"
-                        type="file" 
-                        multiple 
-                        accept="image/jpeg,image/jpg,image/png"
-                        @change="onPhotoSelect"
-                        class="hidden"
-                    />
-                    
+                    <input ref="fileInput" type="file" multiple accept="image/jpeg,image/jpg,image/png" @change="onPhotoSelect" class="hidden" />
+
                     <!-- Custom upload button -->
-                    <Button 
-                        label="Pilih Foto" 
-                        icon="pi pi-upload" 
-                        @click="$refs.fileInput.click()"
-                        outlined
-                        :disabled="(existingPhotos.length + newPhotos.length) >= 10"
-                    />
-                    
+                    <Button label="Pilih Foto" icon="pi pi-upload" @click="$refs.fileInput.click()" outlined :disabled="existingPhotos.length + newPhotos.length >= 10" />
+
                     <small class="text-gray-500">
-                        Format: JPG, JPEG, PNG. Maksimal 1MB per foto. 
-                        <span class="font-semibold">
-                            ({{ existingPhotos.length + newPhotos.length }}/10 foto)
-                        </span>
+                        Format: JPG, JPEG, PNG. Maksimal 1MB per foto.
+                        <span class="font-semibold"> ({{ existingPhotos.length + newPhotos.length }}/10 foto) </span>
                     </small>
                     <p v-if="formErrors.photos" class="text-red-500 text-sm">{{ formErrors.photos }}</p>
                 </div>
@@ -103,18 +88,36 @@
                 <!-- Preview Foto Existing (untuk edit) -->
                 <div v-if="existingPhotos.length > 0" class="flex flex-col gap-2">
                     <label class="font-medium">Foto Saat Ini ({{ existingPhotos.length }}):</label>
-                    <div class="grid grid-cols-5 gap-3">
+
+                    <!-- Loading indicator -->
+                    <div v-if="loadingPhotos" class="text-center py-4">
+                        <i class="pi pi-spin pi-spinner text-2xl text-gray-400"></i>
+                        <p class="text-sm text-gray-500 mt-2">Memuat foto...</p>
+                    </div>
+
+                    <!-- Photo grid -->
+                    <div v-else class="grid grid-cols-5 gap-3">
                         <div v-for="(photo, index) in existingPhotos" :key="'existing-' + index" class="relative group">
-                            <img :src="getPhotoUrl(photo)" :alt="'Asset Photo ' + (index + 1)" class="w-full h-32 object-cover rounded border border-gray-300" />
-                            <Button 
-                                icon="pi pi-times" 
-                                class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity" 
-                                severity="danger" 
-                                rounded 
-                                size="small" 
-                                @click="deleteExistingPhoto(photo, index)" 
-                                v-tooltip="'Hapus foto'" 
+                            <!-- Image dengan v-show untuk handle loading -->
+                            <img
+                                v-show="photoUrls[`${id}-${index}`]"
+                                :src="photoUrls[`${id}-${index}`]"
+                                :alt="'Asset Photo ' + (index + 1)"
+                                class="w-full h-32 object-cover rounded border border-gray-300"
+                                @error="
+                                    (e) =>
+                                        (e.target.src =
+                                            'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%22100%22%3E%3Crect fill=%22%23ddd%22 width=%22100%22 height=%22100%22/%3E%3Ctext fill=%22%23999%22 x=%2250%25%22 y=%2250%25%22 text-anchor=%22middle%22 dy=%22.3em%22%3ENo Image%3C/text%3E%3C/svg%3E')
+                                "
                             />
+
+                            <!-- Placeholder saat loading -->
+                            <div v-show="!photoUrls[`${id}-${index}`]" class="w-full h-32 bg-gray-200 rounded border border-gray-300 flex items-center justify-center">
+                                <i class="pi pi-spin pi-spinner text-gray-400"></i>
+                            </div>
+
+                            <!-- Delete button -->
+                            <Button icon="pi pi-times" class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity" severity="danger" rounded size="small" @click="deleteExistingPhoto(photo, index)" v-tooltip="'Hapus foto'" />
                         </div>
                     </div>
                 </div>
@@ -125,15 +128,7 @@
                     <div class="grid grid-cols-5 gap-3">
                         <div v-for="(preview, index) in newPhotoPreviews" :key="'new-' + index" class="relative group">
                             <img :src="preview" :alt="'New Photo ' + (index + 1)" class="w-full h-32 object-cover rounded border border-gray-300" />
-                            <Button 
-                                icon="pi pi-times" 
-                                class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity" 
-                                severity="danger" 
-                                rounded 
-                                size="small" 
-                                @click="removeNewPhoto(index)" 
-                                v-tooltip="'Hapus foto'" 
-                            />
+                            <Button icon="pi pi-times" class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity" severity="danger" rounded size="small" @click="removeNewPhoto(index)" v-tooltip="'Hapus foto'" />
                         </div>
                     </div>
                 </div>
@@ -255,11 +250,13 @@ const processing = ref(false);
 const toast = useToast();
 const errorMessage = ref('');
 const originalCode = ref('');
+const photoUrls = ref({});
+const loadingPhotos = ref(false);
 
 // Photo handling functions - FIXED VERSION
 const onPhotoSelect = (event) => {
     const files = Array.from(event.target.files);
-    
+
     if (files.length === 0) return;
 
     const totalPhotos = existingPhotos.value.length + newPhotos.value.length + files.length;
@@ -329,7 +326,7 @@ const onPhotoSelect = (event) => {
 const removeNewPhoto = (index) => {
     newPhotos.value.splice(index, 1);
     newPhotoPreviews.value.splice(index, 1);
-    
+
     toast.add({
         severity: 'info',
         summary: 'Info',
@@ -349,10 +346,45 @@ const deleteExistingPhoto = (photoPath, index) => {
     });
 };
 
-const getPhotoUrl = (path) => {
-    const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-    const cleanBaseUrl = baseUrl.replace(/\/api\/?$/, '');
-    return `${cleanBaseUrl}/storage/${path}`;
+const getPhotoUrl = (photo, index) => {
+    // Return dari cache jika sudah ada
+    const cacheKey = `${id}-${index}`;
+    if (photoUrls.value[cacheKey]) {
+        return photoUrls.value[cacheKey];
+    }
+    return '';
+};
+
+const loadExistingPhotos = async () => {
+    if (!id || existingPhotos.value.length === 0) return;
+
+    loadingPhotos.value = true;
+
+    try {
+        // Load semua foto secara parallel
+        const photoPromises = existingPhotos.value.map(async (photo, index) => {
+            try {
+                const response = await apiClient.get(`/assets/${id}/photo-url/${index}`);
+                if (response.data.success) {
+                    const cacheKey = `${id}-${index}`;
+                    photoUrls.value[cacheKey] = response.data.data;
+                }
+            } catch (error) {
+                console.error(`Error loading photo ${index}:`, error);
+                // Fallback ke storage path
+                const baseUrl = import.meta.env.VITE_API_URL || window.location.origin;
+                const cleanBaseUrl = baseUrl.replace(/\/api\/?$/, '');
+                const cacheKey = `${id}-${index}`;
+                photoUrls.value[cacheKey] = `${cleanBaseUrl}/storage/${photo}`;
+            }
+        });
+
+        await Promise.all(photoPromises);
+    } catch (error) {
+        console.error('Error loading photos:', error);
+    } finally {
+        loadingPhotos.value = false;
+    }
 };
 
 /* =======================
@@ -628,8 +660,12 @@ const fetchAllCodes = async () => {
     }
 };
 
-onMounted(() => {
-    if (id) loadAsset();
+onMounted(async () => {
+    if (id) {
+        await loadAsset();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        await loadExistingPhotos();
+    }
     fetchAllCodes();
 });
 </script>

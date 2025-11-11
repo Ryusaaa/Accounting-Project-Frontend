@@ -4,17 +4,29 @@ import Button from 'primevue/button';
 import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
 import Dialog from 'primevue/dialog';
+import Dropdown from 'primevue/dropdown';
 import IconField from 'primevue/iconfield';
 import InputIcon from 'primevue/inputicon';
 import InputText from 'primevue/inputtext';
 import Tag from 'primevue/tag';
 import Toolbar from 'primevue/toolbar';
 import { useToast } from 'primevue/usetoast';
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 const pagination = ref({ page: 1, rows: 10 });
-const filters = ref('');
+const filters = ref({
+    search: '',
+    status: null // null = semua, 'active', 'inactive'
+});
+
+// Status filter options
+const statusOptions = ref([
+    { label: 'Semua Status', value: null },
+    { label: 'Active', value: 'active' },
+    { label: 'Inactive', value: 'inactive' }
+]);
+
 const clientData = ref([]);
 const clientTotal = ref(0);
 const loading = ref(false);
@@ -24,8 +36,20 @@ const toast = useToast();
 const router = useRouter();
 const client = ref({});
 const deleteClientDialog = ref(false);
-const sortField = ref('name');  // ← DEFAULT SORT
-const sortOrder = ref(1);       // ← DEFAULT ASCENDING
+const sortField = ref('name');
+const sortOrder = ref(1);
+
+// Computed untuk cek apakah ada filter aktif
+const hasActiveFilters = computed(() => {
+    return !!(filters.value.search || filters.value.status);
+});
+
+const getActiveFilterCount = () => {
+    let count = 0;
+    if (filters.value.search) count++;
+    if (filters.value.status) count++;
+    return count;
+};
 
 const updateClientStatus = async (clientId, newStatus) => {
     updatingStatus.value[clientId] = true;
@@ -68,10 +92,15 @@ const getData = async () => {
     loading.value = true;
     try {
         const params = {
-            search: filters.value || '',
+            search: filters.value.search || '',
             page: pagination.value.page,
             per_page: pagination.value.rows
         };
+
+        // Tambahkan filter status jika dipilih
+        if (filters.value.status) {
+            params.status = filters.value.status;
+        }
 
         // Add sorting parameters
         if (sortField.value && sortOrder.value !== 0) {
@@ -108,8 +137,8 @@ const getData = async () => {
                     company: item.perusahaan || item.company || '',
                     domisili: item.domisili || '',
                     kategori: item.category || item.kategori || '',
-                    npwp: item.npwp || '',      // ← TAMBAHAN
-                    nik: item.nik || '',        // ← TAMBAHAN
+                    npwp: item.npwp || '',
+                    nik: item.nik || '',
                     status: item.status || 'active'
                 }))
                 .filter((item) => item.status !== 'void');
@@ -138,15 +167,20 @@ const getData = async () => {
     }
 };
 
+const resetFilters = () => {
+    filters.value.search = '';
+    filters.value.status = null;
+    pagination.value.page = 1;
+    getData();
+};
+
 const onSort = (event) => {
     console.log('Sort event received:', event);
     
     sortField.value = event.sortField || '';
     sortOrder.value = event.sortOrder || 0;
     
-    // Reset to first page when sorting
     pagination.value.page = 1;
-    
     getData();
 };
 
@@ -202,7 +236,7 @@ const deleteClient = async (id) => {
 
 // Debounced search
 let debounceTimer = null;
-watch(filters, (newValue) => {
+watch(() => [filters.value.search, filters.value.status], () => {
     if (debounceTimer) {
         clearTimeout(debounceTimer);
     }
@@ -211,7 +245,7 @@ watch(filters, (newValue) => {
         pagination.value.page = 1;
         getData();
     }, 300);
-});
+}, { deep: true });
 
 onMounted(() => {
     getData();
@@ -247,15 +281,53 @@ onMounted(() => {
                 sortMode="single"
             >
                 <template #header>
-                    <div class="flex flex-wrap gap-2 items-center justify-between">
-                        <h4 class="m-0">Daftar Client</h4>
-                        <div class="flex gap-2 items-center">
-                            <IconField>
-                                <InputIcon>
-                                    <i class="pi pi-search" />
-                                </InputIcon>
-                                <InputText v-model="filters" placeholder="Cari nama/perusahaan/NPWP/NIK..." class="w-full md:w-auto" />
-                            </IconField>
+                    <div class="flex flex-col gap-4">
+                        <!-- Title and Search Row -->
+                        <div class="flex flex-wrap gap-2 items-center justify-between">
+                            <h4 class="m-0">Daftar Client</h4>
+                            <div class="flex gap-2 items-center flex-wrap">
+                                <!-- Status Filter Dropdown -->
+                                <Dropdown
+                                    v-model="filters.status"
+                                    :options="statusOptions"
+                                    optionLabel="label"
+                                    optionValue="value"
+                                    placeholder="Filter Status"
+                                    class="w-44"
+                                    :showClear="filters.status !== null"
+                                />
+                                
+                                <!-- Search Input -->
+                                <IconField>
+                                    <InputIcon>
+                                        <i class="pi pi-search" />
+                                    </InputIcon>
+                                    <InputText 
+                                        v-model="filters.search" 
+                                        placeholder="Cari nama/perusahaan/NPWP/NIK..." 
+                                        class="w-full md:w-72" 
+                                    />
+                                </IconField>
+                            </div>
+                        </div>
+
+                        <!-- Active Filters Indicator -->
+                        <div v-if="hasActiveFilters" class="flex items-center gap-2 text-sm text-gray-600 bg-blue-50 px-3 py-2 rounded-lg">
+                            <i class="pi pi-filter text-blue-500"></i>
+                            <span class="font-medium">{{ getActiveFilterCount() }} filter aktif:</span>
+                            
+                            <div class="flex gap-2 flex-wrap">
+                                <Tag v-if="filters.search" :value="`Pencarian: ${filters.search}`" severity="info" />
+                                <Tag v-if="filters.status" :value="`Status: ${filters.status === 'active' ? 'Active' : 'Inactive'}`" severity="info" />
+                            </div>
+                            
+                            <Button 
+                                label="Reset Filter" 
+                                text 
+                                size="small" 
+                                class="ml-auto text-blue-600 hover:text-blue-800 font-semibold" 
+                                @click="resetFilters" 
+                            />
                         </div>
                     </div>
                 </template>
@@ -263,8 +335,19 @@ onMounted(() => {
                 <template #empty>
                     <div class="text-center py-8">
                         <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
-                        <p class="text-gray-600 mb-2">Data Client tidak ditemukan.</p>
-                        <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
+                        <h5 class="text-gray-600 mb-2">
+                            {{ hasActiveFilters ? 'Tidak ada client yang sesuai dengan filter' : 'Data client tidak ditemukan' }}
+                        </h5>
+                        <p class="text-sm text-gray-400 mb-4">
+                            {{ hasActiveFilters ? 'Coba ubah atau reset filter untuk melihat lebih banyak data' : 'Belum ada client yang ditambahkan ke sistem' }}
+                        </p>
+                        <Button 
+                            v-if="hasActiveFilters" 
+                            label="Reset Filter" 
+                            outlined 
+                            severity="secondary" 
+                            @click="resetFilters" 
+                        />
                     </div>
                 </template>
 
@@ -317,7 +400,6 @@ onMounted(() => {
                     </template>
                 </Column>
 
-                <!-- KOLOM BARU: NPWP/NIK -->
                 <Column field="npwp" header="NPWP/NIK" sortable style="min-width: 12rem">
                     <template #body="slotProps">
                         <div class="flex flex-col gap-1">
@@ -335,10 +417,8 @@ onMounted(() => {
                 <Column field="status" header="Status" style="min-width: 7rem" :sortable="false">
                     <template #body="slotProps">
                         <div class="flex items-center gap-3">
-                            <!-- Status Tag for Void -->
                             <Tag v-if="slotProps.data.status === 'void'" value="Void" severity="danger" class="text-xs font-semibold px-3 py-1" />
 
-                            <!-- Interactive Toggle Switch -->
                             <div v-if="slotProps.data.status !== 'void'" class="relative">
                                 <button
                                     @click="toggleStatus(slotProps.data)"
@@ -386,7 +466,16 @@ onMounted(() => {
                                 @click="router.push({ name: 'client_edit', params: { id: slotProps.data.id } })"
                                 class="hover:scale-105 transition-transform duration-200"
                             />
-                            <Button icon="pi pi-trash" outlined rounded severity="danger" size="small" v-tooltip.top="'Menghapus Client'" @click="confirmDelete(slotProps.data)" class="hover:scale-105 transition-transform duration-200" />
+                            <Button 
+                                icon="pi pi-trash" 
+                                outlined 
+                                rounded 
+                                severity="danger" 
+                                size="small" 
+                                v-tooltip.top="'Menghapus Client'" 
+                                @click="confirmDelete(slotProps.data)" 
+                                class="hover:scale-105 transition-transform duration-200" 
+                            />
                         </div>
                     </template>
                 </Column>
@@ -398,8 +487,7 @@ onMounted(() => {
                     <i class="pi pi-exclamation-triangle !text-3xl text-orange-500" />
                     <span v-if="client">
                         Apakah anda yakin ingin Void Client
-                        <b>{{ client.name }}</b
-                        >?
+                        <b>{{ client.name }}</b>?
                         <br />
                         <small class="text-gray-600"> Client yang di-Void tidak akan muncul dalam daftar dan tidak dapat digunakan kembali. </small>
                     </span>

@@ -1,13 +1,33 @@
 <script setup>
 import apiClient from '@/axios';
 import { hasPermission } from '@/store/permission';
+import Button from 'primevue/button';
+import Column from 'primevue/column';
+import DataTable from 'primevue/datatable';
+import Dialog from 'primevue/dialog';
+import Dropdown from 'primevue/dropdown';
+import IconField from 'primevue/iconfield';
+import InputIcon from 'primevue/inputicon';
 import InputText from 'primevue/inputtext';
+import Tag from 'primevue/tag';
+import Toolbar from 'primevue/toolbar';
 import { useToast } from 'primevue/usetoast';
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 const pagination = ref({ page: 1, rows: 10 });
-const filters = ref('');
+const filters = ref({
+    search: '',
+    status: null // null = semua, 'active', 'inactive'
+});
+
+// Status filter options
+const statusOptions = ref([
+    { label: 'Semua Status', value: null },
+    { label: 'Active', value: 'active' },
+    { label: 'Inactive', value: 'inactive' }
+]);
+
 const productTypeData = ref([]);
 const productTypeTotal = ref(0);
 const loading = ref(false);
@@ -18,25 +38,40 @@ const productType = ref({});
 const deleteDialog = ref(false);
 const statusUpdating = ref({});
 
-// Sorting variables - ubah default sorting untuk data terbaru di atas
-const sortField = ref('created_at'); // gunakan created_at karena lebih akurat
-const sortOrder = ref(-1); // -1 untuk descending (terbaru di atas)
+const sortField = ref('created_at');
+const sortOrder = ref(-1);
+
+// Computed untuk cek apakah ada filter aktif
+const hasActiveFilters = computed(() => {
+    return !!(filters.value.search || filters.value.status);
+});
+
+const getActiveFilterCount = () => {
+    let count = 0;
+    if (filters.value.search) count++;
+    if (filters.value.status) count++;
+    return count;
+};
 
 const getData = async () => {
     loading.value = true;
     try {
         const params = {
-            search: filters.value,
-            active: true,
+            search: filters.value.search,
             page: pagination.value.page,
             per_page: pagination.value.rows,
             sort_by: sortField.value,
             sort_order: sortOrder.value === 1 ? 'asc' : 'desc'
         };
 
-        console.log('Sending params:', params); // Debug log
+        // Tambahkan filter status jika dipilih
+        if (filters.value.status) {
+            params.status = filters.value.status;
+        }
+
+        console.log('Sending params:', params);
         const response = await apiClient.get('/jenis-produk', { params });
-        console.log('Response data:', response?.data); // Debug log
+        console.log('Response data:', response?.data);
 
         let data = response?.data?.data || [];
 
@@ -47,10 +82,8 @@ const getData = async () => {
                 const bValue = sortField.value === 'created_at' ? new Date(b.created_at) : b.id;
 
                 if (sortOrder.value === -1) {
-                    // descending
                     return bValue > aValue ? 1 : -1;
                 } else {
-                    // ascending
                     return aValue > bValue ? 1 : -1;
                 }
             });
@@ -65,17 +98,22 @@ const getData = async () => {
     }
 };
 
-// Handler untuk event sorting
-const onSort = (event) => {
-    sortField.value = event.sortField;
-    sortOrder.value = event.sortOrder;
-    pagination.value.page = 1; // Reset ke halaman pertama saat sorting
+const resetFilters = () => {
+    filters.value.search = '';
+    filters.value.status = null;
+    pagination.value.page = 1;
     getData();
 };
 
-// Handler untuk event pagination
+const onSort = (event) => {
+    sortField.value = event.sortField;
+    sortOrder.value = event.sortOrder;
+    pagination.value.page = 1;
+    getData();
+};
+
 const onPage = (event) => {
-    pagination.value.page = event.page + 1; // PrimeVue menggunakan 0-based index
+    pagination.value.page = event.page + 1;
     pagination.value.rows = event.rows;
     getData();
 };
@@ -89,7 +127,6 @@ const updateProductTypeStatus = async (productId, newStatus) => {
     statusUpdating.value[productId] = true;
 
     try {
-        // Use the correct endpoint based on the backend API routes
         const response = await apiClient.patch(`/jenis-produk/${productId}/${newStatus === 'active' ? 'activate' : 'deactivate'}`);
 
         if (response.status === 200) {
@@ -140,10 +177,10 @@ const deleteProductType = async (id) => {
     }
 };
 
-watch([filters], () => {
+watch(() => [filters.value.search, filters.value.status], () => {
     pagination.value.page = 1;
     getData();
-});
+}, { deep: true });
 
 onMounted(() => {
     getData();
@@ -158,6 +195,7 @@ onMounted(() => {
                     <Button label="Tambah Baru" icon="pi pi-plus" class="mr-2" @click="router.push({ name: 'jenis-product_add' })" v-if="hasPermission('jenis-product.add')" />
                 </template>
             </Toolbar>
+            
             <DataTable
                 :value="productTypeData"
                 :totalRecords="productTypeTotal"
@@ -181,22 +219,73 @@ onMounted(() => {
                         <p>Memuat Data Jenis Product. Mohon tunggu...</p>
                     </div>
                 </template>
+                
                 <template #header>
-                    <div class="flex flex-wrap gap-2 items-center justify-between">
-                        <h4 class="m-0">Daftar Jenis Produk</h4>
-                        <div class="flex gap-2 items-center">
-                            <IconField>
-                                <InputIcon><i class="pi pi-search" /></InputIcon>
-                                <InputText v-model="filters" placeholder="Cari jenis produk..." />
-                            </IconField>
+                    <div class="flex flex-col gap-4">
+                        <!-- Title and Filter Row -->
+                        <div class="flex flex-wrap gap-2 items-center justify-between">
+                            <h4 class="m-0">Daftar Jenis Produk</h4>
+                            <div class="flex gap-2 items-center flex-wrap">
+                                <!-- Status Filter Dropdown -->
+                                <Dropdown
+                                    v-model="filters.status"
+                                    :options="statusOptions"
+                                    optionLabel="label"
+                                    optionValue="value"
+                                    placeholder="Filter Status"
+                                    class="w-44"
+                                    :showClear="filters.status !== null"
+                                />
+                                
+                                <!-- Search Input -->
+                                <IconField>
+                                    <InputIcon><i class="pi pi-search" /></InputIcon>
+                                    <InputText 
+                                        v-model="filters.search" 
+                                        placeholder="Cari jenis produk..." 
+                                        class="w-full md:w-64"
+                                    />
+                                </IconField>
+                            </div>
+                        </div>
+
+                        <!-- Active Filters Indicator -->
+                        <div v-if="hasActiveFilters" class="flex items-center gap-2 text-sm text-gray-600 bg-blue-50 px-3 py-2 rounded-lg">
+                            <i class="pi pi-filter text-blue-500"></i>
+                            <span class="font-medium">{{ getActiveFilterCount() }} filter aktif:</span>
+                            
+                            <div class="flex gap-2 flex-wrap">
+                                <Tag v-if="filters.search" :value="`Pencarian: ${filters.search}`" severity="info" />
+                                <Tag v-if="filters.status" :value="`Status: ${filters.status === 'active' ? 'Active' : 'Inactive'}`" severity="info" />
+                            </div>
+                            
+                            <Button 
+                                label="Reset Filter" 
+                                text 
+                                size="small" 
+                                class="ml-auto text-blue-600 hover:text-blue-800 font-semibold" 
+                                @click="resetFilters" 
+                            />
                         </div>
                     </div>
                 </template>
+                
                 <template #empty>
-                    <div class="text-center py-4">
+                    <div class="text-center py-8">
                         <i class="pi pi-info-circle text-4xl text-gray-400 mb-4"></i>
-                        <p class="text-gray-600">Data jenis produk tidak ditemukan.</p>
-                        <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
+                        <h5 class="text-gray-600 mb-2">
+                            {{ hasActiveFilters ? 'Tidak ada jenis produk yang sesuai dengan filter' : 'Data jenis produk tidak ditemukan' }}
+                        </h5>
+                        <p class="text-sm text-gray-400 mb-4">
+                            {{ hasActiveFilters ? 'Coba ubah atau reset filter untuk melihat lebih banyak data' : 'Belum ada jenis produk yang ditambahkan ke sistem' }}
+                        </p>
+                        <Button 
+                            v-if="hasActiveFilters" 
+                            label="Reset Filter" 
+                            outlined 
+                            severity="secondary" 
+                            @click="resetFilters" 
+                        />
                     </div>
                 </template>
 
@@ -205,14 +294,14 @@ onMounted(() => {
                         {{ slotProps.index + 1 + (pagination.page - 1) * pagination.rows }}
                     </template>
                 </Column>
+                
                 <Column field="nama" header="Nama Jenis Produk" sortable style="min-width: 16rem" />
+                
                 <Column header="Status" style="min-width: 8rem">
                     <template #body="slotProps">
                         <div class="flex items-center gap-3">
-                            <!-- Status Tag for Void -->
                             <Tag v-if="slotProps.data.status === 'void'" value="Void" severity="danger" class="text-xs font-semibold px-3 py-1" />
 
-                            <!-- Interactive Toggle Switch -->
                             <div v-if="slotProps.data.status !== 'void'" class="relative">
                                 <button
                                     @click="toggleStatus(slotProps.data)"
@@ -244,6 +333,7 @@ onMounted(() => {
                         </div>
                     </template>
                 </Column>
+                
                 <Column header="Aksi" style="min-width: 10rem">
                     <template #body="slotProps">
                         <Button v-if="hasPermission('jenis-product.edit')" icon="pi pi-pencil" outlined rounded severity="success" class="mr-2" @click="router.push({ name: 'jenis-product_edit', params: { id: slotProps.data.id } })" />
@@ -251,12 +341,12 @@ onMounted(() => {
                     </template>
                 </Column>
             </DataTable>
+            
             <Dialog v-model:visible="deleteDialog" :style="{ width: '450px' }" header="Konfirmasi Nonaktifkan" :modal="true">
                 <div class="flex items-center gap-4">
                     <i class="pi pi-exclamation-triangle !text-3xl" />
                     <span v-if="productType">
-                        Apakah anda yakin ingin menonaktifkan jenis produk <b>{{ productType.nama }}</b
-                        >?
+                        Apakah anda yakin ingin menonaktifkan jenis produk <b>{{ productType.nama }}</b>?
                     </span>
                 </div>
                 <template #footer>
@@ -269,7 +359,6 @@ onMounted(() => {
 </template>
 
 <style scoped>
-/* Enhanced button animations */
 button:not(:disabled):hover {
     transform: translateY(-1px);
 }
@@ -278,7 +367,6 @@ button:not(:disabled):active {
     transform: translateY(0);
 }
 
-/* Custom shadow effects */
 .shadow-green-200 {
     --tw-shadow: 0 10px 15px -3px rgba(34, 197, 94, 0.2), 0 4px 6px -2px rgba(34, 197, 94, 0.1);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);

@@ -54,6 +54,8 @@ const golonganRowsPerPage = ref(5);
 const sortField = ref('kode_asset');
 const sortOrder = ref(1); // 1 for ascending, -1 for descending
 
+const photoCache = ref({});
+
 // Computed properties
 const hasActiveFilters = computed(() => {
     return !!(filters.value.search || filters.value.golonganAsset);
@@ -384,16 +386,30 @@ const showPhotoDialog = ref(false);
 const selectedAssetPhotos = ref([]);
 const selectedAssetName = ref('');
 
-const viewPhotos = (asset) => {
-    console.log('View photos clicked', asset); // Debug
+const viewPhotos = async (asset) => {
     selectedAssetName.value = asset.nama_asset;
-    selectedAssetPhotos.value = asset.photos || [];
+    selectedAssetPhotos.value = [];
+    
+    // Load semua foto sebagai base64
+    if (asset.photos && asset.photos.length > 0) {
+        for (let i = 0; i < asset.photos.length; i++) {
+            const url = await loadPhotoAsBase64(asset.id, i);
+            if (url) {
+                selectedAssetPhotos.value.push({
+                    url: url,
+                    index: i,
+                    asset_id: asset.id
+                });
+            }
+        }
+    }
+
     showPhotoDialog.value = true;
 };
 
 const getPhotoUrl = (path) => {
     // Get base URL - adjust based on your axios config
-    const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+    const baseUrl = import.meta.env.VITE_API_URL;
 
     // Remove /api if present at the end
     const cleanBaseUrl = baseUrl.replace(/\/api\/?$/, '');
@@ -401,7 +417,27 @@ const getPhotoUrl = (path) => {
     const finalUrl = `${cleanBaseUrl}/storage/${path}`;
     console.log('Photo URL:', finalUrl); // Debug
 
-    return finalUrl;
+    return `/api/assets/${selectedAssetPhotos.value[0]?.asset_id || 'unknown'}/photo/${selectedAssetPhotos.value.indexOf(path)}`;
+};
+
+const loadPhotoAsBase64 = async (assetId, photoIndex) => {
+    const cacheKey = `${assetId}-${photoIndex}`;
+    
+    if (photoCache.value[cacheKey]) {
+        return photoCache.value[cacheKey];
+    }
+
+    try {
+        const response = await apiClient.get(`/assets/${assetId}/photo-url/${photoIndex}`);
+        if (response.data.success) {
+            photoCache.value[cacheKey] = response.data.data;
+            return response.data.data;
+        }
+    } catch (error) {
+        console.error('Error loading photo:', error);
+    }
+    
+    return null;
 };
 
 const openImageInNewTab = (url) => {
@@ -693,10 +729,10 @@ onMounted(async () => {
                     <div class="grid grid-cols-3 gap-4 max-h-96 overflow-y-auto p-2">
                         <div v-for="(photo, index) in selectedAssetPhotos" :key="index" class="relative group">
                             <img
-                                :src="getPhotoUrl(photo)"
+                                :src="photo.url"
                                 :alt="`Photo ${index + 1}`"
                                 class="w-full h-48 object-cover rounded-lg border-2 border-gray-300 cursor-pointer hover:border-blue-500 transition-all shadow-sm hover:shadow-md"
-                                @click="openImageInNewTab(getPhotoUrl(photo))"
+                                @click="openImageInNewTab(photo.url)"
                                 @error="
                                     (e) => {
                                         e.target.src = 'https://via.placeholder.com/300x200?text=Image+Not+Found';
