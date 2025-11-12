@@ -56,9 +56,8 @@
                                 :manualInput="false"
                             />
                             <small class="text-gray-500 dark:text-gray-400 mt-1 text-xs">
-                                Tanggal pembayaran harus di antara tanggal terbit ({{ selectedInvoice?.tanggal_terbit ? formatDate(selectedInvoice.tanggal_terbit) : '-' }}) dan jatuh tempo ({{
-                                    selectedInvoice?.jatuh_tempo_date ? formatDate(selectedInvoice.jatuh_tempo_date) : '-'
-                                }})
+                                Tanggal pembayaran minimal adalah tanggal terbit ({{ selectedInvoice?.tanggal_terbit ? formatDate(selectedInvoice.tanggal_terbit) : '-' }})
+                                <span v-if="selectedInvoice?.jatuh_tempo_date" class="text-orange-500"> | Jatuh tempo: {{ formatDate(selectedInvoice.jatuh_tempo_date) }} </span>
                             </small>
                         </div>
 
@@ -367,17 +366,8 @@ const formData = ref({
     keterangan: ''
 });
 
-// Menggunakan tanggal jatuh tempo invoice sebagai batas maksimum
 const maxDate = computed(() => {
-    if (!selectedInvoice.value?.jatuh_tempo_date) {
-        // Jika tidak ada tanggal jatuh tempo, beri kelonggaran wajar (1 bulan ke depan)
-        const futureDate = new Date();
-        futureDate.setMonth(futureDate.getMonth() + 1);
-        return futureDate;
-    }
-
-    // Gunakan tanggal jatuh tempo sebagai batas maksimum
-    return new Date(selectedInvoice.value.jatuh_tempo_date);
+    return new Date();
 });
 
 // File preview states
