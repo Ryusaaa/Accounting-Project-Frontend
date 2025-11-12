@@ -202,64 +202,7 @@ export const PengadaanService = {
     // =====================================================
     async approveDetail(pengadaanId, payload = {}) {
         console.log('Approving detail item:', { pengadaanId, payload });
-        const approvalResponse = await makeRequest(buildUrl(`/pengadaan-barang/${pengadaanId}/detail/approve`), 'post', payload);
-
-        if (approvalResponse.status === 200 || approvalResponse.data?.status === 200) {
-            try {
-                const pengadaanData = await this.get(pengadaanId);
-                console.log('Pengadaan data after approval:', pengadaanData);
-
-                const firstDetail = pengadaanData?.data?.details?.[0];
-                console.log('First detail:', firstDetail);
-
-                const kategoriBiayaId = firstDetail?.raw?.kategori_biaya_id;
-                if (!kategoriBiayaId) {
-                    throw new Error('No kategori biaya found in pengadaan details');
-                }
-
-                const accountingUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
-                // Find the specific detail being approved
-                const approvedDetail = pengadaanData.data.details.find((detail) => detail.id === payload.detail_id);
-
-                if (!approvedDetail) {
-                    throw new Error('Approved detail not found');
-                }
-
-                const journalResponse = await axios.post(
-                    `${accountingUrl}/pengadaan-barang/${pengadaanId}/detail/generate-journal`,
-                    {
-                        pengadaan_id: pengadaanId,
-                        no_pengadaan: pengadaanData.data.no_pengadaan,
-                        tanggal: pengadaanData.data.tanggal,
-                        total_amount: parseFloat(approvedDetail.raw?.total || 0),
-                        details: [
-                            {
-                                raw: {
-                                    kategori_biaya_id: approvedDetail.raw?.kategori_biaya_id,
-                                    total: parseFloat(approvedDetail.raw?.total || 0),
-                                    kategori_biaya_name: approvedDetail.raw?.kategori_biaya_name || '',
-                                    jenis_deskripsi: approvedDetail.raw?.jenis_deskripsi || ''
-                                }
-                            }
-                        ]
-                    },
-                    {
-                        headers: {
-                            Accept: 'application/json',
-                            'Content-Type': 'application/json'
-                        }
-                    }
-                );
-
-                console.log('Journal generation response:', journalResponse);
-                return approvalResponse;
-            } catch (error) {
-                console.error('Failed to generate journal after approval:', error);
-                return approvalResponse;
-            }
-        }
-
-        return approvalResponse;
+        return makeRequest(buildUrl(`/pengadaan-barang/${pengadaanId}/detail/approve`), 'post', payload);
     },
 
     async rejectDetail(pengadaanId, payload = {}) {
@@ -275,6 +218,94 @@ export const PengadaanService = {
     async transferDetail(pengadaanId, payload = {}) {
         console.log('Transferring detail item:', { pengadaanId, payload });
         return makeRequest(buildUrl(`/pengadaan-barang/${pengadaanId}/detail/transfer`), 'post', payload);
+    },
+
+    async transferDetailWithFile(pengadaanId, formData) {
+        console.log('Transferring detail item with file:', { pengadaanId });
+        const headers = { Accept: 'application/json' };
+        const token = getCsrfToken();
+        if (token) headers['X-CSRF-TOKEN'] = token;
+        if (SYSTEM_API_KEY) headers['X-API-KEY'] = SYSTEM_API_KEY;
+
+        const userId = localStorage.getItem('user_id') || 28;
+        if (userId) formData.append('user_id', userId);
+
+        try {
+            const plain = axios.create();
+            // Gunakan localhost:8001/admin/public/api/v1 untuk endpoint transfer
+            const url = `http://localhost:8001/admin/public/api/v1/pengadaan-barang/${pengadaanId}/detail/transfer-with-file`;
+            return await plain.post(url, formData, {
+                headers,
+                withCredentials: true
+            });
+        } catch (error) {
+            if (error.response?.status === 419) {
+                const plain = axios.create();
+                const url = `http://localhost:8001/admin/public/api/v1/pengadaan-barang/${pengadaanId}/detail/transfer-with-file`;
+                return await plain.post(url, formData, {
+                    headers,
+                    withCredentials: true
+                });
+            }
+            throw error;
+        }
+    },
+
+    async generateTransferJournal(pengadaanId, payload = {}) {
+        console.log('Generating transfer journal:', { pengadaanId, payload });
+        
+        // Transform payload untuk PengadaanBarangJournalController format
+        const detailId = payload.detail_id;
+        const transferNominal = payload.transfer_nominal;
+        
+        // Get detail data first untuk ambil info yang diperlukan
+        try {
+            const pengadaanData = await this.get(pengadaanId);
+            const detail = pengadaanData?.data?.details?.find(d => d.raw.id === detailId);
+            
+            if (!detail) {
+                throw new Error('Detail tidak ditemukan');
+            }
+            
+            // Get kategori_biaya_name - could be at detail.kategori_biaya_name or detail.raw.kategori_biaya_name
+            const kategori_biaya_name = detail.kategori_biaya_name || detail.raw.kategori_biaya_name || 'Unknown';
+            
+            // Ensure all required fields are present for journal
+            const journalPayload = {
+                pengadaan_id: pengadaanId,
+                no_pengadaan: pengadaanData.data.no_pengadaan,
+                tanggal: pengadaanData.data.tanggal,
+                total_amount: transferNominal, // Use transfer nominal as total
+                details: [
+                    {
+                        id: detail.raw.id,
+                        jenis: detail.jenis || detail.raw.jenis || '',
+                        nama_biaya: detail.nama_biaya || detail.raw.nama_biaya || '',
+                        total_biaya: transferNominal,
+                        raw: {
+                            id: detail.raw.id,
+                            kategori_biaya_id: detail.raw.kategori_biaya_id || 0,
+                            total: transferNominal,
+                            kategori_biaya_name: kategori_biaya_name,
+                            jenis_deskripsi: detail.raw.jenis_deskripsi || detail.jenis_deskripsi || '',
+                            nama_coa: detail.raw.nama_coa || '',
+                            account_id: detail.raw.account_id || null
+                        }
+                    }
+                ]
+            };
+            
+            console.log('Journal payload:', JSON.stringify(journalPayload, null, 2));
+            
+            return makeRequest(
+                `http://localhost:8000/api/pengadaan-barang/${pengadaanId}/detail/generate-journal`,
+                'post',
+                journalPayload
+            );
+        } catch (error) {
+            console.error('Error preparing journal data:', error);
+            throw error;
+        }
     },
 
     // =====================================================

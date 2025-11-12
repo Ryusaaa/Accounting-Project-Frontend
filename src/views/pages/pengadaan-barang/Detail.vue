@@ -131,6 +131,9 @@
                                                 title="Tunda"
                                                 class="p-button-sm btn-postpone-small"
                                             />
+                                        </div>
+                                        <!-- Tombol Transfer (hanya jika sudah DISETUJUI dan BELUM ditransfer) -->
+                                        <div v-else-if="canTransferItem(item) && !isTransferred(item)" class="flex gap-1 justify-center">
                                             <Button 
                                                 icon="pi pi-send"
                                                 size="small"
@@ -139,6 +142,21 @@
                                                 @click="confirmItemAction(idx, item, 'transfer')"
                                                 title="Transfer"
                                                 class="p-button-sm"
+                                            />
+                                        </div>
+                                        <!-- Status Sudah Ditransfer dengan tombol lihat bukti -->
+                                        <div v-else-if="isTransferred(item)" class="space-y-2">
+                                            <div class="flex items-center justify-center gap-2">
+                                                <i class="pi pi-check-circle text-green-600 dark:text-green-400"></i>
+                                                <span class="text-sm font-medium text-green-600 dark:text-green-400">Sudah Ditransfer</span>
+                                            </div>
+                                            <Button 
+                                                icon="pi pi-file"
+                                                size="small"
+                                                severity="secondary" 
+                                                @click="showTransferEvidenceDialog(item)"
+                                                label="Lihat Bukti"
+                                                class="p-button-sm w-full"
                                             />
                                         </div>
                                         <span v-else class="text-xs text-gray-500 dark:text-gray-400">
@@ -212,6 +230,9 @@
                                                     @click="confirmItemAction(idx, item, 'postpone')"
                                                     class="w-full btn-postpone-small"
                                                 />
+                                            </div>
+                                            <!-- Tombol Transfer Mobile (hanya jika sudah DISETUJUI dan BELUM ditransfer) -->
+                                            <div v-else-if="canTransferItem(item) && !isTransferred(item)" class="mt-3">
                                                 <Button 
                                                     label="Transfer"
                                                     icon="pi pi-send"
@@ -219,6 +240,21 @@
                                                     severity="info" 
                                                     :loading="processingItemAction[idx] === 'transfer'" 
                                                     @click="confirmItemAction(idx, item, 'transfer')"
+                                                    class="w-full"
+                                                />
+                                            </div>
+                                            <!-- Status Sudah Ditransfer dengan tombol lihat bukti Mobile -->
+                                            <div v-else-if="isTransferred(item)" class="mt-3 space-y-2">
+                                                <div class="flex items-center justify-center gap-2 mb-2">
+                                                    <i class="pi pi-check-circle text-green-600 dark:text-green-400"></i>
+                                                    <span class="text-sm font-medium text-green-600 dark:text-green-400">Sudah Ditransfer</span>
+                                                </div>
+                                                <Button 
+                                                    label="Lihat Bukti"
+                                                    icon="pi pi-file"
+                                                    size="small"
+                                                    severity="secondary" 
+                                                    @click="showTransferEvidenceDialog(item)"
                                                     class="w-full"
                                                 />
                                             </div>
@@ -277,50 +313,211 @@
             </div>
         </div>
 
-        <!-- Confirmation Dialog untuk Item -->
+
+
+        <!-- Transfer Dialog -->
         <Dialog 
-            v-model:visible="showItemConfirmDialog" 
-            :style="{ width: '450px' }" 
-            header="Konfirmasi Validasi Item" 
+            v-model:visible="showTransferDialog" 
+            :style="{ width: '500px' }" 
+            header="Form Transfer" 
             :modal="true" 
             :closable="true"
             :draggable="false"
         >
-            <div class="flex items-center gap-4">
-                <i :class="getDialogIconClass(itemActionToConfirm)" />
-                <div class="flex-1">
-                    <p class="mb-2">
-                        Apakah Anda yakin ingin
-                        <strong class="text-primary">{{ getActionLabel(itemActionToConfirm) }}</strong>
-                        item berikut:
-                    </p>
-                    <p class="font-bold text-lg mb-2">
-                        {{ selectedItem?.jenis || selectedItem?.nama_biaya || '-' }}
+            <div class="space-y-4">
+                <div>
+                    <p class="mb-3 text-gray-700 dark:text-gray-300">
+                        <strong>{{ selectedItem?.jenis || selectedItem?.nama_biaya || '-' }}</strong>
                     </p>
                     <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">
-                        Total: <strong>{{ formatCurrency(selectedItem?.total_biaya || 0) }}</strong>
+                        Total Biaya: <strong>{{ formatCurrency(selectedItem?.total_biaya || 0) }}</strong>
                     </p>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Nominal Transfer <span class="text-red-500">*</span>
+                    </label>
+                    <InputNumber 
+                        v-model="transferForm.nominal" 
+                        :min="0"
+                        :max="selectedItem?.total_biaya || 0"
+                        mode="currency"
+                        currency="IDR"
+                        locale="id-ID"
+                        :maxFractionDigits="0"
+                        :minFractionDigits="0"
+                        useGrouping="true"
+                        class="w-full"
+                        placeholder="Masukkan nominal transfer"
+                    />
                     <small class="text-gray-500 dark:text-gray-400">
-                        <i class="pi pi-info-circle mr-1"></i>
-                        Tindakan ini akan memvalidasi item dan tidak dapat dibatalkan.
+                        Maksimal: {{ formatCurrency(selectedItem?.total_biaya || 0) }}
+                    </small>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Bukti Transfer <span class="text-red-500">*</span>
+                    </label>
+                    <FileUpload 
+                        name="bukti_transfer"
+                        :auto="false"
+                        :multiple="true"
+                        accept="image/*,.pdf"
+                        :maxFileSize="5000000"
+                        @select="onTransferFileSelect"
+                        chooseLabel="Pilih File"
+                        class="w-full file-upload-custom"
+                    >
+                        <template #header="{ chooseCallback }">
+                            <div class="flex items-center gap-2">
+                                <Button 
+                                    icon="pi pi-folder-open" 
+                                    label="Pilih File" 
+                                    @click="chooseCallback()" 
+                                    severity="info"
+                                    size="small"
+                                />
+                            </div>
+                        </template>
+                        <template #content>
+                        </template>
+                        <template #empty>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">Belum ada file dipilih</p>
+                        </template>
+                    </FileUpload>
+                    <div v-if="transferForm.bukti_transfer && transferForm.bukti_transfer.length > 0" class="mt-3 space-y-2">
+                        <div v-for="(file, idx) in transferForm.bukti_transfer" :key="idx" class="p-2 bg-green-50 dark:bg-green-900/20 rounded border border-green-200 dark:border-green-800 flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <i class="pi pi-check-circle text-green-700 dark:text-green-300"></i>
+                                <div>
+                                    <p class="text-sm text-green-700 dark:text-green-300 font-medium">{{ file.name }}</p>
+                                    <p class="text-xs text-green-600 dark:text-green-400">{{ formatFileSize(file.size) }}</p>
+                                </div>
+                            </div>
+                            <Button 
+                                icon="pi pi-trash"
+                                severity="danger"
+                                text
+                                size="small"
+                                @click="removeTransferFile(idx)"
+                            />
+                        </div>
+                    </div>
+                    <small class="text-gray-500 dark:text-gray-400">
+                        Format: PDF, JPG, PNG. Maksimal 5MB per file. Pilih 1 atau lebih file.
                     </small>
                 </div>
             </div>
+
             <template #footer>
                 <Button 
                     label="Batal" 
                     icon="pi pi-times" 
                     text 
-                    @click="closeItemConfirmDialog"
+                    @click="closeTransferDialog"
                     severity="secondary"
                 />
                 <Button 
-                    :label="`Ya, ${getActionLabel(itemActionToConfirm)}`" 
-                    icon="pi pi-check" 
-                    :severity="getActionSeverity(itemActionToConfirm)" 
-                    :class="itemActionToConfirm === 'postpone' ? 'btn-confirm-postpone' : ''"
-                    @click="onConfirmItemAction"
+                    label="Ya, Transfer" 
+                    icon="pi pi-send" 
+                    severity="info"
+                    :loading="processingTransfer"
+                    @click="submitTransfer"
                     autofocus
+                />
+            </template>
+        </Dialog>
+
+        <!-- Transfer Evidence Dialog -->
+        <Dialog 
+            v-model:visible="showTransferEvidenceModal" 
+            :style="{ width: '600px', maxHeight: '80vh' }" 
+            header="Bukti Transfer" 
+            :modal="true" 
+            :closable="true"
+            :draggable="false"
+        >
+            <div class="space-y-4 max-h-[70vh] overflow-y-auto">
+                <div v-if="selectedTransferEvidenceItem" class="space-y-3">
+                    <div>
+                        <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">Item</p>
+                        <p class="font-medium text-gray-900 dark:text-gray-100">
+                            {{ selectedTransferEvidenceItem?.jenis || selectedTransferEvidenceItem?.nama_biaya || '-' }}
+                        </p>
+                    </div>
+                    
+                    <div>
+                        <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">Nominal Transfer</p>
+                        <p class="font-medium text-gray-900 dark:text-gray-100">
+                            {{ formatCurrency(selectedTransferEvidenceItem?.raw?.transfer_nominal || 0) }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">Bukti Transfer</p>
+                        <div v-if="getTransferProofFiles(selectedTransferEvidenceItem).length > 0" class="space-y-3">
+                            <div 
+                                v-for="(file, idx) in getTransferProofFiles(selectedTransferEvidenceItem)" 
+                                :key="idx" 
+                                class="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden bg-white dark:bg-gray-800"
+                            >
+                                <!-- Preview untuk gambar -->
+                                <div v-if="isImageFile(file)" class="p-3">
+                                    <img 
+                                        :src="`http://localhost:8001/storage/${file}`" 
+                                        :alt="file.split('/').pop()"
+                                        class="w-full rounded border border-gray-200 dark:border-gray-700 max-h-96 object-contain"
+                                        @error="onImageLoadError"
+                                    />
+                                </div>
+                                
+                                <!-- Info file -->
+                                <div class="p-3 border-t border-gray-200 dark:border-gray-700">
+                                    <div class="flex items-center justify-between">
+                                        <div class="flex items-center gap-2 flex-1 min-w-0">
+                                            <i v-if="isImageFile(file)" class="pi pi-image text-blue-600 dark:text-blue-400"></i>
+                                            <i v-else class="pi pi-file text-gray-600 dark:text-gray-400"></i>
+                                            <div class="flex-1 min-w-0">
+                                                <p class="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
+                                                    {{ file.split('/').pop() }}
+                                                </p>
+                                                <p class="text-xs text-gray-500 dark:text-gray-400 truncate">
+                                                    {{ file }}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <a 
+                                            :href="`/storage/${file}`" 
+                                            :download="file.split('/').pop()"
+                                            class="ml-2 flex-shrink-0"
+                                        >
+                                            <Button 
+                                                icon="pi pi-download"
+                                                severity="secondary"
+                                                text
+                                                size="small"
+                                                title="Download"
+                                            />
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-else class="p-3 bg-gray-50 dark:bg-gray-700 rounded text-sm text-gray-600 dark:text-gray-400">
+                            Tidak ada bukti transfer
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <template #footer>
+                <Button 
+                    label="Tutup" 
+                    icon="pi pi-times" 
+                    severity="secondary"
+                    @click="showTransferEvidenceModal = false"
                 />
             </template>
         </Dialog>
@@ -332,6 +529,8 @@ import { useLayout } from '@/layout/composables/layout';
 import { PengadaanService } from '@/service/PengadaanService';
 import Button from 'primevue/button';
 import Dialog from 'primevue/dialog';
+import FileUpload from 'primevue/fileupload';
+import InputNumber from 'primevue/inputnumber';
 import Tag from 'primevue/tag';
 import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, ref } from 'vue';
@@ -343,17 +542,22 @@ const toast = useToast();
 const id = route.params?.id;
 const errorMessage = ref('');
 const data = ref(null);
-const exportLoading = ref(false);
 const processingItemAction = ref({});
-
-// Dialog state untuk item
-const showItemConfirmDialog = ref(false);
-const itemActionToConfirm = ref('');
-const selectedItemIndex = ref(null);
+const processingTransfer = ref(false);
 const selectedItem = ref(null);
 
+// Dialog state untuk transfer
+const showTransferDialog = ref(false);
+const transferForm = ref({
+    nominal: 0,
+    bukti_transfer: [] // Array of files, bukan single file
+});
+
+// Dialog state untuk view transfer evidence
+const showTransferEvidenceModal = ref(false);
+const selectedTransferEvidenceItem = ref(null);
+
 const { isDarkTheme } = useLayout();
-const isDark = computed(() => isDarkTheme.value);
 
 const formatCurrency = (amount) => {
     if (!amount || amount === 0) return 'Rp 0';
@@ -368,6 +572,14 @@ const formatDate = (date) => {
     if (!date) return '-';
     const d = new Date(date);
     return `${d.getDate().toString().padStart(2, '0')}-${(d.getMonth() + 1).toString().padStart(2, '0')}-${d.getFullYear()}`;
+};
+
+const formatFileSize = (bytes) => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
 };
 
 const getStatusLabel = (status) => {
@@ -459,6 +671,48 @@ const canProcessItem = (item) => {
     return true;
 };
 
+const canTransferItem = (item) => {
+    if (!item || !item.raw) return false;
+    
+    const statusLabel = getItemStatusLabel(item);
+    
+    // Transfer hanya bisa dilakukan jika item sudah DISETUJUI (approved)
+    return statusLabel === 'DISETUJUI';
+};
+
+const isTransferred = (item) => {
+    if (!item || !item.raw) return false;
+    return item.raw.transfer_status === 'transfer';
+};
+
+const getTransferProofFiles = (item) => {
+    if (!item || !item.raw || !item.raw.bukti_transfer) return [];
+    try {
+        const files = JSON.parse(item.raw.bukti_transfer);
+        return Array.isArray(files) ? files : [];
+    } catch (e) {
+        console.error('Error parsing transfer proof files:', e);
+        return [];
+    }
+};
+
+const isImageFile = (filePath) => {
+    if (!filePath) return false;
+    const imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'];
+    const extension = filePath.split('.').pop().toLowerCase();
+    return imageExtensions.includes(extension);
+};
+
+const showTransferEvidenceDialog = (item) => {
+    selectedTransferEvidenceItem.value = item;
+    showTransferEvidenceModal.value = true;
+};
+
+const onImageLoadError = (e) => {
+    console.error('Image load error for:', e.target.src);
+    e.target.style.display = 'none';
+};
+
 const getActionLabel = (action) => {
     const actionMap = {
         approve: 'menyetujui',
@@ -469,43 +723,16 @@ const getActionLabel = (action) => {
     return actionMap[action] || action;
 };
 
-const getActionSeverity = (action) => {
-    const severityMap = {
-        approve: 'success',
-        reject: 'danger',
-        postpone: 'warn',
-        transfer: 'info'
-    };
-    return severityMap[action] || 'secondary';
-};
-
-const getDialogIconClass = (action) => {
-    switch(action) {
-        case 'approve':
-            return 'pi pi-check-circle text-4xl text-green-500';
-        case 'reject':
-            return 'pi pi-times-circle text-4xl text-red-500';
-        case 'postpone':
-            return 'pi pi-clock text-4xl text-yellow-500';
-        case 'transfer':
-            return 'pi pi-send text-4xl text-blue-500';
-        default:
-            return 'pi pi-exclamation-triangle text-4xl text-orange-500';
-    }
-};
-
+// Langsung proses aksi tanpa dialog konfirmasi
 const confirmItemAction = (index, item, action) => {
-    selectedItemIndex.value = index;
-    selectedItem.value = item;
-    itemActionToConfirm.value = action;
-    showItemConfirmDialog.value = true;
-};
-
-const closeItemConfirmDialog = () => {
-    showItemConfirmDialog.value = false;
-    itemActionToConfirm.value = '';
-    selectedItemIndex.value = null;
-    selectedItem.value = null;
+    if (action === 'transfer') {
+        // Untuk transfer, simpan selectedItem dan buka dialog transfer
+        selectedItem.value = item;
+        showTransferDialog.value = true;
+    } else {
+        // Untuk aksi lain, proses langsung tanpa dialog
+        handleItemAction(index, item, action);
+    }
 };
 
 // ✅ PERBAIKAN: Method untuk validasi PER ITEM (bukan keseluruhan)
@@ -582,11 +809,113 @@ const handleItemAction = async (index, item, action) => {
     }
 };
 
-const onConfirmItemAction = () => {
-    if (itemActionToConfirm.value && selectedItemIndex.value !== null && selectedItem.value) {
-        handleItemAction(selectedItemIndex.value, selectedItem.value, itemActionToConfirm.value);
+const onTransferFileSelect = (event) => {
+    if (event.files && event.files.length > 0) {
+        // Tambahkan file baru ke array
+        transferForm.value.bukti_transfer = Array.from(event.files);
     }
-    closeItemConfirmDialog();
+};
+
+const removeTransferFile = (index) => {
+    transferForm.value.bukti_transfer.splice(index, 1);
+};
+
+const closeTransferDialog = () => {
+    showTransferDialog.value = false;
+    transferForm.value = {
+        nominal: 0,
+        bukti_transfer: [] // Reset ke array kosong
+    };
+};
+
+const submitTransfer = async () => {
+    // Validasi
+    if (!transferForm.value.nominal || transferForm.value.nominal <= 0) {
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Nominal transfer harus lebih dari 0',
+            life: 3000
+        });
+        return;
+    }
+
+    if (transferForm.value.nominal > (selectedItem.value?.total_biaya || 0)) {
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Nominal transfer tidak boleh melebihi total biaya',
+            life: 3000
+        });
+        return;
+    }
+
+    if (!transferForm.value.bukti_transfer || transferForm.value.bukti_transfer.length === 0) {
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Minimal 1 file bukti transfer harus diupload',
+            life: 3000
+        });
+        return;
+    }
+
+    processingTransfer.value = true;
+
+    try {
+        // Step 1: Transfer di system-diantara (localhost:8001)
+        const formData = new FormData();
+        formData.append('detail_id', selectedItem.value.raw.id);
+        formData.append('nominal_transfer', transferForm.value.nominal);
+        
+        // Append semua file ke FormData
+        transferForm.value.bukti_transfer.forEach((file, index) => {
+            formData.append(`bukti_transfer[${index}]`, file);
+        });
+
+        const transferResponse = await PengadaanService.transferDetailWithFile(data.value.id, formData);
+
+        if (transferResponse?.data?.status !== 200 && transferResponse?.status !== 200) {
+            throw new Error('Transfer gagal');
+        }
+
+        // Step 2: Generate journal otomatis di accounting-diantara-back (localhost:8000)
+        const journalPayload = {
+            detail_id: selectedItem.value.raw.id,
+            transfer_nominal: transferForm.value.nominal
+        };
+
+        const journalResponse = await PengadaanService.generateTransferJournal(data.value.id, journalPayload);
+
+        if (journalResponse?.data?.status === 200 || journalResponse?.status === 200) {
+            toast.add({
+                severity: 'success',
+                summary: 'Sukses',
+                detail: 'Item berhasil ditransfer dan jurnal otomatis dibuat',
+                life: 3000
+            });
+
+            closeTransferDialog();
+            setTimeout(() => loadData(), 1000);
+        } else {
+            throw new Error('Gagal membuat journal');
+        }
+    } catch (err) {
+        console.error('Transfer error:', err);
+        const errorMessage = err.response?.data?.message 
+            || err.response?.data?.error
+            || err.message 
+            || 'Gagal mentransfer item';
+            
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: errorMessage,
+            life: 5000
+        });
+    } finally {
+        processingTransfer.value = false;
+    }
 };
 
 const loadData = async () => {
@@ -715,5 +1044,22 @@ onMounted(() => {
 
 :deep(.p-button-sm .p-button-icon) {
     font-size: 0.875rem;
+}
+
+/* Hide default upload/cancel buttons in FileUpload */
+:deep(.file-upload-custom .p-fileupload-choose) {
+    display: none !important;
+}
+
+:deep(.file-upload-custom .p-fileupload-upload) {
+    display: none !important;
+}
+
+:deep(.file-upload-custom .p-fileupload-cancel) {
+    display: none !important;
+}
+
+:deep(.file-upload-custom .p-fileupload-content) {
+    display: none !important;
 }
 </style>
