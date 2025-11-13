@@ -359,14 +359,8 @@
         </Dialog>
 
         <!-- Transfer Dialog -->
-        <Dialog 
-            v-model:visible="showTransferDialog" 
-            :style="{ width: '500px' }" 
-            header="Form Transfer" 
-            :modal="true" 
-            :closable="true"
-            :draggable="false"
-        >
+        <!-- Transfer Dialog -->
+        <Dialog v-model:visible="showTransferDialog" :style="{ width: '600px' }" header="Form Transfer" :modal="true" :closable="true" :draggable="false">
             <div class="space-y-4">
                 <div>
                     <p class="mb-3 text-gray-700 dark:text-gray-300">
@@ -378,11 +372,9 @@
                 </div>
 
                 <div class="space-y-2">
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                        Nominal Transfer <span class="text-red-500">*</span>
-                    </label>
-                    <InputNumber 
-                        v-model="transferForm.nominal" 
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300"> Nominal Transfer <span class="text-red-500">*</span> </label>
+                    <InputNumber
+                        v-model="transferForm.nominal"
                         :min="0"
                         :max="selectedItem?.total_biaya || selectedItem?.total || 0"
                         mode="currency"
@@ -394,38 +386,28 @@
                         class="w-full"
                         placeholder="Masukkan nominal transfer"
                     />
-                    <small class="text-gray-500 dark:text-gray-400">
-                        Maksimal: {{ formatCurrency(selectedItem?.total_biaya || selectedItem?.total || 0) }}
-                    </small>
+                    <small class="text-gray-500 dark:text-gray-400"> Maksimal: {{ formatCurrency(selectedItem?.total_biaya || selectedItem?.total || 0) }} </small>
+                </div>
+
+                <!-- ✅ TAMBAHKAN: COA Selection untuk Transfer -->
+                <div class="space-y-2">
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300"> COA Transfer (Kredit) <span class="text-red-500">*</span> </label>
+                    <div class="flex gap-2">
+                        <InputText v-model="transferCoaName" placeholder="Pilih COA untuk transfer" readonly class="flex-1" />
+                        <Button icon="pi pi-search" @click="openTransferCoaModal" severity="info" />
+                    </div>
+                    <small class="text-gray-500 dark:text-gray-400"> COA ini akan menjadi KREDIT di jurnal transfer </small>
                 </div>
 
                 <div class="space-y-2">
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                        Bukti Transfer <span class="text-red-500">*</span>
-                    </label>
-                    <FileUpload 
-                        name="bukti_transfer"
-                        :auto="false"
-                        :multiple="true"
-                        accept="image/*,.pdf"
-                        :maxFileSize="5000000"
-                        @select="onTransferFileSelect"
-                        chooseLabel="Pilih File"
-                        class="w-full file-upload-custom"
-                    >
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300"> Bukti Transfer <span class="text-red-500">*</span> </label>
+                    <FileUpload name="bukti_transfer" :auto="false" :multiple="true" accept="image/*,.pdf" :maxFileSize="5000000" @select="onTransferFileSelect" chooseLabel="Pilih File" class="w-full file-upload-custom">
                         <template #header="{ chooseCallback }">
                             <div class="flex items-center gap-2">
-                                <Button 
-                                    icon="pi pi-folder-open" 
-                                    label="Pilih File" 
-                                    @click="chooseCallback()" 
-                                    severity="info"
-                                    size="small"
-                                />
+                                <Button icon="pi pi-folder-open" label="Pilih File" @click="chooseCallback()" severity="info" size="small" />
                             </div>
                         </template>
-                        <template #content>
-                        </template>
+                        <template #content></template>
                         <template #empty>
                             <p class="text-sm text-gray-500 dark:text-gray-400">Belum ada file dipilih</p>
                         </template>
@@ -439,49 +421,71 @@
                                     <p class="text-xs text-green-600 dark:text-green-400">{{ formatFileSize(file.size) }}</p>
                                 </div>
                             </div>
-                            <Button 
-                                icon="pi pi-trash"
-                                severity="danger"
-                                text
-                                size="small"
-                                @click="removeTransferFile(idx)"
-                            />
+                            <Button icon="pi pi-trash" severity="danger" text size="small" @click="removeTransferFile(idx)" />
                         </div>
                     </div>
-                    <small class="text-gray-500 dark:text-gray-400">
-                        Format: PDF, JPG, PNG. Maksimal 5MB per file. Pilih 1 atau lebih file.
-                    </small>
+                    <small class="text-gray-500 dark:text-gray-400"> Format: PDF, JPG, PNG. Maksimal 5MB per file </small>
                 </div>
             </div>
 
             <template #footer>
-                <Button 
-                    label="Batal" 
-                    icon="pi pi-times" 
-                    text 
-                    @click="closeTransferDialog"
-                    severity="secondary"
-                />
-                <Button 
-                    label="Ya, Transfer" 
-                    icon="pi pi-send" 
-                    severity="info"
-                    :loading="processingTransfer"
-                    @click="submitTransfer"
-                    autofocus
-                />
+                <Button label="Batal" icon="pi pi-times" text @click="closeTransferDialog" severity="secondary" />
+                <Button label="Ya, Transfer" icon="pi pi-send" severity="info" :loading="processingTransfer" @click="submitTransfer" autofocus />
             </template>
         </Dialog>
 
+        <!-- ✅ TAMBAHKAN: Modal untuk pilih COA Transfer -->
+        <Dialog v-model:visible="showTransferCoaModal" :style="{ width: '800px' }" header="Pilih COA untuk Transfer" :modal="true">
+            <div>
+                <div class="flex justify-between items-center mb-4">
+                    <div class="flex items-center gap-2">
+                        <span>Show</span>
+                        <Dropdown v-model="coaRowsPerPage" :options="[5, 10, 25, 50]" class="w-20" />
+                        <span>entries</span>
+                    </div>
+                    <InputText v-model="coaSearchQuery" placeholder="Search COA..." class="w-60" />
+                </div>
+
+                <DataTable
+                    :value="coaListForTransfer"
+                    :paginator="true"
+                    :rows="coaRowsPerPage"
+                    :totalRecords="coaTotalForTransfer"
+                    :loading="coaLoadingForTransfer"
+                    @page="onCoaPageForTransfer"
+                    :lazy="true"
+                    selectionMode="single"
+                    v-model:selection="selectedTransferCoa"
+                    @rowSelect="onTransferCoaRowSelect"
+                >
+                    <Column field="no" header="No." style="width: 80px">
+                        <template #body="slotProps">
+                            {{ slotProps.index + 1 + coaPageForTransfer * coaRowsPerPage }}
+                        </template>
+                    </Column>
+
+                    <Column field="code" header="Kode" :sortable="true">
+                        <template #body="slotProps">
+                            {{ slotProps.data.code }}
+                        </template>
+                    </Column>
+
+                    <Column field="name" header="Nama" :sortable="true">
+                        <template #body="slotProps">
+                            {{ slotProps.data.name }}
+                        </template>
+                    </Column>
+                </DataTable>
+
+                <div class="flex justify-end gap-2 mt-4">
+                    <Button label="Tutup" @click="showTransferCoaModal = false" severity="secondary" />
+                    <Button label="Pilih COA" @click="confirmTransferCoa" :disabled="!selectedTransferCoa" />
+                </div>
+            </div>
+        </Dialog>
+
         <!-- Transfer Evidence Dialog -->
-        <Dialog 
-            v-model:visible="showTransferEvidenceModal" 
-            :style="{ width: '600px', maxHeight: '80vh' }" 
-            header="Bukti Transfer" 
-            :modal="true" 
-            :closable="true"
-            :draggable="false"
-        >
+        <Dialog v-model:visible="showTransferEvidenceModal" :style="{ width: '600px', maxHeight: '80vh' }" header="Bukti Transfer" :modal="true" :closable="true" :draggable="false">
             <div class="space-y-4 max-h-[70vh] overflow-y-auto">
                 <div v-if="selectedTransferEvidenceItem" class="space-y-3">
                     <div>
@@ -490,7 +494,7 @@
                             {{ selectedTransferEvidenceItem?.jenis || selectedTransferEvidenceItem?.nama_biaya || '-' }}
                         </p>
                     </div>
-                    
+
                     <div>
                         <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">Nominal Transfer</p>
                         <p class="font-medium text-gray-900 dark:text-gray-100">
@@ -501,21 +505,12 @@
                     <div>
                         <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">Bukti Transfer</p>
                         <div v-if="getTransferProofFiles(selectedTransferEvidenceItem).length > 0" class="space-y-3">
-                            <div 
-                                v-for="(file, idx) in getTransferProofFiles(selectedTransferEvidenceItem)" 
-                                :key="idx" 
-                                class="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden bg-white dark:bg-gray-800"
-                            >
+                            <div v-for="(file, idx) in getTransferProofFiles(selectedTransferEvidenceItem)" :key="idx" class="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden bg-white dark:bg-gray-800">
                                 <!-- Preview untuk gambar -->
                                 <div v-if="isImageFile(file)" class="p-3">
-                                    <img 
-                                        :src="`http://localhost:8001/storage/${file}`" 
-                                        :alt="file.split('/').pop()"
-                                        class="w-full rounded border border-gray-200 dark:border-gray-700 max-h-96 object-contain"
-                                        @error="onImageLoadError"
-                                    />
+                                    <img :src="`http://localhost:8001/storage/${file}`" :alt="file.split('/').pop()" class="w-full rounded border border-gray-200 dark:border-gray-700 max-h-96 object-contain" @error="onImageLoadError" />
                                 </div>
-                                
+
                                 <!-- Info file -->
                                 <div class="p-3 border-t border-gray-200 dark:border-gray-700">
                                     <div class="flex items-center justify-between">
@@ -531,37 +526,20 @@
                                                 </p>
                                             </div>
                                         </div>
-                                        <a 
-                                            :href="`http://localhost:8001/storage/${file}`" 
-                                            :download="file.split('/').pop()"
-                                            class="ml-2 flex-shrink-0"
-                                        >
-                                            <Button 
-                                                icon="pi pi-download"
-                                                severity="secondary"
-                                                text
-                                                size="small"
-                                                title="Download"
-                                            />
+                                        <a :href="`http://localhost:8001/storage/${file}`" :download="file.split('/').pop()" class="ml-2 flex-shrink-0">
+                                            <Button icon="pi pi-download" severity="secondary" text size="small" title="Download" />
                                         </a>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        <div v-else class="p-3 bg-gray-50 dark:bg-gray-700 rounded text-sm text-gray-600 dark:text-gray-400">
-                            Tidak ada bukti transfer
-                        </div>
+                        <div v-else class="p-3 bg-gray-50 dark:bg-gray-700 rounded text-sm text-gray-600 dark:text-gray-400">Tidak ada bukti transfer</div>
                     </div>
                 </div>
             </div>
 
             <template #footer>
-                <Button 
-                    label="Tutup" 
-                    icon="pi pi-times" 
-                    severity="secondary"
-                    @click="showTransferEvidenceModal = false"
-                />
+                <Button label="Tutup" icon="pi pi-times" severity="secondary" @click="showTransferEvidenceModal = false" />
             </template>
         </Dialog>
     </div>
@@ -570,10 +548,15 @@
 <script setup>
 import { PenggantianService } from '@/service/PenggantianService';
 import axios from 'axios';
+import apiClient from '@/axios';
 import Button from 'primevue/button';
+import Column from 'primevue/column';
+import DataTable from 'primevue/datatable';
 import Dialog from 'primevue/dialog';
+import Dropdown from 'primevue/dropdown';
 import FileUpload from 'primevue/fileupload';
 import InputNumber from 'primevue/inputnumber';
+import InputText from 'primevue/inputtext';
 import Tag from 'primevue/tag';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
@@ -602,13 +585,81 @@ const selectedItem = ref(null);
 const showTransferDialog = ref(false);
 const transferForm = ref({
     nominal: 0,
-    bukti_transfer: []
+    bukti_transfer: [],
+    transfer_coa_id: null
 });
+
+const transferCoaName = ref('');
+const showTransferCoaModal = ref(false);
+const coaListForTransfer = ref([]);
+const coaTotalForTransfer = ref(0);
+const coaLoadingForTransfer = ref(false);
+const coaPageForTransfer = ref(0);
+const coaRowsPerPage = ref(10);
+const coaSearchQuery = ref('');
+const selectedTransferCoa = ref(null);
 
 // Dialog state untuk view transfer evidence
 const showTransferEvidenceModal = ref(false);
 const selectedTransferEvidenceItem = ref(null);
 const processingTransfer = ref(false);
+
+const openTransferCoaModal = () => {
+    selectedTransferCoa.value = null;
+    showTransferCoaModal.value = true;
+    fetchCoaListForTransfer();
+};
+
+const fetchCoaListForTransfer = async (page = 0, search = '') => {
+    coaLoadingForTransfer.value = true;
+    try {
+        const response = await apiClient.get('http://localhost:8000/api/accounts', {
+            params: {
+                search: search,
+                page: page + 1,
+                rows: coaRowsPerPage.value,
+                active: 1
+            }
+        });
+        coaListForTransfer.value = response.data.data || [];
+        coaTotalForTransfer.value = response.data.total || coaListForTransfer.value.length;
+    } catch (e) {
+        console.error('Error loading COA:', e);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Gagal memuat daftar COA',
+            life: 3000
+        });
+        coaListForTransfer.value = [];
+        coaTotalForTransfer.value = 0;
+    } finally {
+        coaLoadingForTransfer.value = false;
+    }
+};
+
+const onCoaPageForTransfer = (event) => {
+    coaPageForTransfer.value = event.page;
+    fetchCoaListForTransfer(coaPageForTransfer.value, coaSearchQuery.value);
+};
+
+const onTransferCoaRowSelect = (event) => {
+    selectedTransferCoa.value = event.data;
+};
+
+const confirmTransferCoa = () => {
+    if (selectedTransferCoa.value) {
+        transferForm.value.transfer_coa_id = selectedTransferCoa.value.id;
+        transferCoaName.value = selectedTransferCoa.value.name;
+        showTransferCoaModal.value = false;
+        selectedTransferCoa.value = null;
+    }
+};
+
+watch(coaSearchQuery, (val) => {
+    coaPageForTransfer.value = 0;
+    fetchCoaListForTransfer(coaPageForTransfer.value, val);
+});
 
 const formatCurrency = (amount) => {
     const n = Number(amount) || 0;
@@ -630,15 +681,15 @@ const formatDate = (date) => {
 const getStatusSeverity = (status) => {
     // Cek status berdasarkan validasi item
     if (data.value && data.value.details && data.value.details.length > 0) {
-        const allValidated = data.value.details.every(item => {
+        const allValidated = data.value.details.every((item) => {
             if (!item || !item.raw) return false;
             const raw = item.raw;
             return raw.bod_status || raw.finance_status || raw.pic_status;
         });
-        
+
         return allValidated ? 'success' : 'secondary';
     }
-    
+
     const s = String(status || '').toLowerCase();
     if (s.includes('validat') || s === 'validated') return 'success';
     return 'secondary';
@@ -757,9 +808,9 @@ const canProcessItem = (item) => {
 
 const canTransferItem = (item) => {
     if (!item || !item.raw) return false;
-    
+
     const statusLabel = getItemStatusLabel(item);
-    
+
     // Transfer hanya bisa dilakukan jika item sudah DISETUJUI (approved)
     return statusLabel === 'DISETUJUI';
 };
@@ -861,8 +912,10 @@ const closeTransferDialog = () => {
     showTransferDialog.value = false;
     transferForm.value = {
         nominal: 0,
-        bukti_transfer: []
+        bukti_transfer: [],
+        transfer_coa_id: null
     };
+    transferCoaName.value = '';
 };
 
 const submitTransfer = async () => {
@@ -877,11 +930,22 @@ const submitTransfer = async () => {
     }
 
     // Validasi tidak melebihi total biaya
-    if (transferForm.value.nominal > selectedItem.value?.total_biaya) {
+    if (transferForm.value.nominal > (selectedItem.value?.total_biaya || selectedItem.value?.total || 0)) {
         toast.add({
             severity: 'warn',
             summary: 'Validasi',
-            detail: `Nominal tidak boleh melebihi total biaya (Rp ${selectedItem.value.total_biaya})`
+            detail: `Nominal tidak boleh melebihi total biaya`
+        });
+        return;
+    }
+
+    // ✅ TAMBAHKAN: Validasi COA transfer
+    if (!transferForm.value.transfer_coa_id) {
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Silakan pilih COA untuk transfer',
+            life: 3000
         });
         return;
     }
@@ -900,7 +964,7 @@ const submitTransfer = async () => {
     try {
         // Step 1: Transfer di system-diantara
         const formData = new FormData();
-        formData.append('detail_id', selectedItem.value.raw.id);
+        formData.append('detail_id', selectedItem.value.id);
         formData.append('nominal_transfer', transferForm.value.nominal);
         transferForm.value.bukti_transfer.forEach((file, index) => {
             formData.append(`bukti_transfer[${index}]`, file);
@@ -909,25 +973,42 @@ const submitTransfer = async () => {
         const transferResponse = await PenggantianService.transferDetailWithFile(data.value.id, formData);
         console.log('Transfer response:', transferResponse);
 
+        if (transferResponse?.data?.status !== 200 && transferResponse?.status !== 200) {
+            throw new Error('Transfer gagal');
+        }
+
         // Step 2: Generate journal di accounting-diantara-back
-        const journalResponse = await PenggantianService.generateTransferJournal(data.value.id, {
-            detail_id: selectedItem.value.raw.id,
-            transfer_nominal: transferForm.value.nominal
+        // ✅ UPDATED: Sertakan transfer_coa_id
+        const journalPayload = {
+            penggantian_id: data.value.id,
+            detail_id: selectedItem.value.id,
+            transfer_nominal: transferForm.value.nominal,
+            transfer_coa_id: transferForm.value.transfer_coa_id // ✅ TAMBAHKAN
+        };
+
+        const journalResponse = await axios.post('http://localhost:8000/api/penggantian-journal/transfer', journalPayload, {
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json'
+            }
         });
         console.log('Journal response:', journalResponse);
 
-        // Success
-        toast.add({
-            severity: 'success',
-            summary: 'Sukses',
-            detail: 'Transfer dan jurnal berhasil dibuat'
-        });
+        if (journalResponse?.data?.success || journalResponse?.status === 200) {
+            toast.add({
+                severity: 'success',
+                summary: 'Sukses',
+                detail: 'Transfer berhasil dan jurnal otomatis dibuat',
+                life: 3000
+            });
 
-        closeTransferDialog();
-        // Reload data after 1 second
-        setTimeout(() => {
-            loadData();
-        }, 1000);
+            closeTransferDialog();
+            setTimeout(() => {
+                loadData();
+            }, 1000);
+        } else {
+            throw new Error('Gagal membuat journal transfer');
+        }
     } catch (error) {
         console.error('Transfer error:', error);
         toast.add({

@@ -36,23 +36,9 @@
                     <div class="flex items-center justify-between mb-4">
                         <h4 class="m-0 text-xl font-semibold">Daftar Kategori Biaya</h4>
                         <div class="flex items-center gap-3">
-                            <Button 
-                                icon="pi pi-refresh" 
-                                outlined 
-                                @click="refreshData" 
-                                :loading="refreshing"
-                                v-tooltip="'Refresh Data'"
-                            />
+                            <Button icon="pi pi-refresh" outlined @click="refreshData" :loading="refreshing" v-tooltip="'Refresh Data'" />
                             <!-- ✅ ADDED: Status Filter Dropdown -->
-                            <Dropdown 
-                                v-model="statusFilter" 
-                                :options="statusOptions" 
-                                optionLabel="label" 
-                                optionValue="value" 
-                                placeholder="Filter Status" 
-                                class="w-40" 
-                                showClear 
-                            />
+                            <Dropdown v-model="statusFilter" :options="statusOptions" optionLabel="label" optionValue="value" placeholder="Filter Status" class="w-40" showClear />
                             <IconField>
                                 <InputIcon><i class="pi pi-search" /></InputIcon>
                                 <InputText v-model="filters" placeholder="Cari kategori biaya..." class="w-64" />
@@ -87,15 +73,28 @@
                     </template>
                 </Column>
 
-                <!-- ✅ UPDATED: Tambahkan warning jika COA kosong -->
-                <Column field="coa_name" header="COA" :sortable="false" style="min-width: 20rem; white-space: nowrap">
+                <!-- ✅ COA Debit Column -->
+                <Column field="coa_debit_name" header="COA Debit" :sortable="false" style="min-width: 15rem">
                     <template #body="slotProps">
-                        <div v-if="slotProps.data.coa_name" class="font-medium">
-                            {{ slotProps.data.coa_name }}
+                        <div v-if="slotProps.data.coa_debit_name" class="font-medium">
+                            {{ slotProps.data.coa_debit_name }}
                         </div>
                         <div v-else class="flex items-center gap-2">
                             <i class="pi pi-exclamation-triangle text-orange-500"></i>
-                            <span class="text-orange-600 font-semibold">Harap menambahkan COA</span>
+                            <span class="text-orange-600 text-sm">Belum diset</span>
+                        </div>
+                    </template>
+                </Column>
+
+                <!-- ✅ COA Kredit Column -->
+                <Column field="coa_kredit_name" header="COA Kredit" :sortable="false" style="min-width: 15rem">
+                    <template #body="slotProps">
+                        <div v-if="slotProps.data.coa_kredit_name" class="font-medium">
+                            {{ slotProps.data.coa_kredit_name }}
+                        </div>
+                        <div v-else class="flex items-center gap-2">
+                            <i class="pi pi-exclamation-triangle text-orange-500"></i>
+                            <span class="text-orange-600 text-sm">Belum diset</span>
                         </div>
                     </template>
                 </Column>
@@ -104,15 +103,8 @@
                 <Column field="status" header="Status" :sortable="true" style="min-width: 10rem; white-space: nowrap">
                     <template #body="slotProps">
                         <div class="flex items-center gap-2">
-                            <Tag 
-                                :value="slotProps.data.status ? 'Aktif' : 'Nonaktif'" 
-                                :severity="slotProps.data.status ? 'success' : 'danger'" 
-                            />
-                            <i 
-                                v-if="!slotProps.data.coa_id" 
-                                class="pi pi-info-circle text-orange-500"
-                                v-tooltip="'Status nonaktif karena COA belum ditambahkan'"
-                            ></i>
+                            <Tag :value="slotProps.data.status ? 'Aktif' : 'Nonaktif'" :severity="slotProps.data.status ? 'success' : 'danger'" />
+                            <i v-if="!slotProps.data.coa_debit_id || !slotProps.data.coa_kredit_id" class="pi pi-info-circle text-orange-500" v-tooltip="'Status nonaktif karena COA Debit dan/atau Kredit belum ditambahkan'"></i>
                         </div>
                     </template>
                 </Column>
@@ -120,26 +112,17 @@
                 <Column header="Aksi" style="min-width: 8rem; white-space: nowrap">
                     <template #body="slotProps">
                         <div class="flex gap-2">
-                            <Button 
-                                v-if="hasPermission('kategori-biaya.edit')" 
-                                icon="pi pi-pencil" 
-                                outlined 
-                                rounded 
-                                size="small" 
-                                :severity="!slotProps.data.coa_id ? 'warning' : 'info'"
-                                @click="router.push({ name: 'kategori_biaya_edit', params: { id: slotProps.data.id } })" 
-                                v-tooltip="!slotProps.data.coa_id ? 'Edit & Tambahkan COA' : 'Edit'"
+                            <Button
+                                v-if="hasPermission('kategori-biaya.edit')"
+                                icon="pi pi-pencil"
+                                outlined
+                                rounded
+                                size="small"
+                                :severity="!slotProps.data.coa_debit_id || !slotProps.data.coa_kredit_id ? 'warning' : 'info'"
+                                @click="router.push({ name: 'kategori_biaya_edit', params: { id: slotProps.data.id } })"
+                                v-tooltip="getEditTooltip(slotProps.data)"
                             />
-                            <Button 
-                                v-if="hasPermission('kategori-biaya.delete')" 
-                                icon="pi pi-trash" 
-                                outlined 
-                                rounded 
-                                size="small" 
-                                severity="danger" 
-                                @click="confirmDelete(slotProps.data)" 
-                                v-tooltip="'Hapus'" 
-                            />
+                            <Button v-if="hasPermission('kategori-biaya.delete')" icon="pi pi-trash" outlined rounded size="small" severity="danger" @click="confirmDelete(slotProps.data)" v-tooltip="'Hapus'" />
                         </div>
                     </template>
                 </Column>
@@ -150,7 +133,8 @@
                 <div class="flex items-center gap-4">
                     <i class="pi pi-exclamation-triangle !text-3xl text-orange-500" />
                     <span v-if="kategoriBiaya">
-                        Apakah anda yakin ingin menghapus <b>{{ kategoriBiaya.nama }}</b>?
+                        Apakah anda yakin ingin menghapus <b>{{ kategoriBiaya.nama }}</b
+                        >?
                     </span>
                 </div>
                 <template #footer>
@@ -173,7 +157,7 @@ import Dropdown from 'primevue/dropdown';
 import IconField from 'primevue/iconfield';
 import InputIcon from 'primevue/inputicon';
 import InputText from 'primevue/inputtext';
-import Tag from 'primevue/tag'; 
+import Tag from 'primevue/tag';
 import Toolbar from 'primevue/toolbar';
 import { useToast } from 'primevue/usetoast';
 import { ref, onMounted, onUnmounted, watch } from 'vue';
@@ -206,7 +190,7 @@ let refreshInterval = null;
 
 const getData = async (showLoading = true) => {
     if (showLoading) loading.value = true;
-    
+
     try {
         const params = {
             search: filters.value,
@@ -214,19 +198,27 @@ const getData = async (showLoading = true) => {
             rows: pagination.value.rows,
             sortBy: sortField.value,
             sortDesc: sortOrder.value === -1,
-            status: statusFilter.value !== null ? statusFilter.value : undefined // ✅ ADDED: Include status filter
+            status: statusFilter.value !== null ? statusFilter.value : undefined
         };
 
         const response = await apiClient.get('/kategori-biaya', { params });
         kategoriBiayaData.value = response?.data?.data || [];
         kategoriBiayaTotal.value = response?.data?.total || 0;
-        
-        // ✅ Log data yang tidak punya COA
-        const withoutCoa = kategoriBiayaData.value.filter(item => !item.coa_id);
-        if (withoutCoa.length > 0) {
-            console.info(`${withoutCoa.length} kategori biaya belum memiliki COA`);
+
+        // ✅ UPDATED: Log data yang tidak punya COA Debit/Kredit lengkap
+        const incomplete = kategoriBiayaData.value.filter((item) => !item.coa_debit_id || !item.coa_kredit_id);
+        if (incomplete.length > 0) {
+            console.warn(`${incomplete.length} kategori biaya belum memiliki COA Debit dan/atau Kredit yang lengkap`);
+
+            // Detail log untuk setiap item yang belum lengkap
+            incomplete.forEach((item) => {
+                const missing = [];
+                if (!item.coa_debit_id) missing.push('COA Debit');
+                if (!item.coa_kredit_id) missing.push('COA Kredit');
+
+                console.info(`- "${item.nama}" (${item.kode_kategori_biaya}): Missing ${missing.join(' dan ')}`);
+            });
         }
-        
     } catch (error) {
         console.error('Error loading data:', error);
         toast.add({
@@ -241,6 +233,17 @@ const getData = async (showLoading = true) => {
         if (showLoading) loading.value = false;
         refreshing.value = false;
     }
+};
+
+const getEditTooltip = (data) => {
+    if (!data.coa_debit_id && !data.coa_kredit_id) {
+        return 'Edit & Tambahkan COA Debit dan Kredit';
+    } else if (!data.coa_debit_id) {
+        return 'Edit & Tambahkan COA Debit';
+    } else if (!data.coa_kredit_id) {
+        return 'Edit & Tambahkan COA Kredit';
+    }
+    return 'Edit';
 };
 
 const refreshData = async () => {

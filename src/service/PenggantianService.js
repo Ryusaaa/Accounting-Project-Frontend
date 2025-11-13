@@ -126,55 +126,21 @@ export const PenggantianService = {
 
     async generateTransferJournal(penggantianId, payload = {}) {
         console.log('Generating transfer journal:', { penggantianId, payload });
-        
-        const detailId = payload.detail_id;
-        const transferNominal = payload.transfer_nominal;
-        
-        try {
-            const penggantianData = await this.get(penggantianId);
-            const detail = penggantianData?.data?.details?.find((d) => d.raw.id === detailId);
-            
-            if (!detail) {
-                throw new Error('Detail tidak ditemukan');
+
+        // ✅ UPDATED: Include transfer_coa_id
+        const journalPayload = {
+            penggantian_id: penggantianId,
+            detail_id: payload.detail_id,
+            transfer_nominal: payload.transfer_nominal,
+            transfer_coa_id: payload.transfer_coa_id 
+        };
+
+        return await axios.post(`http://localhost:8000/api/penggantian-journal/transfer`, journalPayload, {
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json'
             }
-            
-            const kategori_biaya_name = detail.kategori_biaya_name || detail.raw.kategori_biaya_name || 'Unknown';
-            
-            const journalPayload = {
-                penggantian_id: penggantianId,
-                no_penggantian: penggantianData.data.nomor_penggantian || penggantianData.data.no_penggantian,
-                tanggal: penggantianData.data.tanggal,
-                total_amount: transferNominal,
-                details: [
-                    {
-                        id: detail.raw.id,
-                        jenis: detail.jenis || detail.raw.jenis || '',
-                        nama_biaya: detail.nama_biaya || detail.raw.nama_biaya || '',
-                        total_biaya: transferNominal,
-                        raw: {
-                            id: detail.raw.id,
-                            kategori_biaya_id: detail.raw.kategori_biaya_id || 0,
-                            total: transferNominal,
-                            kategori_biaya_name: kategori_biaya_name,
-                            jenis_deskripsi: detail.raw.jenis_deskripsi || detail.jenis_deskripsi || '',
-                            nama_coa: detail.raw.nama_coa || '',
-                            account_id: detail.raw.account_id || null
-                        }
-                    }
-                ]
-            };
-            
-            console.log('Journal payload:', JSON.stringify(journalPayload, null, 2));
-            
-            return makeRequest(
-                `http://localhost:8000/api/penggantian/${penggantianId}/detail/generate-journal`,
-                'post',
-                journalPayload
-            );
-        } catch (error) {
-            console.error('Error preparing journal data:', error);
-            throw error;
-        }
+        });
     }
 };
 

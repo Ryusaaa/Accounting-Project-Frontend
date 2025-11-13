@@ -33,13 +33,24 @@
 
                 <!-- Row 2: COA Selection -->
                 <div class="flex gap-6">
-                    <div class="flex flex-col gap-2 w-full">
-                        <label for="coa" class="required">COA</label>
+                    <!-- COA Debit -->
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="coa_debit" class="required">COA Debit</label>
                         <div class="flex gap-2">
-                            <InputText id="coa" v-model="coaName" placeholder="COA" readonly class="flex-1" />
-                            <Button icon="pi pi-search" @click="openCoaModal" />
+                            <InputText id="coa_debit" v-model="coaDebitName" placeholder="COA Debit" readonly class="flex-1" />
+                            <Button icon="pi pi-search" @click="openCoaModal('debit')" />
                         </div>
-                        <p v-if="formErrors.coa_id" class="text-red-500 text-sm">{{ formErrors.coa_id }}</p>
+                        <p v-if="formErrors.coa_debit_id" class="text-red-500 text-sm">{{ formErrors.coa_debit_id }}</p>
+                    </div>
+
+                    <!-- COA Kredit -->
+                    <div class="flex flex-col gap-2 w-1/2">
+                        <label for="coa_kredit" class="required">COA Kredit</label>
+                        <div class="flex gap-2">
+                            <InputText id="coa_kredit" v-model="coaKreditName" placeholder="COA Kredit" readonly class="flex-1" />
+                            <Button icon="pi pi-search" @click="openCoaModal('kredit')" />
+                        </div>
+                        <p v-if="formErrors.coa_kredit_id" class="text-red-500 text-sm">{{ formErrors.coa_kredit_id }}</p>
                     </div>
                 </div>
             </div>
@@ -122,7 +133,8 @@ import * as yup from 'yup';
 const form = ref({
     kode_kategori_biaya: '',
     nama_kategori_biaya: '',
-    coa_id: null
+    coa_debit_id: null,
+    coa_kredit_id: null
 });
 
 const coaName = ref('');
@@ -133,6 +145,9 @@ const coaTotal = ref(0);
 const coaLoading = ref(false);
 const coaPage = ref(0);
 const selectedCoa = ref(null);
+const coaDebitName = ref('');
+const coaKreditName = ref('');
+const coaModalType = ref('');
 
 // Sorting variables
 const sortField = ref('code');
@@ -157,7 +172,8 @@ const errorMessage = ref('');
 const schema = yup.object({
     kode_kategori_biaya: yup.string().required('Kode Kategori Biaya harus di isi'),
     nama_kategori_biaya: yup.string().required('Nama Kategori Biaya harus di isi'),
-    coa_id: yup.number().required('COA harus dipilih').typeError('COA harus dipilih')
+    coa_debit_id: yup.number().required('COA Debit harus dipilih').typeError('COA Debit harus dipilih'),
+    coa_kredit_id: yup.number().required('COA Kredit harus dipilih').typeError('COA Kredit harus dipilih')
 });
 
 const validateForm = async () => {
@@ -232,7 +248,8 @@ const getRowClass = (data) => {
     return selectedCoa.value && selectedCoa.value.id === data.id ? 'p-highlight' : '';
 };
 
-const openCoaModal = () => {
+const openCoaModal = (type) => {
+    coaModalType.value = type;
     selectedCoa.value = null;
     showCoaModal.value = true;
     fetchCoaList();
@@ -245,8 +262,13 @@ const closeCoaModal = () => {
 
 const confirmCoa = () => {
     if (selectedCoa.value) {
-        form.value.coa_id = selectedCoa.value.id;
-        coaName.value = selectedCoa.value.name;
+        if (coaModalType.value === 'debit') {
+            form.value.coa_debit_id = selectedCoa.value.id;
+            coaDebitName.value = selectedCoa.value.name;
+        } else {
+            form.value.coa_kredit_id = selectedCoa.value.id;
+            coaKreditName.value = selectedCoa.value.name;
+        }
         showCoaModal.value = false;
         selectedCoa.value = null;
     }
@@ -329,19 +351,11 @@ const loadData = async () => {
             const data = response.data;
             form.value.kode_kategori_biaya = data.kode_kategori_biaya;
             form.value.nama_kategori_biaya = data.nama_kategori_biaya;
-            form.value.coa_id = data.coa_id;
-            
-            // Set nama COA untuk display
-            coaName.value = data.coa_name || (data.coa && (data.coa.name || data.coa.nama)) || '';
-            
-            // Set selected COA untuk highlight di modal
-            if (form.value.coa_id) {
-                selectedCoa.value = {
-                    id: form.value.coa_id,
-                    name: coaName.value,
-                    code: data.coa_code || ''
-                };
-            }
+            form.value.coa_debit_id = data.coa_debit_id;
+            form.value.coa_kredit_id = data.coa_kredit_id;
+
+            coaDebitName.value = data.coa_debit_name || '';
+            coaKreditName.value = data.coa_kredit_name || '';
         }
     } catch (error) {
         console.error('Error loading data:', error);
