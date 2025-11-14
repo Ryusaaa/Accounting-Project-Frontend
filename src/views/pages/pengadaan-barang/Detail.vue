@@ -870,15 +870,15 @@ const submitTransfer = async () => {
         }
 
         // Step 2: Generate transfer journal di accounting-diantara-back (localhost:8000)
-        // âœ… UPDATED: Sertakan transfer_coa_id
+        // ✅ UPDATED: Sertakan transfer_coa_id
         const journalPayload = {
             pengadaan_id: data.value.id,
             detail_id: selectedItem.value.raw.id,
             transfer_nominal: transferForm.value.nominal,
-            transfer_coa_id: transferForm.value.transfer_coa_id // âœ… User-selected COA
+            transfer_coa_id: transferForm.value.transfer_coa_id // ✅ User-selected COA
         };
 
-        const journalResponse = await axios.post('http://localhost:8000/api/pengadaan-barang-journal/transfer', journalPayload, {
+        const journalResponse = await axios.post(`http://localhost:8000/api/pengadaan-barang/${data.value.id}/detail/generate-transfer-journal`, journalPayload, {
             headers: {
                 'Content-Type': 'application/json',
                 Accept: 'application/json'
