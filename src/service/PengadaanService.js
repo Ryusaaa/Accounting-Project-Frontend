@@ -310,7 +310,7 @@ export const PengadaanService = {
 
         console.log('Transfer journal payload:', journalPayload);
 
-        return await axios.post(`http://localhost:8000/api/pengadaan-barang-journal/transfer`, journalPayload, {
+        return await axios.post(`${import.meta.env.VITE_API_URL}/pengadaan-barang-journal/transfer`, journalPayload, {
             headers: {
                 'Content-Type': 'application/json',
                 Accept: 'application/json'

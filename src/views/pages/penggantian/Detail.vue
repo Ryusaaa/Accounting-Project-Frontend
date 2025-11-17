@@ -986,7 +986,7 @@ const submitTransfer = async () => {
             transfer_coa_id: transferForm.value.transfer_coa_id // ✅ TAMBAHKAN
         };
 
-        const journalResponse = await axios.post('http://localhost:8000/api/penggantian-journal/transfer', journalPayload, {
+        const journalResponse = await axios.post(`${import.meta.env.VITE_API_URL}/penggantian-journal/transfer`, journalPayload, {
             headers: {
                 'Content-Type': 'application/json',
                 Accept: 'application/json'
