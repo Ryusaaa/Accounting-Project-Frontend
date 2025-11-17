@@ -395,7 +395,7 @@
                             <div v-for="(file, idx) in getTransferProofFiles(selectedTransferEvidenceItem)" :key="idx" class="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden bg-white dark:bg-gray-800">
                                 <!-- Preview untuk gambar -->
                                 <div v-if="isImageFile(file)" class="p-3">
-                                    <img :src="`${import.meta.env.VITE_API_SYSTEM_ASSETS_URL}/${file}`" :alt="file.split('/').pop()" class="w-full rounded border border-gray-200 dark:border-gray-700 max-h-96 object-contain" @error="onImageLoadError" />
+                                    <img :src="`${systemAssetsUrl}/${file}`" :alt="file.split('/').pop()" class="w-full rounded border border-gray-200 dark:border-gray-700 max-h-96 object-contain" @error="onImageLoadError" />
                                 </div>
 
                                 <!-- Info file -->
@@ -450,6 +450,8 @@ import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
+const baseUrl = import.meta.env.VITE_API_BASE_URL;
+const systemAssetsUrl = import.meta.env.VITE_API_SYSTEM_ASSETS_URL;
 const router = useRouter();
 const route = useRoute();
 const toast = useToast();
@@ -501,7 +503,6 @@ const openTransferCoaModal = () => {
 const fetchCoaListForTransfer = async (page = 0, search = '') => {
     coaLoadingForTransfer.value = true;
     try {
-        const baseUrl = import.meta.env.VITE_API_BASE_URL;
         const response = await apiClient.get(`${baseUrl}/accounts`, {
             params: {
                 search: search,
@@ -879,7 +880,7 @@ const submitTransfer = async () => {
             transfer_coa_id: transferForm.value.transfer_coa_id // ✅ User-selected COA
         };
 
-        const journalResponse = await axios.post(`${import.meta.env.VITE_API_BASE_URL}/pengadaan-barang/${data.value.id}/detail/generate-transfer-journal`, journalPayload, {
+        const journalResponse = await axios.post(`${baseUrl}/pengadaan-barang/${data.value.id}/detail/generate-transfer-journal`, journalPayload, {
             headers: {
                 'Content-Type': 'application/json',
                 Accept: 'application/json'

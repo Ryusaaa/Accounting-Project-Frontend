@@ -508,7 +508,7 @@
                             <div v-for="(file, idx) in getTransferProofFiles(selectedTransferEvidenceItem)" :key="idx" class="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden bg-white dark:bg-gray-800">
                                 <!-- Preview untuk gambar -->
                                 <div v-if="isImageFile(file)" class="p-3">
-                                    <img :src="`${import.meta.env.VITE_API_SYSTEM_ASSETS_URL}/${file}`" :alt="file.split('/').pop()" class="w-full rounded border border-gray-200 dark:border-gray-700 max-h-96 object-contain" @error="onImageLoadError" />
+                                    <img :src="`${systemAssetsUrl}/${file}`" :alt="file.split('/').pop()" class="w-full rounded border border-gray-200 dark:border-gray-700 max-h-96 object-contain" @error="onImageLoadError" />
                                 </div>
 
                                 <!-- Info file -->
@@ -526,7 +526,7 @@
                                                 </p>
                                             </div>
                                         </div>
-                                        <a :href="`${import.meta.env.VITE_API_SYSTEM_ASSETS_URL}/${file}`" :download="file.split('/').pop()" class="ml-2 flex-shrink-0">
+                                        <a :href="`${systemAssetsUrl}/${file}`" :download="file.split('/').pop()" class="ml-2 flex-shrink-0">
                                             <Button icon="pi pi-download" severity="secondary" text size="small" title="Download" />
                                         </a>
                                     </div>
@@ -562,6 +562,8 @@ import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
+const baseUrl = import.meta.env.VITE_API_BASE_URL;
+const systemAssetsUrl = import.meta.env.VITE_API_SYSTEM_ASSETS_URL;
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
@@ -613,7 +615,6 @@ const openTransferCoaModal = () => {
 const fetchCoaListForTransfer = async (page = 0, search = '') => {
     coaLoadingForTransfer.value = true;
     try {
-        const baseUrl = import.meta.env.VITE_API_BASE_URL;
         const response = await apiClient.get(`${baseUrl}/accounts`, {
             params: {
                 search: search,
@@ -757,10 +758,9 @@ const formatImageUrl = (url) => {
     const s = String(url).trim();
     if (s.startsWith('http://') || s.startsWith('https://')) return s;
 
-    const assetsUrl = import.meta.env.VITE_API_SYSTEM_ASSETS_URL || '';
     const normalized = s.startsWith('/') ? s.substring(1) : s;
     const encoded = encodeURIComponent(normalized);
-    return `${assetsUrl}/administrator/assets/media/penggantian/${encoded}`;
+    return `${systemAssetsUrl}/administrator/assets/media/penggantian/${encoded}`;
 };
 
 const showImagePreview = (url) => {
@@ -987,7 +987,7 @@ const submitTransfer = async () => {
             transfer_coa_id: transferForm.value.transfer_coa_id // ✅ TAMBAHKAN
         };
 
-        const journalResponse = await axios.post(`${import.meta.env.VITE_API_BASE_URL}/penggantian-journal/transfer`, journalPayload, {
+        const journalResponse = await axios.post(`${baseUrl}/penggantian-journal/transfer`, journalPayload, {
             headers: {
                 'Content-Type': 'application/json',
                 Accept: 'application/json'
