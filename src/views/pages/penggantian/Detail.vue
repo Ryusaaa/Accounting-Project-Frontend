@@ -613,7 +613,8 @@ const openTransferCoaModal = () => {
 const fetchCoaListForTransfer = async (page = 0, search = '') => {
     coaLoadingForTransfer.value = true;
     try {
-        const response = await apiClient.get(`${import.meta.env.VITE_API_SYSTEM_BASE_URL}/accounts`, {
+        const baseUrl = import.meta.env.VITE_API_BASE_URL;
+        const response = await apiClient.get(`${baseUrl}/accounts`, {
             params: {
                 search: search,
                 page: page + 1,
@@ -986,7 +987,7 @@ const submitTransfer = async () => {
             transfer_coa_id: transferForm.value.transfer_coa_id // ✅ TAMBAHKAN
         };
 
-        const journalResponse = await axios.post(`${import.meta.env.VITE_API_URL}/penggantian-journal/transfer`, journalPayload, {
+        const journalResponse = await axios.post('http://localhost:8000/api/penggantian-journal/transfer', journalPayload, {
             headers: {
                 'Content-Type': 'application/json',
                 Accept: 'application/json'
