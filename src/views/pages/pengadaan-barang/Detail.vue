@@ -395,7 +395,7 @@
                             <div v-for="(file, idx) in getTransferProofFiles(selectedTransferEvidenceItem)" :key="idx" class="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden bg-white dark:bg-gray-800">
                                 <!-- Preview untuk gambar -->
                                 <div v-if="isImageFile(file)" class="p-3">
-                                    <img :src="`http://localhost:8001/storage/${file}`" :alt="file.split('/').pop()" class="w-full rounded border border-gray-200 dark:border-gray-700 max-h-96 object-contain" @error="onImageLoadError" />
+                                    <img :src="`${import.meta.env.VITE_API_SYSTEM_ASSETS_URL}/${file}`" :alt="file.split('/').pop()" class="w-full rounded border border-gray-200 dark:border-gray-700 max-h-96 object-contain" @error="onImageLoadError" />
                                 </div>
 
                                 <!-- Info file -->
@@ -879,7 +879,7 @@ const submitTransfer = async () => {
             transfer_coa_id: transferForm.value.transfer_coa_id // ✅ User-selected COA
         };
 
-        const journalResponse = await axios.post(`http://localhost:8000/api/pengadaan-barang/${data.value.id}/detail/generate-transfer-journal`, journalPayload, {
+        const journalResponse = await axios.post(`${import.meta.env.VITE_API_BASE_URL}/pengadaan-barang/${data.value.id}/detail/generate-transfer-journal`, journalPayload, {
             headers: {
                 'Content-Type': 'application/json',
                 Accept: 'application/json'
