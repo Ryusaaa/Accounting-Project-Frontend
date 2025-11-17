@@ -433,21 +433,21 @@
 </template>
 
 <script setup>
+import apiClient from '@/axios';
 import { useLayout } from '@/layout/composables/layout';
 import { PengadaanService } from '@/service/PengadaanService';
-import axios from 'axios'; 
-import apiClient from '@/axios'; 
+import axios from 'axios';
 import Button from 'primevue/button';
-import Column from 'primevue/column'; 
-import DataTable from 'primevue/datatable'; 
+import Column from 'primevue/column';
+import DataTable from 'primevue/datatable';
 import Dialog from 'primevue/dialog';
-import Dropdown from 'primevue/dropdown'; 
+import Dropdown from 'primevue/dropdown';
 import FileUpload from 'primevue/fileupload';
 import InputNumber from 'primevue/inputnumber';
-import InputText from 'primevue/inputtext'; 
+import InputText from 'primevue/inputtext';
 import Tag from 'primevue/tag';
 import { useToast } from 'primevue/usetoast';
-import { computed, onMounted, ref, watch } from 'vue'; 
+import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 const router = useRouter();
@@ -501,7 +501,7 @@ const openTransferCoaModal = () => {
 const fetchCoaListForTransfer = async (page = 0, search = '') => {
     coaLoadingForTransfer.value = true;
     try {
-        const response = await apiClient.get('http://localhost:8000/api/accounts', {
+        const response = await apiClient.get(`${import.meta.env.VITE_API_SYSTEM_BASE_URL}/accounts`, {
             params: {
                 search: search,
                 page: page + 1,

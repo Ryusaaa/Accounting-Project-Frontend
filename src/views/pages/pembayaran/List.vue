@@ -18,28 +18,16 @@ const statusLabels = {
 };
 
 const statusSeverity = {
-    validated: 'success', // hijau
-    pending: 'warning', // kuning
-    rejected: 'danger', // merah
-    inactive: 'secondary', // abu-abu
-    void: 'danger' // merah untuk void
+    validated: 'success',
+    pending: 'warning',
+    rejected: 'danger',
+    inactive: 'secondary',
+    void: 'danger'
 };
-
-// Untuk download file
-function downloadFile(blob, filename) {
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.URL.revokeObjectURL(url);
-}
 
 const pagination = ref({ page: 1, rows: 10 });
 const filters = ref('');
-const statusFilter = ref('all'); // Filter status: 'all', 'validated', 'unvalidated', 'void'
+const statusFilter = ref('all');
 const dateRange = ref(null);
 const paymentData = ref([]);
 const paymentTotal = ref(0);
@@ -48,8 +36,8 @@ const toast = useToast();
 const router = useRouter();
 
 // Sorting variables (server-side)
-const sortField = ref('created_at'); // Default sort by created_at
-const sortOrder = ref(-1); // -1 for descending (newest first)
+const sortField = ref('tanggal_pembayaran');
+const sortOrder = ref(-1);
 
 // Format date for API (YYYY-MM-DD)
 const formatDateForAPI = (date) => {
@@ -57,28 +45,6 @@ const formatDateForAPI = (date) => {
     const d = new Date(date);
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 };
-
-// Check if date is in range
-const isDateInRange = (dateStr, startDate, endDate) => {
-    if (!dateStr || !startDate || !endDate) return true;
-    const date = new Date(dateStr);
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-
-    // Set time to start/end of day for accurate comparison
-    start.setHours(0, 0, 0, 0);
-    end.setHours(23, 59, 59, 999);
-    date.setHours(12, 0, 0, 0);
-
-    return date >= start && date <= end;
-};
-
-// All filtering and sorting is now handled by the server
-
-// Grand total amount
-const grandTotalAmount = computed(() => {
-    return filteredPaymentData.value.reduce((sum, payment) => sum + (Number(payment.jumlah_pembayaran) || 0), 0);
-});
 
 const formatCurrency = (amount) => {
     return new Intl.NumberFormat('id-ID', {
@@ -116,17 +82,13 @@ const getData = async () => {
 
         console.log('API Response:', response.data);
 
-        // Handle different response structures
         if (response.data.data) {
-            // Paginated response
             paymentData.value = response.data.data;
             paymentTotal.value = response.data.total || response.data.data.length;
         } else if (Array.isArray(response.data)) {
-            // Direct array response
             paymentData.value = response.data;
             paymentTotal.value = response.data.length;
         } else {
-            // Single object or other structure
             paymentData.value = [response.data];
             paymentTotal.value = 1;
         }
@@ -152,6 +114,7 @@ const getData = async () => {
 };
 
 const onSort = (event) => {
+    console.log('Sort event:', event);
     sortField.value = event.sortField;
     sortOrder.value = event.sortOrder;
     pagination.value.page = 1;
@@ -171,11 +134,11 @@ watch(
     () => {
         if (searchTimeout) clearTimeout(searchTimeout);
         searchTimeout = setTimeout(() => {
-            pagination.value.page = 1; // Reset to first page when filters change
+            pagination.value.page = 1;
             getData();
         }, 300);
     },
-    { deep: true, immediate: true }
+    { deep: true }
 );
 
 onMounted(() => {
@@ -211,21 +174,15 @@ const onDeactivate = async () => {
     try {
         console.log('Attempting to process payment:', paymentToDeactivate.value);
 
-        // Gunakan DELETE endpoint untuk kedua kasus (void dan delete)
-        // Controller akan menangani perbedaan logika berdasarkan status
         const response = await apiClient.delete(`/pembayaran/${paymentToDeactivate.value.id}`);
 
         const message = paymentToDeactivate.value.status === 'validated' ? 'Pembayaran berhasil di-void' : 'Pembayaran berhasil dihapus';
 
         toast.add({ severity: 'success', summary: 'Berhasil', detail: message, life: 2000 });
         console.log('Response:', response);
-        getData(); // Refresh data setelah berhasil
+        getData();
     } catch (error) {
         console.error('Error processing payment:', error);
-        console.error('Error response:', error.response);
-        console.error('Error status:', error.response?.status);
-        console.error('Error data:', error.response?.data);
-        console.error('Error message:', error.message);
         toast.add({
             severity: 'error',
             summary: 'Error',
@@ -254,7 +211,7 @@ const onValidate = async () => {
         });
         showConfirmValidate.value = false;
         paymentToValidate.value = null;
-        getData(); // Refresh data setelah validasi berhasil
+        getData();
     } catch (error) {
         console.error('Error validating payment:', error);
         toast.add({
@@ -273,9 +230,8 @@ const downloadPaymentProof = async (payment) => {
             responseType: 'blob'
         });
 
-        // Get file extension from Content-Type header
         const contentType = response.headers['content-type'];
-        let extension = '.pdf'; // default extension
+        let extension = '.pdf';
 
         if (contentType) {
             if (contentType.includes('image/jpeg')) extension = '.jpg';
@@ -425,7 +381,6 @@ const downloadPaymentProof = async (payment) => {
                         <div class="text-left">
                             <div v-if="slotProps.data.client" class="flex flex-col">
                                 <span class="font-medium">{{ slotProps.data.client.name }}</span>
-                                <span class="text-xs text-gray-500 dark:text-gray-400">{{ slotProps.data.client.code }}</span>
                             </div>
                             <span v-else>-</span>
                         </div>
@@ -450,16 +405,9 @@ const downloadPaymentProof = async (payment) => {
                                 severity="info"
                                 class="p-button-sm"
                                 title="Lihat"
-                                @click="
-                                    () => {
-                                        console.log('Button clicked');
-                                        console.log('Route params:', { name: 'pembayaran_detail', params: { id: slotProps.data.id } });
-                                        router.push({ name: 'pembayaran_detail', params: { id: slotProps.data.id } });
-                                    }
-                                "
+                                @click="router.push({ name: 'pembayaran_detail', params: { id: slotProps.data.id } })"
                                 v-if="hasPermission('pembayaran.detail')"
                             />
-                            <!-- Buttons for unvalidated status -->
                             <template v-if="slotProps.data.status === 'unvalidated'">
                                 <Button
                                     icon="pi pi-pencil"
@@ -474,11 +422,9 @@ const downloadPaymentProof = async (payment) => {
                                 <Button icon="pi pi-check" outlined rounded severity="success" class="p-button-sm" title="Validasi" @click="validatePayment(slotProps.data)" v-if="hasPermission('pembayaran.edit')" />
                                 <Button icon="pi pi-trash" outlined rounded severity="danger" class="p-button-sm" title="Hapus" @click="confirmDeactivate(slotProps.data)" v-if="hasPermission('pembayaran.delete')" />
                             </template>
-                            <!-- Buttons for validated status -->
                             <template v-if="slotProps.data.status === 'validated'">
                                 <Button icon="pi pi-trash" outlined rounded severity="danger" class="p-button-sm" title="Nonaktifkan" @click="confirmDeactivate(slotProps.data)" v-if="hasPermission('pembayaran.delete')" />
                             </template>
-                            <!-- No additional buttons for void status - only detail view is available -->
                         </div>
                     </template>
                 </Column>

@@ -546,9 +546,9 @@
 </template>
 
 <script setup>
+import apiClient from '@/axios';
 import { PenggantianService } from '@/service/PenggantianService';
 import axios from 'axios';
-import apiClient from '@/axios';
 import Button from 'primevue/button';
 import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
@@ -613,7 +613,7 @@ const openTransferCoaModal = () => {
 const fetchCoaListForTransfer = async (page = 0, search = '') => {
     coaLoadingForTransfer.value = true;
     try {
-        const response = await apiClient.get('http://localhost:8000/api/accounts', {
+        const response = await apiClient.get(`${import.meta.env.VITE_API_SYSTEM_BASE_URL}/accounts`, {
             params: {
                 search: search,
                 page: page + 1,
