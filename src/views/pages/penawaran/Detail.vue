@@ -358,10 +358,21 @@ const formatDate = (date) => {
     return `${d.getDate().toString().padStart(2, '0')}-${(d.getMonth() + 1).toString().padStart(2, '0')}-${d.getFullYear()}`;
 };
 
+// Helper function untuk parsing numeric
+const parseNumericValue = (val) => {
+    if (val === null || val === undefined || val === '') return 0;
+    if (typeof val === 'number') return val;
+    if (typeof val === 'string') {
+        const num = parseFloat(val.replace(/[^\d.-]/g, ''));
+        return isNaN(num) ? 0 : num;
+    }
+    return 0;
+};
+
 const totalJob = computed(() => {
     if (!data.value || !data.value.details) return 0;
     return data.value.details.reduce((sum, job) => {
-        const total = parseFloat(job.total) || 0;
+        const total = parseNumericValue(job.total);
         return sum + total;
     }, 0);
 });
@@ -370,9 +381,10 @@ const discountAmount = computed(() => {
     if (!data.value || !data.value.discount_type || !data.value.discount_value) return 0;
 
     if (data.value.discount_type === 'percentage') {
-        return Math.round((totalJob.value * data.value.discount_value) / 100);
+        const discountVal = parseNumericValue(data.value.discount_value);
+        return Math.round((totalJob.value * discountVal) / 100);
     } else {
-        return parseFloat(data.value.discount_value) || 0;
+        return parseNumericValue(data.value.discount_value);
     }
 });
 
@@ -382,10 +394,17 @@ const subtotalAfterDiscount = computed(() => {
 
 const ppnValue = computed(() => {
     if (!data.value) return 0;
-    return Math.round((subtotalAfterDiscount.value * (data.value.ppn_percent || 0)) / 100);
+    const ppnPercent = parseNumericValue(data.value.ppn_percent) || 0;
+    return Math.round((subtotalAfterDiscount.value * ppnPercent) / 100);
 });
 
 const grandTotal = computed(() => {
+    // Gunakan besaran_biaya dari database jika tersedia (lebih akurat)
+    // karena sudah dihitung dan disimpan saat form submit
+    if (data.value?.besaran_biaya) {
+        return parseFloat(data.value.besaran_biaya) || 0;
+    }
+    // Fallback ke kalkulasi jika besaran_biaya tidak ada
     return subtotalAfterDiscount.value + ppnValue.value;
 });
 
@@ -510,7 +529,7 @@ const exportPDF = async () => {
 
 const loadData = async () => {
     if (!id) return;
-    
+
     try {
         const response = await apiClient.get(`/penawarans/${id}`);
         const resData = response.data;
@@ -526,47 +545,43 @@ const loadData = async () => {
             }
         }
 
-        // Parse numeric values
-        const parseNumeric = (val) => {
-            if (!val && val !== 0) return 0;
-            if (typeof val === 'number') return val;
-            if (typeof val === 'string') {
-                const num = parseFloat(val.replace(/[^\d.-]/g, ''));
-                return isNaN(num) ? 0 : num;
-            }
-            return 0;
-        };
-
         data.value = {
             ...resData,
             client_name: resData.client?.name || resData.client_name || '-',
             client_address: clientAddress || resData.client?.address || resData.client_address || '',
             notes: resData.notes || '',
             tasks: resData.tasks || [],
-            details: (resData.details || []).map(d => ({
+            details: (resData.details || []).map((d) => ({
                 id: d.id,
                 modul: d.modul || '',
-                qty: parseNumeric(d.qty),
-                satuan: parseNumeric(d.satuan),
-                total: parseNumeric(d.total),
+                qty: parseNumericValue(d.qty),
+                satuan: parseNumericValue(d.satuan),
+                total: parseNumericValue(d.total),
                 jenis_produk_id: d.jenis_produk_id
             })),
             termins: resData.termins || [],
             discount_type: resData.discount_type || null,
-            discount_value: parseNumeric(resData.discount_value),
-            ppn_percent: parseNumeric(resData.ppn_percent) || 11,
-            besaran_biaya: parseNumeric(resData.besaran_biaya || resData.biaya),
+            discount_value: parseNumericValue(resData.discount_value),
+            ppn_percent: parseNumericValue(resData.ppn_percent) || 11,
+            besaran_biaya: parseNumericValue(resData.besaran_biaya || resData.biaya),
             terbilang: resData.terbilang || ''
         };
-        
+
+        // Debug logging untuk memastikan data konsisten
+        console.log('📊 Detail Penawaran Loaded:', {
+            totalJob: totalJob.value,
+            discount: discountAmount.value,
+            ppn: ppnValue.value,
+            grandTotal: grandTotal.value,
+            besaran_biaya: data.value.besaran_biaya,
+            match: Math.abs(grandTotal.value - data.value.besaran_biaya) < 1
+        });
     } catch (error) {
         console.error('Error loading penawaran:', error);
-        errorMessage.value = 'Gagal memuat data penawaran';
+        errorMessage.value = 'Gagal memload data penawaran';
         router.push({ name: 'penawaran_list' });
     }
 };
-
-
 
 onMounted(() => {
     loadData();

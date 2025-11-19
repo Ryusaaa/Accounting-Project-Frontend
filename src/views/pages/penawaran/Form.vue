@@ -777,6 +777,18 @@ const handleSubmit = async () => {
             total: parseFloat(detail.total_manual) || 0
         }));
 
+        // Kalkulasi ulang besaran_biaya untuk memastikan presisi
+        const subtotal = details.reduce((sum, d) => sum + (d.total || 0), 0);
+        let discount = 0;
+        if (form.value.discount_type === 'percentage' && form.value.discount_value) {
+            discount = Math.round((subtotal * form.value.discount_value) / 100);
+        } else if (form.value.discount_type === 'nominal' && form.value.discount_value) {
+            discount = parseFloat(form.value.discount_value) || 0;
+        }
+        const subtotalAfterDiscount = subtotal - discount;
+        const ppn = Math.round((subtotalAfterDiscount * (form.value.ppn_percent || 0)) / 100);
+        const finalBesaranBiaya = Math.round(subtotalAfterDiscount + ppn);
+
         const basePayload = {
             type: form.value.type,
             no_surat: form.value.no_surat,
@@ -810,8 +822,19 @@ const handleSubmit = async () => {
                           keterangan: term.keterangan
                       }))
                     : [],
-            besaran_biaya: form.value.biaya
+            besaran_biaya: finalBesaranBiaya
         };
+
+        // Debug logging untuk memastikan kalkulasi konsisten
+        console.log('💾 Data yang akan dikirim ke server:', {
+            subtotal: subtotal,
+            discount: discount,
+            subtotalAfterDiscount: subtotalAfterDiscount,
+            ppn: ppn,
+            finalBesaranBiaya: finalBesaranBiaya,
+            formBiaya: form.value.biaya,
+            formTerbilang: form.value.terbilang
+        });
 
         if (id) {
             const response = await apiClient.put(`/penawarans/${id}`, basePayload);
