@@ -7,11 +7,12 @@ import DataTable from 'primevue/datatable';
 import Dialog from 'primevue/dialog';
 import Dropdown from 'primevue/dropdown';
 import InputGroup from 'primevue/inputgroup';
+import Sortable from 'sortablejs';
 import InputGroupAddon from 'primevue/inputgroupaddon';
 import InputNumber from 'primevue/inputnumber';
 import InputText from 'primevue/inputtext';
 import { useToast } from 'primevue/usetoast';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 const router = useRouter();
@@ -19,6 +20,9 @@ const route = useRoute();
 const id = route.params?.id;
 const processing = ref(false);
 const toast = useToast();
+const taskTableBody = ref(null);
+const detailTableBody = ref(null);
+const terminTableBody = ref(null);
 const errorMessage = ref('');
 
 const clientOptions = ref([]);
@@ -472,7 +476,7 @@ const addTermin = () => {
 
 const removeTermin = (idx) => {
     form.value.termins.splice(idx, 1);
-    
+
     form.value.termins.forEach((term, index) => {
         term.termin_no = index + 1;
     });
@@ -526,11 +530,16 @@ watch(
 
 // Helper function to convert number to Indonesian words
 const numberToWords = (num) => {
-    if (num === 0) return 'NOL RUPIAH'; // ← UPPERCASE
+    // Pisahkan bagian bulat dan desimal
+    const parts = num.toString().split('.');
+    const integerPart = parseInt(parts[0]) || 0;
+    const decimalPart = parts[1] ? parseInt(parts[1].padEnd(2, '0').substring(0, 2)) : 0;
 
-    const ones = ['', 'SATU', 'DUA', 'TIGA', 'EMPAT', 'LIMA', 'ENAM', 'TUJUH', 'DELAPAN', 'SEMBILAN']; // ← UPPERCASE
-    const teens = ['SEPULUH', 'SEBELAS', 'DUA BELAS', 'TIGA BELAS', 'EMPAT BELAS', 'LIMA BELAS', 'ENAM BELAS', 'TUJUH BELAS', 'DELAPAN BELAS', 'SEMBILAN BELAS']; // ← UPPERCASE
-    const tens = ['', '', 'DUA PULUH', 'TIGA PULUH', 'EMPAT PULUH', 'LIMA PULUH', 'ENAM PULUH', 'TUJUH PULUH', 'DELAPAN PULUH', 'SEMBILAN PULUH']; // ← UPPERCASE
+    if (integerPart === 0 && decimalPart === 0) return 'NOL RUPIAH';
+
+    const ones = ['', 'SATU', 'DUA', 'TIGA', 'EMPAT', 'LIMA', 'ENAM', 'TUJUH', 'DELAPAN', 'SEMBILAN'];
+    const teens = ['SEPULUH', 'SEBELAS', 'DUA BELAS', 'TIGA BELAS', 'EMPAT BELAS', 'LIMA BELAS', 'ENAM BELAS', 'TUJUH BELAS', 'DELAPAN BELAS', 'SEMBILAN BELAS'];
+    const tens = ['', '', 'DUA PULUH', 'TIGA PULUH', 'EMPAT PULUH', 'LIMA PULUH', 'ENAM PULUH', 'TUJUH PULUH', 'DELAPAN PULUH', 'SEMBILAN PULUH'];
 
     const convertLessThanThousand = (n) => {
         if (n === 0) return '';
@@ -543,37 +552,52 @@ const numberToWords = (num) => {
         }
         const hundred = Math.floor(n / 100);
         const remainder = n % 100;
-        const hundredWord = hundred === 1 ? 'SERATUS' : ones[hundred] + ' RATUS'; // ← UPPERCASE
+        const hundredWord = hundred === 1 ? 'SERATUS' : ones[hundred] + ' RATUS';
         return hundredWord + (remainder ? ' ' + convertLessThanThousand(remainder) : '');
     };
 
-    if (num < 1000) return convertLessThanThousand(num) + ' RUPIAH'; // ← UPPERCASE
-    if (num < 1000000) {
-        const thousands = Math.floor(num / 1000);
-        const remainder = num % 1000;
-        const thousandWord = thousands === 1 ? 'SERIBU' : convertLessThanThousand(thousands) + ' RIBU'; // ← UPPERCASE
-        return thousandWord + (remainder ? ' ' + convertLessThanThousand(remainder) : '') + ' RUPIAH'; // ← UPPERCASE
-    }
-    if (num < 1000000000) {
-        const millions = Math.floor(num / 1000000);
-        const remainder = num % 1000000;
-        const millionWord = millions === 1 ? 'SATU JUTA' : convertLessThanThousand(millions) + ' JUTA'; // ← UPPERCASE
-        let result = millionWord;
-        if (remainder >= 1000) {
-            result += ' ' + numberToWords(remainder).replace(' RUPIAH', ''); // ← UPPERCASE
-        } else if (remainder > 0) {
-            result += ' ' + convertLessThanThousand(remainder);
+    const convertInteger = (n) => {
+        if (n === 0) return '';
+        if (n < 1000) return convertLessThanThousand(n);
+        if (n < 1000000) {
+            const thousands = Math.floor(n / 1000);
+            const remainder = n % 1000;
+            const thousandWord = thousands === 1 ? 'SERIBU' : convertLessThanThousand(thousands) + ' RIBU';
+            return thousandWord + (remainder ? ' ' + convertLessThanThousand(remainder) : '');
         }
-        return result + ' RUPIAH'; // ← UPPERCASE
+        if (n < 1000000000) {
+            const millions = Math.floor(n / 1000000);
+            const remainder = n % 1000000;
+            const millionWord = millions === 1 ? 'SATU JUTA' : convertLessThanThousand(millions) + ' JUTA';
+            let result = millionWord;
+            if (remainder >= 1000) {
+                result += ' ' + convertInteger(remainder);
+            } else if (remainder > 0) {
+                result += ' ' + convertLessThanThousand(remainder);
+            }
+            return result;
+        }
+        const billions = Math.floor(n / 1000000000);
+        const remainder = n % 1000000000;
+        let result = convertLessThanThousand(billions) + ' MILIAR';
+        if (remainder > 0) {
+            result += ' ' + convertInteger(remainder);
+        }
+        return result;
+    };
+
+    // Konversi bagian bulat
+    let result = integerPart > 0 ? convertInteger(integerPart) + ' RUPIAH' : '';
+
+    // Tambahkan bagian desimal jika ada
+    if (decimalPart > 0) {
+        const senWord = convertLessThanThousand(decimalPart);
+        result += result ? ' ' + senWord + ' SEN' : senWord + ' SEN';
+    } else if (!result) {
+        result = 'NOL RUPIAH';
     }
-    // For billions
-    const billions = Math.floor(num / 1000000000);
-    const remainder = num % 1000000000;
-    let result = convertLessThanThousand(billions) + ' MILIAR'; // ← UPPERCASE
-    if (remainder > 0) {
-        result += ' ' + numberToWords(remainder).replace(' RUPIAH', ''); // ← UPPERCASE
-    }
-    return result + ' RUPIAH'; // ← UPPERCASE
+
+    return result;
 };
 
 watch(
@@ -772,7 +796,6 @@ const handleSubmit = async () => {
             besaran_biaya: form.value.biaya
         };
 
-
         if (id) {
             const response = await apiClient.put(`/penawarans/${id}`, basePayload);
             console.log('=== RESPONSE UPDATE ===', response);
@@ -857,9 +880,64 @@ const loadData = async () => {
     }
 };
 
+const initializeSortable = () => {
+    nextTick(() => {
+        // Sortable untuk Tasks
+        if (taskTableBody.value) {
+            Sortable.create(taskTableBody.value, {
+                animation: 150,
+                handle: '.drag-handle',
+                ghostClass: 'sortable-ghost',
+                onEnd: (evt) => {
+                    const item = form.value.tasks.splice(evt.oldIndex, 1)[0];
+                    form.value.tasks.splice(evt.newIndex, 0, item);
+                }
+            });
+        }
+
+        // Sortable untuk Detail Pekerjaan
+        if (detailTableBody.value) {
+            Sortable.create(detailTableBody.value, {
+                animation: 150,
+                handle: '.drag-handle',
+                ghostClass: 'sortable-ghost',
+                onEnd: (evt) => {
+                    const item = form.value.details.splice(evt.oldIndex, 1)[0];
+                    form.value.details.splice(evt.newIndex, 0, item);
+                    updateTotals();
+                }
+            });
+        }
+
+        // Sortable untuk Termins
+        if (terminTableBody.value) {
+            Sortable.create(terminTableBody.value, {
+                animation: 150,
+                handle: '.drag-handle',
+                ghostClass: 'sortable-ghost',
+                onEnd: (evt) => {
+                    const item = form.value.termins.splice(evt.oldIndex, 1)[0];
+                    form.value.termins.splice(evt.newIndex, 0, item);
+                    // Re-number termins
+                    form.value.termins.forEach((term, index) => {
+                        term.termin_no = index + 1;
+                    });
+                }
+            });
+        }
+    });
+};
+
+watch([() => form.value.tasks.length, () => form.value.details.length, () => form.value.termins.length], () => {
+    nextTick(() => {
+        initializeSortable();
+    });
+});
+
 onMounted(async () => {
     await loadClients();
     await loadData();
+    initializeSortable();
 });
 </script>
 
@@ -1038,47 +1116,33 @@ onMounted(async () => {
                     </div>
                 </div>
 
-                <!-- Task Card -->
-                <!-- Task Card -->
-                <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-                    <div class="flex justify-between items-center mb-4">
-                        <h3 class="text-lg font-medium text-gray-800 dark:text-gray-200 flex items-center">Task (Opsional)</h3>
-                        <Button label="Tambah Task" icon="pi pi-plus" size="small" severity="success" @click="addTask" />
-                    </div>
-
-                    <div class="border border-gray-200 dark:border-gray-600 rounded-lg overflow-hidden">
-                        <table class="w-full text-sm">
-                            <thead class="bg-gray-50 dark:bg-gray-700">
-                                <tr>
-                                    <th class="p-3 text-left font-medium w-16">No.</th>
-                                    <th class="p-3 text-left font-medium">Task</th>
-                                    <th class="p-3 text-left font-medium w-40">Estimasi Waktu</th>
-                                    <th class="p-3 text-left font-medium w-20">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr v-for="(task, idx) in form.tasks" :key="idx" class="border-t border-gray-200 dark:border-gray-600">
-                                    <td class="p-3">{{ idx + 1 }}</td>
-                                    <td class="p-3">
-                                        <InputText v-model="task.task" placeholder="Task" class="w-full border-0 bg-transparent" />
-                                    </td>
-                                    <td class="p-3">
-                                        <InputText v-model="task.estimasi_waktu" placeholder="Estimasi" class="w-full border-0 bg-transparent" />
-                                    </td>
-                                    <td class="p-3">
-                                        <Button icon="pi pi-trash" severity="danger" size="small" text rounded @click="removeTask(idx)" />
-                                    </td>
-                                </tr>
-                                <tr v-if="!form.tasks || form.tasks.length === 0" class="border-t border-gray-200 dark:border-gray-600">
-                                    <td colspan="4" class="p-8 text-center text-gray-500 dark:text-gray-400">
-                                        <i class="pi pi-info-circle text-2xl mb-2 block"></i>
-                                        <p class="text-sm">Tidak ada task. Klik "Tambah Task" untuk menambahkan.</p>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                <tbody ref="taskTableBody">
+                    <tr v-for="(task, idx) in form.tasks" :key="`task-${idx}`" class="border-t border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                        <td class="p-3 text-center">
+                            <div class="flex items-center justify-center gap-2">
+                                <button type="button" class="drag-handle cursor-move p-1 hover:bg-gray-100 dark:hover:bg-gray-600 rounded" title="Drag untuk mengurutkan">
+                                    <i class="pi pi-bars text-gray-500"></i>
+                                </button>
+                                <span class="text-gray-600 dark:text-gray-400">{{ idx + 1 }}</span>
+                            </div>
+                        </td>
+                        <td class="p-3">
+                            <InputText v-model="task.task" placeholder="Task" class="w-full border-0 bg-transparent" />
+                        </td>
+                        <td class="p-3">
+                            <InputText v-model="task.estimasi_waktu" placeholder="Estimasi" class="w-full border-0 bg-transparent" />
+                        </td>
+                        <td class="p-3 text-center">
+                            <Button icon="pi pi-trash" severity="danger" size="small" text rounded @click="removeTask(idx)" />
+                        </td>
+                    </tr>
+                    <tr v-if="!form.tasks || form.tasks.length === 0" class="border-t border-gray-200 dark:border-gray-600">
+                        <td colspan="4" class="p-8 text-center text-gray-500 dark:text-gray-400">
+                            <i class="pi pi-info-circle text-2xl mb-2 block"></i>
+                            <p class="text-sm">Tidak ada task. Klik "Tambah Task" untuk menambahkan.</p>
+                        </td>
+                    </tr>
+                </tbody>
 
                 <!-- Detail Pekerjaan Card -->
                 <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
@@ -1101,52 +1165,65 @@ onMounted(async () => {
                         </div>
 
                         <!-- Table Body -->
-                        <div v-for="(job, idx) in form.details" :key="idx" class="grid grid-cols-12 border-b border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
-                            <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 text-center flex items-center justify-center">
-                                {{ idx + 1 }}
+                        <!-- Table Body -->
+                        <div ref="detailTableBody">
+                            <div v-for="(job, idx) in form.details" :key="`detail-${idx}`" class="grid grid-cols-12 border-b border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                                <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 flex items-center justify-center gap-2">
+                                    <button type="button" class="drag-handle cursor-move p-1 hover:bg-gray-100 dark:hover:bg-gray-600 rounded" title="Drag untuk mengurutkan">
+                                        <i class="pi pi-bars text-gray-500"></i>
+                                    </button>
+                                    <span class="text-gray-600 dark:text-gray-400">{{ idx + 1 }}</span>
+                                </div>
+                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
+                                    <Dropdown v-model="job.jenis_produk_id" :options="jenisProdukList" optionLabel="nama" optionValue="id" placeholder="Pilih Jenis" class="w-full" :class="{ 'border-gray-300 dark:border-gray-600': true }" required />
+                                </div>
+                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
+                                    <textarea
+                                        v-model="job.modul"
+                                        placeholder="Modul"
+                                        rows="3"
+                                        class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800 resize-vertical"
+                                        required
+                                    ></textarea>
+                                </div>
+                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
+                                    <InputText
+                                        v-model="job.qty"
+                                        placeholder="Qty"
+                                        class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800"
+                                        required
+                                        type="number"
+                                        min="1"
+                                        @input="updateTotals"
+                                    />
+                                </div>
+                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
+                                    <InputNumber v-model="job.satuan" :min="0" mode="currency" currency="IDR" locale="id-ID" class="w-full !max-w-full" :inputStyle="{ width: '100%' }" placeholder="Satuan (Rp.)" @input="updateTotals" />
+                                </div>
+                                <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
+                                    <InputNumber
+                                        v-model="job.total_manual"
+                                        :min="0"
+                                        mode="currency"
+                                        currency="IDR"
+                                        locale="id-ID"
+                                        class="w-full !max-w-full bg-gray-50"
+                                        :inputStyle="{ width: '100%', backgroundColor: '#f9fafb' }"
+                                        placeholder="Total (Auto)"
+                                        @input="updateTotals"
+                                    />
+                                </div>
+                                <div class="col-span-1 p-3 text-center flex items-center justify-center">
+                                    <Button icon="pi pi-trash" severity="danger" size="small" text rounded @click="removeDetail(idx)" />
+                                </div>
                             </div>
-                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
-                                <Dropdown v-model="job.jenis_produk_id" :options="jenisProdukList" optionLabel="nama" optionValue="id" placeholder="Pilih Jenis" class="w-full" :class="{ 'border-gray-300 dark:border-gray-600': true }" required />
-                            </div>
-                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
-                                <textarea
-                                    v-model="job.modul"
-                                    placeholder="Modul"
-                                    rows="3"
-                                    class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800 resize-vertical"
-                                    required
-                                ></textarea>
-                            </div>
-                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
-                                <InputText
-                                    v-model="job.qty"
-                                    placeholder="Qty"
-                                    class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800"
-                                    required
-                                    type="number"
-                                    min="1"
-                                    @input="updateTotals"
-                                />
-                            </div>
-                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
-                                <InputNumber v-model="job.satuan" :min="0" mode="currency" currency="IDR" locale="id-ID" class="w-full !max-w-full" :inputStyle="{ width: '100%' }" placeholder="Satuan (Rp.)" @input="updateTotals" />
-                            </div>
-                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
-                                <InputNumber
-                                    v-model="job.total_manual"
-                                    :min="0"
-                                    mode="currency"
-                                    currency="IDR"
-                                    locale="id-ID"
-                                    class="w-full !max-w-full bg-gray-50"
-                                    :inputStyle="{ width: '100%', backgroundColor: '#f9fafb' }"
-                                    placeholder="Total (Auto)"
-                                    @input="updateTotals"
-                                />
-                            </div>
-                            <div class="col-span-1 p-3 text-center flex items-center justify-center">
-                                <Button icon="pi pi-trash" severity="danger" size="small" text rounded @click="removeDetail(idx)" />
-                            </div>
+                        </div>
+
+                        <!-- Empty State -->
+                        <div v-if="!form.details || form.details.length === 0" class="p-8 text-center text-gray-500 dark:text-gray-400">
+                            <i class="pi pi-inbox text-3xl mb-2 block"></i>
+                            <p>Belum ada pekerjaan ditambahkan</p>
+                            <p class="text-sm">Klik "Tambah Pekerjaan" untuk menambah item</p>
                         </div>
 
                         <!-- Empty State -->
@@ -1242,9 +1319,16 @@ onMounted(async () => {
                                     <th class="p-3 text-left font-medium" style="width: 80px">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                <tr v-for="(term, idx) in form.termins" :key="idx" class="border-t border-gray-200 dark:border-gray-600">
-                                    <td class="p-3">{{ idx + 1 }}</td>
+                            <tbody ref="terminTableBody">
+                                <tr v-for="(term, idx) in form.termins" :key="`termin-${idx}`" class="border-t border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                                    <td class="p-3 text-center">
+                                        <div class="flex items-center justify-center gap-2">
+                                            <button type="button" class="drag-handle cursor-move p-1 hover:bg-gray-100 dark:hover:bg-gray-600 rounded" title="Drag untuk mengurutkan">
+                                                <i class="pi pi-bars text-gray-500"></i>
+                                            </button>
+                                            <span class="text-gray-600 dark:text-gray-400">{{ idx + 1 }}</span>
+                                        </div>
+                                    </td>
                                     <td class="p-3">
                                         <InputText v-model="term.nama_termin" placeholder="Termin" class="w-full border-0 bg-transparent" />
                                     </td>
@@ -1346,6 +1430,30 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+/* Sortable styles */
+.sortable-ghost {
+    opacity: 0.4;
+    background: #e0f2fe;
+}
+
+.dark .sortable-ghost {
+    background: #1e3a5f;
+}
+
+.drag-handle {
+    cursor: move;
+    touch-action: none;
+}
+
+.drag-handle:active {
+    cursor: grabbing;
+}
+
+/* Transition for smooth reordering */
+.transition-colors {
+    transition: all 0.2s ease;
+}
+
 /* Styling untuk disabled inputs */
 .p-inputtext:disabled,
 .p-inputnumber:disabled input {

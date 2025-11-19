@@ -335,13 +335,21 @@ const formatCurrency = (amount) => {
 
 // Format currency with 2 decimals for detail pekerjaan
 const formatCurrencyDecimal = (amount) => {
-    if (!amount || amount === 0) return 'Rp 0,00';
+    // Handle null, undefined, empty string
+    if (amount === null || amount === undefined || amount === '') return 'Rp 0,00';
+
+    // Convert to number if string
+    const numAmount = typeof amount === 'string' ? parseFloat(amount.replace(/[^\d.-]/g, '')) : amount;
+
+    // Check if valid number
+    if (isNaN(numAmount)) return 'Rp 0,00';
+
     return new Intl.NumberFormat('id-ID', {
         style: 'currency',
         currency: 'IDR',
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
-    }).format(amount);
+    }).format(numAmount);
 };
 
 const formatDate = (date) => {
@@ -353,9 +361,8 @@ const formatDate = (date) => {
 const totalJob = computed(() => {
     if (!data.value || !data.value.details) return 0;
     return data.value.details.reduce((sum, job) => {
-        const qty = parseFloat(job.qty) || 0;
-        const harga = parseFloat(job.total) || 0; // Changed from harga_satuan to total
-        return sum + harga; // Removed qty multiplication since total already includes it
+        const total = parseFloat(job.total) || 0;
+        return sum + total;
     }, 0);
 });
 
@@ -503,39 +510,63 @@ const exportPDF = async () => {
 
 const loadData = async () => {
     if (!id) return;
+    
     try {
         const response = await apiClient.get(`/penawarans/${id}`);
         const resData = response.data;
 
-        // Try to get client address if we have client ID
+        // Get client address
         let clientAddress = '';
         if (resData.client?.id) {
             try {
                 const clientResponse = await apiClient.get(`/clients/${resData.client.id}`);
                 clientAddress = clientResponse.data.domisili || clientResponse.data.address || '';
-                console.log('Fetched client address:', clientAddress);
             } catch (err) {
                 console.error('Error fetching client details:', err);
             }
         }
 
+        // Parse numeric values
+        const parseNumeric = (val) => {
+            if (!val && val !== 0) return 0;
+            if (typeof val === 'number') return val;
+            if (typeof val === 'string') {
+                const num = parseFloat(val.replace(/[^\d.-]/g, ''));
+                return isNaN(num) ? 0 : num;
+            }
+            return 0;
+        };
+
         data.value = {
             ...resData,
             client_name: resData.client?.name || resData.client_name || '-',
             client_address: clientAddress || resData.client?.address || resData.client_address || '',
-            notes: resData.notes || '', // <-- Tambahkan notes
+            notes: resData.notes || '',
             tasks: resData.tasks || [],
-            details: resData.details || [],
-            termins: resData.termins || []
+            details: (resData.details || []).map(d => ({
+                id: d.id,
+                modul: d.modul || '',
+                qty: parseNumeric(d.qty),
+                satuan: parseNumeric(d.satuan),
+                total: parseNumeric(d.total),
+                jenis_produk_id: d.jenis_produk_id
+            })),
+            termins: resData.termins || [],
+            discount_type: resData.discount_type || null,
+            discount_value: parseNumeric(resData.discount_value),
+            ppn_percent: parseNumeric(resData.ppn_percent) || 11,
+            besaran_biaya: parseNumeric(resData.besaran_biaya || resData.biaya),
+            terbilang: resData.terbilang || ''
         };
-
-        console.log('Loaded data with client address:', data.value.client_address);
+        
     } catch (error) {
         console.error('Error loading penawaran:', error);
         errorMessage.value = 'Gagal memuat data penawaran';
         router.push({ name: 'penawaran_list' });
     }
 };
+
+
 
 onMounted(() => {
     loadData();
