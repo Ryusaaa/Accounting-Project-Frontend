@@ -532,15 +532,17 @@ const ppnValue = computed(() => {
     return Math.round((subtotalAfterDiscount.value * (form.value.ppn_percent || 0)) / 100);
 });
 
+// Grand Total harus dibulatkan untuk konsistensi dengan backend
 const grandTotal = computed(() => {
-    return subtotalAfterDiscount.value + ppnValue.value;
+    const total = subtotalAfterDiscount.value + ppnValue.value;
+    return Math.round(total); // Bulatkan untuk konsistensi
 });
 
 watch(
     grandTotal,
     (newVal) => {
-        // Selalu update besaran biaya mengikuti grand total
-        form.value.biaya = newVal;
+        // Selalu update besaran biaya mengikuti grand total yang sudah dibulatkan
+        form.value.biaya = Math.round(newVal);
     },
     { immediate: true }
 );
@@ -778,16 +780,8 @@ const handleSubmit = async () => {
         }));
 
         // Kalkulasi ulang besaran_biaya untuk memastikan presisi
-        const subtotal = details.reduce((sum, d) => sum + (d.total || 0), 0);
-        let discount = 0;
-        if (form.value.discount_type === 'percentage' && form.value.discount_value) {
-            discount = Math.round((subtotal * form.value.discount_value) / 100);
-        } else if (form.value.discount_type === 'nominal' && form.value.discount_value) {
-            discount = parseFloat(form.value.discount_value) || 0;
-        }
-        const subtotalAfterDiscount = subtotal - discount;
-        const ppn = Math.round((subtotalAfterDiscount * (form.value.ppn_percent || 0)) / 100);
-        const finalBesaranBiaya = Math.round(subtotalAfterDiscount + ppn);
+        // PENTING: Gunakan nilai computed grandTotal yang sudah dibulatkan dengan benar
+        const finalBesaranBiaya = grandTotal.value; // Gunakan computed value yang sudah konsisten
 
         const basePayload = {
             type: form.value.type,

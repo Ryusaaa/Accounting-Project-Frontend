@@ -198,7 +198,7 @@
                         <!-- Subtotal -->
                         <div class="flex justify-between items-center px-6 py-3 border-b border-gray-200">
                             <span class="text-gray-700 font-medium">Subtotal</span>
-                            <span class="text-gray-900 font-semibold text-lg">{{ formatCurrencyDecimal(totalJob) }}</span>
+                            <span class="text-gray-900 font-semibold text-lg">{{ formatCurrency(totalJob) }}</span>
                         </div>
 
                         <!-- Discount Section -->
@@ -208,24 +208,24 @@
                                     Diskon
                                     <span v-if="data.discount_type === 'percentage'" class="text-red-600 font-semibold"> ({{ data.discount_value }}%) </span>
                                 </span>
-                                <span class="text-red-600 font-semibold text-lg">-{{ formatCurrencyDecimal(discountAmount) }}</span>
+                                <span class="text-red-600 font-semibold text-lg">-{{ formatCurrency(discountAmount) }}</span>
                             </div>
                             <div class="flex justify-between items-center px-6 py-3 border-b border-gray-200">
                                 <span class="text-gray-700 font-medium">Subtotal Setelah Diskon</span>
-                                <span class="text-gray-900 font-semibold text-lg">{{ formatCurrencyDecimal(subtotalAfterDiscount) }}</span>
+                                <span class="text-gray-900 font-semibold text-lg">{{ formatCurrency(subtotalAfterDiscount) }}</span>
                             </div>
                         </template>
 
                         <!-- PPN -->
                         <div class="flex justify-between items-center px-6 py-3 border-b border-gray-200">
                             <span class="text-gray-700 font-medium">PPN ({{ data.ppn_percent }}%)</span>
-                            <span class="text-gray-900 font-semibold text-lg">{{ formatCurrencyDecimal(ppnValue) }}</span>
+                            <span class="text-gray-900 font-semibold text-lg">{{ formatCurrency(ppnValue) }}</span>
                         </div>
 
                         <!-- Grand Total -->
                         <div class="flex justify-between items-center px-6 py-4 bg-gradient-to-r from-green-600 to-green-700 text-white">
                             <span class="font-semibold text-lg">Grand Total</span>
-                            <span class="font-bold text-xl">{{ formatCurrencyDecimal(grandTotal) }}</span>
+                            <span class="font-bold text-xl">{{ formatCurrency(grandTotal) }}</span>
                         </div>
                     </div>
                 </div>
@@ -235,7 +235,7 @@
                     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                         <h3 class="text-lg font-medium text-gray-900 mb-4 pb-2 border-b border-gray-100">Besaran Biaya</h3>
                         <div class="text-2xl font-bold text-primary-600 bg-primary-50 p-4 rounded-md border border-primary-200">
-                            {{ formatCurrencyDecimal(data.besaran_biaya) }}
+                            {{ formatCurrency(data.besaran_biaya) }}
                         </div>
                     </div>
 
@@ -324,16 +324,21 @@ const data = ref(null);
 const isCreatingInvoice = ref(false);
 const isExportingPdf = ref(false);
 
+// Format currency tanpa desimal (gunakan untuk Grand Total & Besaran Biaya - harus konsisten)
 const formatCurrency = (amount) => {
     if (!amount || amount === 0) return 'Rp 0';
+
+    const numAmount = typeof amount === 'string' ? parseFloat(amount.replace(/[^\d.-]/g, '')) : parseFloat(amount) || 0;
+
     return new Intl.NumberFormat('id-ID', {
         style: 'currency',
         currency: 'IDR',
-        minimumFractionDigits: 0
-    }).format(amount);
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+    }).format(numAmount);
 };
 
-// Format currency with 2 decimals for detail pekerjaan
+// Format currency dengan 2 desimal untuk detail pekerjaan (qty, satuan)
 const formatCurrencyDecimal = (amount) => {
     // Handle null, undefined, empty string
     if (amount === null || amount === undefined || amount === '') return 'Rp 0,00';
