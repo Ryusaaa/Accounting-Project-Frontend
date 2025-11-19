@@ -404,13 +404,12 @@ const ppnValue = computed(() => {
 });
 
 const grandTotal = computed(() => {
-    // Gunakan besaran_biaya dari database jika tersedia (lebih akurat)
-    // karena sudah dihitung dan disimpan saat form submit
+    // Gunakan besaran_biaya dari database jika tersedia
     if (data.value?.besaran_biaya) {
-        return parseFloat(data.value.besaran_biaya) || 0;
+        return Math.round(parseFloat(data.value.besaran_biaya));
     }
-    // Fallback ke kalkulasi jika besaran_biaya tidak ada
-    return subtotalAfterDiscount.value + ppnValue.value;
+    // Fallback ke kalkulasi manual dengan pembulatan konsisten
+    return Math.round(subtotalAfterDiscount.value + ppnValue.value);
 });
 
 const createInvoice = async () => {

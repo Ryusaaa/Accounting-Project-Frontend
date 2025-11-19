@@ -724,8 +724,6 @@ const handleSubmit = async () => {
         valid = false;
     }
 
-    // HAPUS VALIDASI TASKS (line yang berisi validasi tasks)
-
     // Validate each detail row
     form.value.details.forEach((job, index) => {
         if (!job.modul || !job.modul.trim()) {
@@ -738,7 +736,6 @@ const handleSubmit = async () => {
             missingFields.push(` Di "Detail Pekerjaan" Qty pada baris ${index + 1}`);
             valid = false;
         }
-        // Satuan adalah number, jadi cek apakah null/undefined/0
         if (job.satuan === null || job.satuan === undefined || job.satuan === '' || parseFloat(job.satuan) === 0) {
             fieldErrors.value[`detail_${index}_satuan`] = 'Satuan wajib diisi dan harus lebih dari 0';
             missingFields.push(` Di "Detail Pekerjaan" Satuan pada baris ${index + 1}`);
@@ -755,8 +752,6 @@ const handleSubmit = async () => {
             valid = false;
         }
     });
-
-    // HAPUS VALIDASI TERMINS (line yang berisi validasi termins)
 
     if (!valid) {
         errorMessage.value = 'Mohon lengkapi data yang wajib diisi.';
@@ -779,9 +774,34 @@ const handleSubmit = async () => {
             total: parseFloat(detail.total_manual) || 0
         }));
 
-        // Kalkulasi ulang besaran_biaya untuk memastikan presisi
-        // PENTING: Gunakan nilai computed grandTotal yang sudah dibulatkan dengan benar
-        const finalBesaranBiaya = grandTotal.value; // Gunakan computed value yang sudah konsisten
+        // ==========================================
+        // KALKULASI ULANG DENGAN PEMBULATAN KONSISTEN
+        // ==========================================
+        const subtotal = details.reduce((sum, d) => sum + d.total, 0);
+
+        let discount = 0;
+        if (form.value.discount_type && form.value.discount_value) {
+            if (form.value.discount_type === 'percentage') {
+                discount = Math.round((subtotal * form.value.discount_value) / 100);
+            } else {
+                discount = parseFloat(form.value.discount_value) || 0;
+            }
+        }
+
+        const subtotalAfterDiscount = subtotal - discount;
+        const ppn = Math.round((subtotalAfterDiscount * form.value.ppn_percent) / 100);
+        const finalBesaranBiaya = Math.round(subtotalAfterDiscount + ppn);
+
+        // Debug logging untuk memastikan kalkulasi konsisten
+        console.log('💾 Data yang akan dikirim ke server:', {
+            subtotal: subtotal,
+            discount: discount,
+            subtotalAfterDiscount: subtotalAfterDiscount,
+            ppn: ppn,
+            finalBesaranBiaya: finalBesaranBiaya,
+            formBiaya: form.value.biaya,
+            formTerbilang: form.value.terbilang
+        });
 
         const basePayload = {
             type: form.value.type,
@@ -816,19 +836,8 @@ const handleSubmit = async () => {
                           keterangan: term.keterangan
                       }))
                     : [],
-            besaran_biaya: finalBesaranBiaya
+            besaran_biaya: finalBesaranBiaya // PASTIKAN INTEGER BULAT
         };
-
-        // Debug logging untuk memastikan kalkulasi konsisten
-        console.log('💾 Data yang akan dikirim ke server:', {
-            subtotal: subtotal,
-            discount: discount,
-            subtotalAfterDiscount: subtotalAfterDiscount,
-            ppn: ppn,
-            finalBesaranBiaya: finalBesaranBiaya,
-            formBiaya: form.value.biaya,
-            formTerbilang: form.value.terbilang
-        });
 
         if (id) {
             const response = await apiClient.put(`/penawarans/${id}`, basePayload);
