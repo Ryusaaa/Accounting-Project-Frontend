@@ -7,12 +7,12 @@ import DataTable from 'primevue/datatable';
 import Dialog from 'primevue/dialog';
 import Dropdown from 'primevue/dropdown';
 import InputGroup from 'primevue/inputgroup';
-import Sortable from 'sortablejs';
 import InputGroupAddon from 'primevue/inputgroupaddon';
 import InputNumber from 'primevue/inputnumber';
 import InputText from 'primevue/inputtext';
 import { useToast } from 'primevue/usetoast';
-import { computed, onMounted, ref, watch, nextTick } from 'vue';
+import Sortable from 'sortablejs';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 const router = useRouter();
@@ -446,7 +446,11 @@ const formatCurrency = (amount) => {
 };
 
 const addTask = () => {
-    form.value.tasks.push({ task: '', estimasi_waktu: '' });
+    form.value.tasks.push({
+        _id: generateUniqueId(),
+        task: '',
+        estimasi_waktu: ''
+    });
 };
 
 const removeTask = (idx) => {
@@ -456,7 +460,14 @@ const removeTask = (idx) => {
 };
 
 const addDetail = () => {
-    form.value.details.push({ modul: '', qty: 1, satuan: 0, jenis_produk_id: null, total_manual: null });
+    form.value.details.push({
+        _id: generateUniqueId(),
+        modul: '',
+        qty: 1,
+        satuan: 0,
+        jenis_produk_id: null,
+        total_manual: null
+    });
 };
 
 // Fetch initial data
@@ -471,7 +482,13 @@ const removeDetail = (idx) => {
 };
 
 const addTermin = () => {
-    form.value.termins.push({ termin_no: form.value.termins.length + 1, nama_termin: '', persentase: null, keterangan: '' });
+    form.value.termins.push({
+        _id: generateUniqueId(),
+        termin_no: form.value.termins.length + 1,
+        nama_termin: '',
+        persentase: null,
+        keterangan: ''
+    });
 };
 
 const removeTermin = (idx) => {
@@ -852,24 +869,39 @@ const loadData = async () => {
             no_surat: data.no_surat || '',
             number: data.number || '',
             tanggal_terbit: data.tanggal_terbit ? new Date(data.tanggal_terbit) : '',
-            client_name: data.client?.name || data.client_name || '', // <-- Update ini
+            client_name: data.client?.name || data.client_name || '',
             pic_name: data.pic_name || '',
             pic_phone: data.pic_phone || '',
             project_name: data.project_name || '',
-            notes: data.notes || '', // <-- Tambahkan notes
+            notes: data.notes || '',
             discount_type: data.discount_type || null,
             discount_value: data.discount_value || 0,
-            tasks: data.tasks?.length ? data.tasks.map((t) => ({ task: t.task, estimasi_waktu: t.estimasi_waktu })) : [], // <-- Kosong jika tidak ada
+            tasks: data.tasks?.length
+                ? data.tasks.map((t) => ({
+                      _id: generateUniqueId(), // ADD THIS
+                      task: t.task,
+                      estimasi_waktu: t.estimasi_waktu
+                  }))
+                : [],
             details: data.details?.length
                 ? data.details.map((d) => ({
+                      _id: generateUniqueId(), // ADD THIS
                       modul: d.modul,
                       qty: d.qty,
                       satuan: parseFloat(d.satuan) || 0,
                       jenis_produk_id: d.jenis_produk_id,
                       total_manual: d.total || 0
                   }))
-                : [{ modul: '', qty: 1, satuan: 0, jenis_produk_id: null, total_manual: 0 }],
-            termins: data.termins?.length ? data.termins.map((t) => ({ termin_no: t.termin_no, nama_termin: t.nama_termin, persentase: t.persentase, keterangan: t.keterangan })) : [], // <-- Kosong jika tidak ada
+                : [{ _id: generateUniqueId(), modul: '', qty: 1, satuan: 0, jenis_produk_id: null, total_manual: 0 }],
+            termins: data.termins?.length
+                ? data.termins.map((t) => ({
+                      _id: generateUniqueId(), // ADD THIS
+                      termin_no: t.termin_no,
+                      nama_termin: t.nama_termin,
+                      persentase: t.persentase,
+                      keterangan: t.keterangan
+                  }))
+                : [],
             terbilang: data.terbilang || '',
             biaya: data.biaya ?? data.besaran_biaya ?? null
         };
@@ -880,52 +912,189 @@ const loadData = async () => {
     }
 };
 
+// State untuk tracking drag
+const dragState = ref({
+    isDragging: false,
+    sourceType: null,
+    draggedIndex: null
+});
+
 const initializeSortable = () => {
     nextTick(() => {
         // Sortable untuk Tasks
         if (taskTableBody.value) {
-            Sortable.create(taskTableBody.value, {
-                animation: 150,
+            if (taskTableBody.value._sortable) {
+                taskTableBody.value._sortable.destroy();
+            }
+
+            taskTableBody.value._sortable = Sortable.create(taskTableBody.value, {
+                animation: 200,
                 handle: '.drag-handle',
-                ghostClass: 'sortable-ghost',
+                ghostClass: 'sortable-ghost-tasks',
+                chosenClass: 'sortable-chosen',
+                dragClass: 'sortable-drag',
+                forceFallback: false,
+                scrollSpeed: 10,
+                scrollSensitivity: 30,
+                delayOnTouchOnly: true,
+                delay: 100,
+                onStart: (evt) => {
+                    dragState.value.isDragging = true;
+                    dragState.value.sourceType = 'tasks';
+                    dragState.value.draggedIndex = evt.oldIndex;
+                },
+                onMove: (evt) => {
+                    // Preview effect
+                    return true;
+                },
                 onEnd: (evt) => {
-                    const item = form.value.tasks.splice(evt.oldIndex, 1)[0];
-                    form.value.tasks.splice(evt.newIndex, 0, item);
+                    const { oldIndex, newIndex } = evt;
+                    dragState.value.isDragging = false;
+
+                    if (oldIndex === newIndex) return;
+
+                    // Clone array
+                    const newTasks = [...form.value.tasks];
+
+                    // Move item
+                    const [movedItem] = newTasks.splice(oldIndex, 1);
+                    newTasks.splice(newIndex, 0, movedItem);
+
+                    // Update state dengan trigger update Vue
+                    form.value.tasks = JSON.parse(JSON.stringify(newTasks));
+
+                    // Trigger recalculation jika perlu
+                    nextTick(() => {
+                        console.log('Tasks reordered:', oldIndex, '->', newIndex);
+                    });
                 }
             });
         }
 
-        // Sortable untuk Detail Pekerjaan
+        // Sortable untuk Detail Pekerjaan (IMPROVED)
         if (detailTableBody.value) {
-            Sortable.create(detailTableBody.value, {
-                animation: 150,
+            if (detailTableBody.value._sortable) {
+                detailTableBody.value._sortable.destroy();
+            }
+
+            detailTableBody.value._sortable = Sortable.create(detailTableBody.value, {
+                animation: 200,
                 handle: '.drag-handle',
-                ghostClass: 'sortable-ghost',
+                ghostClass: 'sortable-ghost-details',
+                chosenClass: 'sortable-chosen',
+                dragClass: 'sortable-drag',
+                forceFallback: false,
+                scrollSpeed: 10,
+                scrollSensitivity: 30,
+                delayOnTouchOnly: true,
+                delay: 100,
+                easing: 'cubic-bezier(1, 0, 0, 1)', // smooth easing
+                onStart: (evt) => {
+                    dragState.value.isDragging = true;
+                    dragState.value.sourceType = 'details';
+                    dragState.value.draggedIndex = evt.oldIndex;
+                },
+                onMove: (evt) => {
+                    return true;
+                },
                 onEnd: (evt) => {
-                    const item = form.value.details.splice(evt.oldIndex, 1)[0];
-                    form.value.details.splice(evt.newIndex, 0, item);
-                    updateTotals();
+                    const { oldIndex, newIndex } = evt;
+                    dragState.value.isDragging = false;
+
+                    if (oldIndex === newIndex) return;
+
+                    // Clone array untuk immutability
+                    const newDetails = [...form.value.details];
+
+                    // Move item
+                    const [movedItem] = newDetails.splice(oldIndex, 1);
+                    newDetails.splice(newIndex, 0, movedItem);
+
+                    // Force update dengan deep clone
+                    form.value.details = JSON.parse(JSON.stringify(newDetails));
+
+                    // Recalculate totals
+                    nextTick(() => {
+                        updateTotals();
+                        console.log('Details reordered:', oldIndex, '->', newIndex);
+                    });
                 }
             });
         }
 
-        // Sortable untuk Termins
+        // Sortable untuk Termins (IMPROVED)
         if (terminTableBody.value) {
-            Sortable.create(terminTableBody.value, {
-                animation: 150,
+            if (terminTableBody.value._sortable) {
+                terminTableBody.value._sortable.destroy();
+            }
+
+            terminTableBody.value._sortable = Sortable.create(terminTableBody.value, {
+                animation: 200,
                 handle: '.drag-handle',
-                ghostClass: 'sortable-ghost',
+                ghostClass: 'sortable-ghost-termins',
+                chosenClass: 'sortable-chosen',
+                dragClass: 'sortable-drag',
+                forceFallback: false,
+                scrollSpeed: 10,
+                scrollSensitivity: 30,
+                delayOnTouchOnly: true,
+                delay: 100,
+                easing: 'cubic-bezier(1, 0, 0, 1)',
+                onStart: (evt) => {
+                    dragState.value.isDragging = true;
+                    dragState.value.sourceType = 'termins';
+                    dragState.value.draggedIndex = evt.oldIndex;
+                },
+                onMove: (evt) => {
+                    return true;
+                },
                 onEnd: (evt) => {
-                    const item = form.value.termins.splice(evt.oldIndex, 1)[0];
-                    form.value.termins.splice(evt.newIndex, 0, item);
-                    // Re-number termins
-                    form.value.termins.forEach((term, index) => {
-                        term.termin_no = index + 1;
+                    const { oldIndex, newIndex } = evt;
+                    dragState.value.isDragging = false;
+
+                    if (oldIndex === newIndex) return;
+
+                    // Clone array
+                    const newTermins = [...form.value.termins];
+
+                    // Move item
+                    const [movedItem] = newTermins.splice(oldIndex, 1);
+                    newTermins.splice(newIndex, 0, movedItem);
+
+                    // Re-number and update dengan deep clone
+                    form.value.termins = JSON.parse(
+                        JSON.stringify(
+                            newTermins.map((term, index) => ({
+                                ...term,
+                                termin_no: index + 1
+                            }))
+                        )
+                    );
+
+                    nextTick(() => {
+                        console.log('Termins reordered:', oldIndex, '->', newIndex);
                     });
                 }
             });
         }
     });
+};
+
+onBeforeUnmount(() => {
+    // Cleanup sortable instances
+    if (taskTableBody.value?._sortable) {
+        taskTableBody.value._sortable.destroy();
+    }
+    if (detailTableBody.value?._sortable) {
+        detailTableBody.value._sortable.destroy();
+    }
+    if (terminTableBody.value?._sortable) {
+        terminTableBody.value._sortable.destroy();
+    }
+});
+
+const generateUniqueId = () => {
+    return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 };
 
 watch([() => form.value.tasks.length, () => form.value.details.length, () => form.value.termins.length], () => {
@@ -1116,21 +1285,26 @@ onMounted(async () => {
                     </div>
                 </div>
 
-                <tbody ref="taskTableBody">
-                    <tr v-for="(task, idx) in form.tasks" :key="`task-${idx}`" class="border-t border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                <tbody ref="taskTableBody" class="sortable-container">
+                    <tr
+                        v-for="(task, idx) in form.tasks"
+                        :key="`task_${task._id || idx}`"
+                        class="border-t border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-150 ease-out"
+                        :class="{ 'opacity-50': dragState.isDragging && dragState.sourceType === 'tasks' && dragState.draggedIndex === idx }"
+                    >
                         <td class="p-3 text-center">
                             <div class="flex items-center justify-center gap-2">
-                                <button type="button" class="drag-handle cursor-move p-1 hover:bg-gray-100 dark:hover:bg-gray-600 rounded" title="Drag untuk mengurutkan">
-                                    <i class="pi pi-bars text-gray-500"></i>
+                                <button type="button" class="drag-handle cursor-grab active:cursor-grabbing p-1 hover:bg-gray-100 dark:hover:bg-gray-600 rounded transition-all duration-200" title="Drag untuk mengurutkan">
+                                    <i class="pi pi-bars text-gray-500 dark:text-gray-400"></i>
                                 </button>
-                                <span class="text-gray-600 dark:text-gray-400">{{ idx + 1 }}</span>
+                                <span class="text-gray-600 dark:text-gray-400 font-medium">{{ idx + 1 }}</span>
                             </div>
                         </td>
                         <td class="p-3">
-                            <InputText v-model="task.task" placeholder="Task" class="w-full border-0 bg-transparent" />
+                            <InputText v-model="task.task" placeholder="Task" class="w-full border-0 bg-transparent transition-all duration-200" />
                         </td>
                         <td class="p-3">
-                            <InputText v-model="task.estimasi_waktu" placeholder="Estimasi" class="w-full border-0 bg-transparent" />
+                            <InputText v-model="task.estimasi_waktu" placeholder="Estimasi" class="w-full border-0 bg-transparent transition-all duration-200" />
                         </td>
                         <td class="p-3 text-center">
                             <Button icon="pi pi-trash" severity="danger" size="small" text rounded @click="removeTask(idx)" />
@@ -1166,13 +1340,18 @@ onMounted(async () => {
 
                         <!-- Table Body -->
                         <!-- Table Body -->
-                        <div ref="detailTableBody">
-                            <div v-for="(job, idx) in form.details" :key="`detail-${idx}`" class="grid grid-cols-12 border-b border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                        <div ref="detailTableBody" class="sortable-container">
+                            <div
+                                v-for="(job, idx) in form.details"
+                                :key="`detail_${job._id || idx}`"
+                                class="grid grid-cols-12 border-b border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-150 ease-out"
+                                :class="{ 'opacity-50': dragState.isDragging && dragState.sourceType === 'details' && dragState.draggedIndex === idx }"
+                            >
                                 <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 flex items-center justify-center gap-2">
-                                    <button type="button" class="drag-handle cursor-move p-1 hover:bg-gray-100 dark:hover:bg-gray-600 rounded" title="Drag untuk mengurutkan">
-                                        <i class="pi pi-bars text-gray-500"></i>
+                                    <button type="button" class="drag-handle cursor-grab active:cursor-grabbing p-1 hover:bg-gray-100 dark:hover:bg-gray-600 rounded transition-all duration-200" title="Drag untuk mengurutkan">
+                                        <i class="pi pi-bars text-gray-500 dark:text-gray-400"></i>
                                     </button>
-                                    <span class="text-gray-600 dark:text-gray-400">{{ idx + 1 }}</span>
+                                    <span class="text-gray-600 dark:text-gray-400 font-medium">{{ idx + 1 }}</span>
                                 </div>
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
                                     <Dropdown v-model="job.jenis_produk_id" :options="jenisProdukList" optionLabel="nama" optionValue="id" placeholder="Pilih Jenis" class="w-full" :class="{ 'border-gray-300 dark:border-gray-600': true }" required />
@@ -1182,7 +1361,7 @@ onMounted(async () => {
                                         v-model="job.modul"
                                         placeholder="Modul"
                                         rows="3"
-                                        class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800 resize-vertical"
+                                        class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800 resize-vertical transition-all duration-200"
                                         required
                                     ></textarea>
                                 </div>
@@ -1190,7 +1369,7 @@ onMounted(async () => {
                                     <InputText
                                         v-model="job.qty"
                                         placeholder="Qty"
-                                        class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800"
+                                        class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800 transition-all duration-200"
                                         required
                                         type="number"
                                         min="1"
@@ -1198,7 +1377,17 @@ onMounted(async () => {
                                     />
                                 </div>
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
-                                    <InputNumber v-model="job.satuan" :min="0" mode="currency" currency="IDR" locale="id-ID" class="w-full !max-w-full" :inputStyle="{ width: '100%' }" placeholder="Satuan (Rp.)" @input="updateTotals" />
+                                    <InputNumber
+                                        v-model="job.satuan"
+                                        :min="0"
+                                        mode="currency"
+                                        currency="IDR"
+                                        locale="id-ID"
+                                        class="w-full !max-w-full transition-all duration-200"
+                                        :inputStyle="{ width: '100%' }"
+                                        placeholder="Satuan (Rp.)"
+                                        @input="updateTotals"
+                                    />
                                 </div>
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
                                     <InputNumber
@@ -1207,7 +1396,7 @@ onMounted(async () => {
                                         mode="currency"
                                         currency="IDR"
                                         locale="id-ID"
-                                        class="w-full !max-w-full bg-gray-50"
+                                        class="w-full !max-w-full bg-gray-50 dark:bg-gray-700 transition-all duration-200"
                                         :inputStyle="{ width: '100%', backgroundColor: '#f9fafb' }"
                                         placeholder="Total (Auto)"
                                         @input="updateTotals"
@@ -1319,24 +1508,29 @@ onMounted(async () => {
                                     <th class="p-3 text-left font-medium" style="width: 80px">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody ref="terminTableBody">
-                                <tr v-for="(term, idx) in form.termins" :key="`termin-${idx}`" class="border-t border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                            <tbody ref="terminTableBody" class="sortable-container">
+                                <tr
+                                    v-for="(term, idx) in form.termins"
+                                    :key="`termin_${term._id || idx}`"
+                                    class="border-t border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-150 ease-out"
+                                    :class="{ 'opacity-50': dragState.isDragging && dragState.sourceType === 'termins' && dragState.draggedIndex === idx }"
+                                >
                                     <td class="p-3 text-center">
                                         <div class="flex items-center justify-center gap-2">
-                                            <button type="button" class="drag-handle cursor-move p-1 hover:bg-gray-100 dark:hover:bg-gray-600 rounded" title="Drag untuk mengurutkan">
-                                                <i class="pi pi-bars text-gray-500"></i>
+                                            <button type="button" class="drag-handle cursor-grab active:cursor-grabbing p-1 hover:bg-gray-100 dark:hover:bg-gray-600 rounded transition-all duration-200" title="Drag untuk mengurutkan">
+                                                <i class="pi pi-bars text-gray-500 dark:text-gray-400"></i>
                                             </button>
-                                            <span class="text-gray-600 dark:text-gray-400">{{ idx + 1 }}</span>
+                                            <span class="text-gray-600 dark:text-gray-400 font-medium">{{ idx + 1 }}</span>
                                         </div>
                                     </td>
                                     <td class="p-3">
-                                        <InputText v-model="term.nama_termin" placeholder="Termin" class="w-full border-0 bg-transparent" />
+                                        <InputText v-model="term.nama_termin" placeholder="Termin" class="w-full border-0 bg-transparent transition-all duration-200" />
                                     </td>
                                     <td class="p-3">
-                                        <InputText v-model="term.persentase" placeholder="Persentase" class="w-full border-0 bg-transparent" />
+                                        <InputText v-model="term.persentase" placeholder="Persentase" class="w-full border-0 bg-transparent transition-all duration-200" />
                                     </td>
                                     <td class="p-3">
-                                        <InputText v-model="term.keterangan" placeholder="Keterangan" class="w-full border-0 bg-transparent" />
+                                        <InputText v-model="term.keterangan" placeholder="Keterangan" class="w-full border-0 bg-transparent transition-all duration-200" />
                                     </td>
                                     <td class="p-3 text-center">
                                         <Button icon="pi pi-trash" severity="danger" size="small" text rounded @click="removeTermin(idx)" />
@@ -1430,19 +1624,35 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-/* Sortable styles */
 .sortable-ghost {
     opacity: 0.4;
-    background: #e0f2fe;
+    background: #dbeafe;
 }
 
 .dark .sortable-ghost {
     background: #1e3a5f;
 }
 
+.sortable-drag {
+    opacity: 0.8;
+    background: #fff;
+    box-shadow:
+        0 4px 6px -1px rgba(0, 0, 0, 0.1),
+        0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+.dark .sortable-drag {
+    background: #1f2937;
+}
+
 .drag-handle {
     cursor: move;
     touch-action: none;
+    user-select: none;
+}
+
+.drag-handle:hover {
+    background-color: rgba(59, 130, 246, 0.1);
 }
 
 .drag-handle:active {
@@ -1577,5 +1787,191 @@ onMounted(async () => {
 .p-button.p-button-icon-only:hover:enabled {
     background: #22c55e !important;
     border-color: #22c55e !important;
+}
+
+/* ===== DRAG AND DROP STYLING (Trello-like) ===== */
+
+/* Drag handle cursor and hover effect */
+.drag-handle {
+    cursor: grab;
+    transition: all 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.drag-handle:hover {
+    cursor: grab;
+}
+
+.drag-handle:active {
+    cursor: grabbing;
+}
+
+/* Ghost class for Details */
+.sortable-ghost-details {
+    opacity: 0.4;
+    background: linear-gradient(135deg, #e0f2fe 0%, #cffafe 100%);
+    transition: all 0.2s ease;
+}
+
+.dark .sortable-ghost-details {
+    background: linear-gradient(135deg, #083344 0%, #064e3b 100%);
+    opacity: 0.3;
+}
+
+/* Ghost class for Tasks */
+.sortable-ghost-tasks {
+    opacity: 0.4;
+    background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+    transition: all 0.2s ease;
+}
+
+.dark .sortable-ghost-tasks {
+    background: linear-gradient(135deg, #78350f 0%, #92400e 100%);
+    opacity: 0.3;
+}
+
+/* Ghost class for Termins */
+.sortable-ghost-termins {
+    opacity: 0.4;
+    background: linear-gradient(135deg, #f3e8ff 0%, #ede9fe 100%);
+    transition: all 0.2s ease;
+}
+
+.dark .sortable-ghost-termins {
+    background: linear-gradient(135deg, #3f0f5c 0%, #4c1d95 100%);
+    opacity: 0.3;
+}
+
+/* Chosen element (currently being dragged) */
+.sortable-chosen {
+    opacity: 0.5;
+    transform: scale(1.02);
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
+    border-radius: 0.5rem;
+    transition: all 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.dark .sortable-chosen {
+    box-shadow: 0 8px 16px rgba(255, 255, 255, 0.1);
+}
+
+/* Drag element appearance */
+.sortable-drag {
+    opacity: 0.3;
+    background-color: #f3f4f6;
+    transition: all 0.2s ease;
+}
+
+.dark .sortable-drag {
+    background-color: #1f2937;
+    opacity: 0.2;
+}
+
+/* Table row smooth hover and transition effects */
+div[class*='grid-cols-12'] {
+    transition: all 0.15s ease;
+}
+
+/* Enhanced row hover when not dragging */
+div[class*='grid-cols-12']:hover:not(.sortable-ghost-details):not(.sortable-ghost-tasks):not(.sortable-ghost-termins) {
+    background-color: #f9fafb !important;
+}
+
+.dark div[class*='grid-cols-12']:hover:not(.sortable-ghost-details):not(.sortable-ghost-tasks):not(.sortable-ghost-termins) {
+    background-color: #374151 !important;
+}
+
+/* Sortable animation smoothness */
+.sortable-ghost-details,
+.sortable-ghost-tasks,
+.sortable-ghost-termins {
+    animation: ghostPulse 0.6s ease-in-out infinite;
+}
+
+@keyframes ghostPulse {
+    0%,
+    100% {
+        opacity: 0.4;
+    }
+    50% {
+        opacity: 0.6;
+    }
+}
+
+/* Smooth animation for item swap */
+.sortable-chosen {
+    animation: dragFloat 0.3s ease-out;
+}
+
+@keyframes dragFloat {
+    0% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    50% {
+        transform: scale(1.02);
+        opacity: 0.8;
+    }
+    100% {
+        transform: scale(1.02);
+        opacity: 0.5;
+    }
+}
+
+/* Drag handle icon animation on hover */
+.drag-handle i {
+    transition: all 0.2s ease;
+}
+
+.drag-handle:hover i {
+    color: #10b981;
+    transform: scale(1.15);
+}
+
+.dark .drag-handle:hover i {
+    color: #34d399;
+}
+
+/* Smooth scrolling during drag */
+html {
+    scroll-behavior: smooth;
+}
+
+/* Placeholder visual indicator */
+.sortable-placeholder {
+    opacity: 0.5;
+    border: 2px dashed #10b981;
+    border-radius: 0.5rem;
+    background-color: #ecfdf5;
+}
+
+.dark .sortable-placeholder {
+    background-color: #064e3b;
+    border-color: #34d399;
+}
+
+/* Improved table row spacing during drag */
+div[class*='grid-cols-12'].sortable-ghost-details,
+div[class*='grid-cols-12'].sortable-ghost-tasks,
+div[class*='grid-cols-12'].sortable-ghost-termins {
+    margin: 4px 0;
+    padding: 8px 12px;
+    border-radius: 0.375rem;
+}
+
+/* Responsive drag handle on mobile */
+@media (max-width: 768px) {
+    .drag-handle {
+        padding: 8px 12px;
+        font-size: 1.25rem;
+    }
+}
+
+/* Prevent text selection while dragging */
+.sortable-drag,
+.sortable-chosen {
+    user-select: none;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
 }
 </style>
