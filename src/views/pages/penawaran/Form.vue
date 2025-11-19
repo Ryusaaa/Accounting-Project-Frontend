@@ -471,9 +471,11 @@ const addTermin = () => {
 };
 
 const removeTermin = (idx) => {
-    if (form.value.termins.length > 1) {
-        form.value.termins.splice(idx, 1);
-    }
+    form.value.termins.splice(idx, 1);
+    
+    form.value.termins.forEach((term, index) => {
+        term.termin_no = index + 1;
+    });
 };
 
 const discountOptions = ref([

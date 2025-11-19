@@ -64,7 +64,7 @@
                         <!-- Jumlah Pembayaran -->
                         <div class="flex flex-col">
                             <label class="required mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">Jumlah Pembayaran</label>
-                            <InputNumber v-model="formData.jumlah_pembayaran" :minFractionDigits="0" :maxFractionDigits="0" mode="currency" currency="IDR" locale="id-ID" class="w-full" :disabled="submitting" />
+                            <InputNumber v-model="formData.jumlah_pembayaran" :minFractionDigits="2" :maxFractionDigits="2" mode="currency" currency="IDR" locale="id-ID" class="w-full" :disabled="submitting" />
                         </div>
                     </div>
                 </div>
@@ -856,6 +856,7 @@ const submitForm = async () => {
         const formPayload = new FormData();
         formPayload.append('invoice_id', formData.value.invoice_id);
         formPayload.append('account_id', formData.value.coa_id);
+
         if (formData.value.tanggal_pembayaran instanceof Date) {
             const date = formData.value.tanggal_pembayaran;
             const year = date.getFullYear();
@@ -863,8 +864,11 @@ const submitForm = async () => {
             const day = String(date.getDate()).padStart(2, '0');
             formPayload.append('tanggal_pembayaran', `${year}-${month}-${day}`);
         }
-        const jumlahPembayaran = formData.value.jumlah_pembayaran ? String(formData.value.jumlah_pembayaran).replace(/[^\d.-]/g, '') : '0';
+
+        // ✅ Kirim sebagai numeric dengan 2 desimal
+        const jumlahPembayaran = formData.value.jumlah_pembayaran ? parseFloat(formData.value.jumlah_pembayaran).toFixed(2) : '0.00';
         formPayload.append('jumlah_pembayaran', jumlahPembayaran);
+
         if (formData.value.bukti_pembayaran) {
             formPayload.append('bukti_pembayaran', formData.value.bukti_pembayaran);
         }
@@ -874,10 +878,12 @@ const submitForm = async () => {
         if (isEdit.value) {
             formPayload.append('_method', 'PUT');
         }
+
         const url = isEdit.value ? `/pembayaran/${route.params.id}` : '/pembayaran';
         const response = await apiClient.post(url, formPayload, {
             headers: { 'Content-Type': 'multipart/form-data' }
         });
+
         toast.add({
             severity: 'success',
             summary: 'Berhasil',
