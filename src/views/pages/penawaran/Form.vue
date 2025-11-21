@@ -27,6 +27,12 @@ const errorMessage = ref('');
 
 const clientOptions = ref([]);
 
+const clientStatusFilter = ref(null);
+const clientStatusOptions = ref([
+    { label: 'Semua Status', value: null },
+    { label: 'Active', value: 'active' },
+    { label: 'Inactive', value: 'inactive' }
+]);
 const fetchClientDetail = async (id) => {
     try {
         const response = await apiClient.get(`/clients/${id}`);
@@ -60,9 +66,12 @@ const form = ref({
     client_id: '',
     client_name: '',
     pic_name: '',
+    nama_klien: '',
+    perusahaan_klien: '',
     pic_phone: '',
     project_name: '',
     notes: '',
+    syarat_ketentuan: '',
     tasks: [],
     details: [{ modul: '', qty: 1, satuan: 0, jenis_produk_id: null, total_manual: null }],
     discount_type: null,
@@ -246,51 +255,42 @@ const updateTotals = () => {
 const fetchClientList = async (page = 0, search = '') => {
     clientLoading.value = true;
     try {
-        // Map PrimeVue sort order to API expectations
         const sortDirection = clientSortOrder.value === 1 ? 'asc' : 'desc';
 
-        console.log('Fetching clients with params:', {
-            search,
+        const params = {
+            search: search,
             page: page + 1,
             per_page: clientRowsPerPage.value,
-            sortBy: clientSortField.value,
-            sortDirection,
-            status: 'active'
-        });
+            sort_by: clientSortField.value,
+            sort_direction: sortDirection
+        };
 
-        const response = await apiClient.get('/clients', {
-            params: {
-                search: search,
-                page: page + 1,
-                per_page: clientRowsPerPage.value,
-                sortBy: clientSortField.value,
-                // Try different parameter names that your API might expect
-                sortDesc: clientSortOrder.value === -1,
-                sortDirection: sortDirection,
-                sort: clientSortField.value,
-                order: sortDirection,
-                status: 'active'
-            }
-        });
+        // Tambahkan filter status jika dipilih
+        if (clientStatusFilter.value) {
+            params.status = clientStatusFilter.value;
+        } else {
+            // Default hanya tampilkan active jika tidak ada filter
+            params.status = 'active';
+        }
 
-        console.log('Client API response:', response.data);
+        const response = await apiClient.get('/clients', { params });
 
         const clients = response.data.data || [];
 
-        const filteredClients = clients.filter((client) => {
-            const status = client.status;
-            if (!status) return true;
-            const statusLower = typeof status === 'string' ? status.toLowerCase() : status;
-            return statusLower === 'active' || statusLower === 1 || statusLower === true || statusLower === 'aktif';
-        });
+        clientList.value = clients.map((client) => ({
+            id: client.id,
+            name: client.name || '',
+            pic_name: client.pic_name || client.pic || '',
+            pic_phone: client.pic_phone || client.no_hp || '',
+            perusahaan: client.perusahaan || client.company || '',
+            domisili: client.domisili || '',
+            category: client.category || client.kategori || '',
+            npwp: client.npwp || '',
+            nik: client.nik || '',
+            status: client.status || 'active'
+        }));
 
-        clientList.value = filteredClients;
-        clientTotal.value = response.data.total || response.data.meta?.total || filteredClients.length;
-
-        console.log('Filtered clients (active only):', filteredClients);
-        console.log('Total records:', clientTotal.value);
-        console.log('Current sort field:', clientSortField.value);
-        console.log('Current sort order:', clientSortOrder.value);
+        clientTotal.value = response.data.total || response.data.meta?.total || clients.length;
     } catch (e) {
         console.error('Error fetching clients:', e);
         clientList.value = [];
@@ -392,14 +392,10 @@ const openClientModal = () => {
     selectedClient.value = null;
     clientPage.value = 0;
     clientSearch.value = '';
+    clientStatusFilter.value = null;
     clientSortField.value = 'name';
     clientSortOrder.value = 1;
     showClientModal.value = true;
-
-    console.log('Opening client modal with initial sort:', {
-        field: clientSortField.value,
-        order: clientSortOrder.value
-    });
 
     fetchClientList(0, '');
 };
@@ -412,18 +408,20 @@ const closeClientModal = () => {
 const confirmClient = () => {
     if (selectedClient.value) {
         form.value.client_id = selectedClient.value.id;
-        form.value.client_name = selectedClient.value.name; // <-- Tambahkan ini
-        form.value.pic_name = selectedClient.value.pic_name || selectedClient.value.pic || '';
-        form.value.pic_phone = selectedClient.value.pic_phone || selectedClient.value.no_hp || '';
+        form.value.client_name = selectedClient.value.name;
+        form.value.pic_name = selectedClient.value.perusahaan || selectedClient.value.company || '';
+        form.value.nama_klien = '';
+        form.value.perusahaan_klien = '';
+        form.value.pic_phone = '';
         showClientModal.value = false;
         selectedClient.value = null;
     }
 };
 
 // Watch untuk search Client
-watch(clientSearch, (val) => {
+watch([clientSearch, clientStatusFilter], (val) => {
     clientPage.value = 0;
-    fetchClientList(clientPage.value, val);
+    fetchClientList(clientPage.value, clientSearch.value);
 });
 
 // Helper function untuk mendapatkan nama client
@@ -479,6 +477,37 @@ const removeDetail = (idx) => {
     if (form.value.details.length > 1) {
         form.value.details.splice(idx, 1);
     }
+};
+
+// Syarat & Ketentuan Items
+const syaratItems = ref(['']);
+
+const addSyaratItem = () => {
+    syaratItems.value.push('');
+};
+
+const removeSyaratItem = (idx) => {
+    if (syaratItems.value.length > 1) {
+        syaratItems.value.splice(idx, 1);
+    }
+};
+
+// Convert array ke string dengan format "- item1\n- item2"
+const formatSyaratKetentuan = () => {
+    const filtered = syaratItems.value.filter(item => item && item.trim());
+    if (filtered.length === 0) return '';
+    return filtered.map(item => `- ${item.trim()}`).join('\n');
+};
+
+// Parse string kembali ke array saat load data
+const parseSyaratKetentuan = (str) => {
+    if (!str || !str.trim()) return [''];
+    const lines = str.split('\n');
+    const items = lines.map(line => {
+        // Hapus prefix "- " atau "-"
+        return line.replace(/^-\s*/, '').trim();
+    }).filter(item => item);
+    return items.length > 0 ? items : [''];
 };
 
 const addTermin = () => {
@@ -816,6 +845,7 @@ const handleSubmit = async () => {
             project_name: form.value.project_name,
             terbilang: form.value.terbilang,
             notes: form.value.notes || '',
+            syarat_ketentuan: formatSyaratKetentuan(),
             details: details,
             tasks:
                 form.value.tasks.length > 0
@@ -900,6 +930,7 @@ const loadData = async () => {
             pic_phone: data.pic_phone || '',
             project_name: data.project_name || '',
             notes: data.notes || '',
+            syarat_ketentuan: data.syarat_ketentuan || '',
             discount_type: data.discount_type || null,
             discount_value: data.discount_value || 0,
             tasks: data.tasks?.length
@@ -931,6 +962,8 @@ const loadData = async () => {
             terbilang: data.terbilang || '',
             biaya: data.biaya ?? data.besaran_biaya ?? null
         };
+        // Parse syarat_ketentuan ke array
+        syaratItems.value = parseSyaratKetentuan(data.syarat_ketentuan || '');
     } catch (error) {
         errorMessage.value = 'Gagal memuat data penawaran';
         toast.add({ severity: 'error', summary: 'Gagal', detail: 'Gagal memuat data penawaran', life: 5000 });
@@ -1221,28 +1254,39 @@ onMounted(async () => {
 
                 <!-- Client Information Card -->
                 <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-                    <h3 class="text-lg font-medium text-gray-800 dark:text-gray-200 mb-4 flex items-center">Informasi Client</h3>
+                    <h3 class="text-lg font-medium text-gray-800 dark:text-gray-200 mb-4">Informasi Client</h3>
 
                     <div class="grid gap-4 lg:grid-cols-3">
-                        <!-- Client -->
+                        <!-- Client (Nama) -->
                         <div class="flex flex-col">
-                            <label class="required mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">Client</label>
+                            <label class="required mb-2 font-medium text-sm">Client</label>
                             <div class="flex gap-2 items-center">
-                                <InputText v-model="form.client_name" placeholder="Pilih Client" readonly class="flex-1 bg-gray-50 dark:bg-gray-700" />
+                                <InputText v-model="form.client_name" placeholder="Pilih Client" readonly class="flex-1 bg-gray-50" />
                                 <Button icon="pi pi-search" size="small" severity="info" @click="openClientModal" />
                             </div>
-                            <span v-if="fieldErrors.client_id" class="text-red-500 text-xs mt-1">{{ fieldErrors.client_id }}</span>
                         </div>
 
-                        <!-- Nama Klien (ganti dari PIC) -->
+                        <!-- PIC (Perusahaan dari Client) -->
                         <div class="flex flex-col">
-                            <label class="mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">Nama Klien</label>
-                            <InputText v-model="form.pic_name" placeholder="Nama Klien" class="w-full" />
+                            <label class="mb-2 font-medium text-sm">PIC</label>
+                            <InputText v-model="form.pic_name" placeholder="PIC (dari Perusahaan Client)" class="w-full bg-gray-50" readonly />
                         </div>
 
-                        <!-- No HP -->
+                        <!-- Nama Klien - BARU (Opsional) -->
                         <div class="flex flex-col">
-                            <label class="mb-2 font-medium text-sm text-gray-700 dark:text-gray-300">No HP</label>
+                            <label class="mb-2 font-medium text-sm">Nama Klien <small class="text-gray-500">(Opsional)</small></label>
+                            <InputText v-model="form.nama_klien" placeholder="Nama Klien" class="w-full" />
+                        </div>
+
+                        <!-- Perusahaan - BARU (Opsional) -->
+                        <div class="flex flex-col">
+                            <label class="mb-2 font-medium text-sm">Perusahaan <small class="text-gray-500">(Opsional)</small></label>
+                            <InputText v-model="form.perusahaan_klien" placeholder="Perusahaan" class="w-full" />
+                        </div>
+
+                        <!-- No HP (Opsional) -->
+                        <div class="flex flex-col">
+                            <label class="mb-2 font-medium text-sm">No HP <small class="text-gray-500">(Opsional)</small></label>
                             <InputText v-model="form.pic_phone" placeholder="No HP" class="w-full" />
                         </div>
                     </div>
@@ -1311,7 +1355,7 @@ onMounted(async () => {
                     </div>
                 </div>
 
-                <tbody ref="taskTableBody" class="sortable-container">
+                <!-- <tbody ref="taskTableBody" class="sortable-container">
                     <tr
                         v-for="(task, idx) in form.tasks"
                         :key="`task_${task._id || idx}`"
@@ -1342,7 +1386,7 @@ onMounted(async () => {
                             <p class="text-sm">Tidak ada task. Klik "Tambah Task" untuk menambahkan.</p>
                         </td>
                     </tr>
-                </tbody>
+                </tbody> -->
 
                 <!-- Detail Pekerjaan Card -->
                 <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
@@ -1357,14 +1401,13 @@ onMounted(async () => {
                         <div class="grid grid-cols-12 bg-gray-50 dark:bg-gray-700 border-b border-gray-300 dark:border-gray-600">
                             <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">No.</div>
                             <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Jenis Produk</div>
-                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Modul</div>
-                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Qty.</div>
-                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Satuan</div>
-                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Sub Total</div>
+                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Rincian</div>
+                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Jumlah</div>
+                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Harga Satuan</div>
+                            <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Harga Total</div>
                             <div class="col-span-1 p-3 text-center font-medium text-gray-700 dark:text-gray-300">Aksi</div>
                         </div>
 
-                        <!-- Table Body -->
                         <!-- Table Body -->
                         <div ref="detailTableBody" class="sortable-container">
                             <div
@@ -1385,7 +1428,7 @@ onMounted(async () => {
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
                                     <textarea
                                         v-model="job.modul"
-                                        placeholder="Modul"
+                                        placeholder="Rincian"
                                         rows="3"
                                         class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800 resize-vertical transition-all duration-200"
                                         required
@@ -1394,7 +1437,7 @@ onMounted(async () => {
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600">
                                     <InputText
                                         v-model="job.qty"
-                                        placeholder="Qty"
+                                        placeholder="Jumlah"
                                         class="w-full border border-gray-300 dark:border-gray-600 rounded px-3 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white dark:bg-gray-800 transition-all duration-200"
                                         required
                                         type="number"
@@ -1411,7 +1454,7 @@ onMounted(async () => {
                                         locale="id-ID"
                                         class="w-full !max-w-full transition-all duration-200"
                                         :inputStyle="{ width: '100%' }"
-                                        placeholder="Satuan (Rp.)"
+                                        placeholder="Harga Satuan (Rp.)"
                                         @input="updateTotals"
                                     />
                                 </div>
@@ -1424,7 +1467,7 @@ onMounted(async () => {
                                         locale="id-ID"
                                         class="w-full !max-w-full bg-gray-50 dark:bg-gray-700 transition-all duration-200"
                                         :inputStyle="{ width: '100%', backgroundColor: '#f9fafb' }"
-                                        placeholder="Total (Auto)"
+                                        placeholder="Harga Total (Auto)"
                                         @input="updateTotals"
                                     />
                                 </div>
@@ -1486,7 +1529,7 @@ onMounted(async () => {
 
                         <!-- Subtotal After Discount Row -->
                         <div class="flex justify-between items-center border-b border-gray-300 dark:border-gray-500">
-                            <div class="p-3 text-center font-medium text-gray-700 dark:text-gray-300 w-full">Sub Total Setelah Diskon</div>
+                            <div class="p-3 text-center font-medium text-gray-700 dark:text-gray-300 w-full">DPP Setelah Diskon</div>
                             <div class="p-3 text-right font-medium text-gray-700 dark:text-gray-300 min-w-[204px] border-l border-gray-300 dark:border-gray-500">
                                 {{ formatCurrency(subtotalAfterDiscount) }}
                             </div>
@@ -1573,6 +1616,27 @@ onMounted(async () => {
                     </div>
                 </div>
 
+                <!-- Syarat & Ketentuan Card -->
+                <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+                    <h3 class="text-lg font-medium text-gray-800 dark:text-gray-200 mb-4">Syarat & Ketentuan <small class="text-gray-500">(Opsional)</small></h3>
+
+                    <!-- Input untuk menambah item -->
+                    <div class="space-y-3">
+                        <div v-for="(item, idx) in syaratItems" :key="idx" class="flex items-start gap-2">
+                            <span class="text-gray-500 mt-2">-</span>
+                            <InputText v-model="syaratItems[idx]" placeholder="Masukkan syarat/ketentuan..." class="flex-1" @keydown.enter.prevent="addSyaratItem" />
+                            <Button icon="pi pi-trash" severity="danger" text rounded size="small" @click="removeSyaratItem(idx)" v-if="syaratItems.length > 1" />
+                        </div>
+
+                        <Button label="Tambah Syarat" icon="pi pi-plus" size="small" severity="secondary" @click="addSyaratItem" />
+                    </div>
+
+                    <small class="text-gray-500 dark:text-gray-400 mt-3 text-xs block">
+                        <i class="pi pi-info-circle mr-1"></i>
+                        Tekan Enter atau klik "Tambah Syarat" untuk menambah item baru
+                    </small>
+                </div>
+
                 <!-- Sticky Form Actions -->
                 <div class="sticky bottom-0 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 p-4 -mx-4 -mb-4">
                     <div class="flex justify-end gap-3">
@@ -1584,20 +1648,32 @@ onMounted(async () => {
         </div>
     </div>
 
-    <!-- Modal Client-->
-    <Dialog v-model:visible="showClientModal" :style="{ width: '800px' }" header="Daftar Client" :modal="true">
+    <!-- Modal Client -->
+    <Dialog v-model:visible="showClientModal" :style="{ width: '900px' }" header="Daftar Client" :modal="true">
         <div>
-            <div class="flex justify-between items-center mb-4">
-                <!-- Show entries dropdown -->
-                <div class="flex items-center gap-2">
-                    <span class="text-sm text-gray-600 dark:text-gray-400">Show</span>
-                    <Dropdown v-model="clientRowsPerPage" :options="[5, 10, 20]" @change="onClientRowsPerPageChange(clientRowsPerPage)" class="w-24" />
-                    <span class="text-sm text-gray-600 dark:text-gray-400">entries</span>
-                </div>
+            <!-- Header dengan Filter -->
+            <div class="flex flex-col gap-4 mb-4">
+                <div class="flex flex-wrap gap-2 items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm text-gray-600 dark:text-gray-400">Show</span>
+                        <Dropdown v-model="clientRowsPerPage" :options="[5, 10, 20, 50]" @change="onClientRowsPerPageChange(clientRowsPerPage)" class="w-20" />
+                        <span class="text-sm text-gray-600 dark:text-gray-400">entries</span>
+                    </div>
 
-                <!-- Search input -->
-                <InputText v-model="clientSearch" placeholder="Search..." class="w-60" />
+                    <div class="flex gap-2 items-center">
+                        <!-- Status Filter -->
+                        <Dropdown v-model="clientStatusFilter" :options="clientStatusOptions" optionLabel="label" optionValue="value" placeholder="Filter Status" class="w-40" :showClear="clientStatusFilter !== null" />
+
+                        <!-- Search -->
+                        <IconField>
+                            <InputIcon><i class="pi pi-search" /></InputIcon>
+                            <InputText v-model="clientSearch" placeholder="Cari nama/perusahaan/NPWP/NIK..." class="w-64" />
+                        </IconField>
+                    </div>
+                </div>
             </div>
+
+            <!-- DataTable -->
             <DataTable
                 :value="clientList"
                 :paginator="true"
@@ -1615,35 +1691,86 @@ onMounted(async () => {
                 @sort="onClientSort"
                 :first="clientPage * clientRowsPerPage"
                 removableSort
+                dataKey="id"
             >
-                <Column header="No." style="width: 80px">
+                <template #empty>
+                    <div class="text-center py-6">
+                        <i class="pi pi-info-circle text-3xl text-gray-400 mb-3 block"></i>
+                        <p class="text-gray-600">Data client tidak ditemukan.</p>
+                        <p class="text-sm text-gray-400">Coba ubah filter atau kata kunci pencarian.</p>
+                    </div>
+                </template>
+
+                <template #loading>
+                    <div class="text-center py-4">
+                        <i class="pi pi-spin pi-spinner text-xl text-gray-400 mb-2"></i>
+                        <p>Memuat data client...</p>
+                    </div>
+                </template>
+
+                <Column header="No." style="width: 60px">
                     <template #body="slotProps">
                         {{ slotProps.index + 1 + clientPage * clientRowsPerPage }}
                     </template>
                 </Column>
 
-                <Column field="name" header="Nama Client" :sortable="true">
-                    <template #body="slotProps">
-                        {{ slotProps.data.name }}
-                    </template>
-                </Column>
-
-                <Column field="pic_name" header="PIC" :sortable="true">
+                <Column field="pic_name" header="PIC" :sortable="true" style="min-width: 120px">
                     <template #body="slotProps">
                         {{ slotProps.data.pic_name || slotProps.data.pic || '-' }}
                     </template>
                 </Column>
 
-                <Column field="pic_phone" header="No HP" :sortable="true">
+                <Column field="name" header="Nama" :sortable="true" style="min-width: 150px">
+                    <template #body="slotProps">
+                        {{ slotProps.data.name || '-' }}
+                    </template>
+                </Column>
+
+                <Column field="pic_phone" header="No HP" :sortable="true" style="min-width: 120px">
                     <template #body="slotProps">
                         {{ slotProps.data.pic_phone || slotProps.data.no_hp || '-' }}
                     </template>
                 </Column>
+
+                <Column field="perusahaan" header="Perusahaan" :sortable="true" style="min-width: 150px">
+                    <template #body="slotProps">
+                        {{ slotProps.data.perusahaan || slotProps.data.company || '-' }}
+                    </template>
+                </Column>
+
+                <Column field="domisili" header="Domisili" :sortable="true" style="min-width: 120px">
+                    <template #body="slotProps">
+                        {{ slotProps.data.domisili || '-' }}
+                    </template>
+                </Column>
+
+                <Column field="category" header="Kategori" :sortable="true" style="min-width: 100px">
+                    <template #body="slotProps">
+                        {{ slotProps.data.category || slotProps.data.kategori || '-' }}
+                    </template>
+                </Column>
+
+                <Column header="NPWP/NIK" style="min-width: 140px">
+                    <template #body="slotProps">
+                        <div class="flex flex-col gap-1 text-xs">
+                            <span v-if="slotProps.data.npwp"> <strong>NPWP:</strong> {{ slotProps.data.npwp }} </span>
+                            <span v-if="slotProps.data.nik"> <strong>NIK:</strong> {{ slotProps.data.nik }} </span>
+                            <span v-if="!slotProps.data.npwp && !slotProps.data.nik" class="text-gray-400">-</span>
+                        </div>
+                    </template>
+                </Column>
+
+                <Column field="status" header="Status" style="width: 100px">
+                    <template #body="slotProps">
+                        <Tag :value="slotProps.data.status === 'active' ? 'Active' : 'Inactive'" :severity="slotProps.data.status === 'active' ? 'success' : 'danger'" class="text-xs" />
+                    </template>
+                </Column>
             </DataTable>
 
-            <div class="flex justify-end gap-2 mt-4">
-                <Button label="Tutup" @click="closeClientModal" severity="secondary" />
-                <Button label="Pilih Client" @click="confirmClient" :disabled="!selectedClient" />
+            <!-- Footer Buttons -->
+            <div class="flex justify-end gap-2 mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
+                <Button label="Tutup" icon="pi pi-times" severity="secondary" @click="closeClientModal" />
+                <Button label="Pilih Client" icon="pi pi-check" @click="confirmClient" :disabled="!selectedClient" />
             </div>
         </div>
     </Dialog>

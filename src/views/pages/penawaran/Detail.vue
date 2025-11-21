@@ -65,30 +65,30 @@
                 <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                     <h2 class="text-lg font-medium text-gray-900 mb-6 pb-2 border-b border-gray-100">Informasi Client</h2>
 
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6">
                         <div class="space-y-2">
-                            <label class="text-sm font-medium text-gray-600">Nama Client</label>
+                            <label class="text-sm font-medium text-gray-600">Nama</label>
                             <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.client_name || '-' }}</div>
                         </div>
 
                         <div class="space-y-2">
-                            <label class="text-sm font-medium text-gray-600">Nama Klien</label>
+                            <label class="text-sm font-medium text-gray-600">PIC</label>
                             <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.pic_name || '-' }}</div>
                         </div>
 
                         <div class="space-y-2">
+                            <label class="text-sm font-medium text-gray-600">Nama Klien</label>
+                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.nama_klien || '-' }}</div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="text-sm font-medium text-gray-600">Perusahaan</label>
+                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.perusahaan_klien || '-' }}</div>
+                        </div>
+
+                        <div class="space-y-2">
                             <label class="text-sm font-medium text-gray-600">No HP</label>
-                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">
-                                <a v-if="data.pic_phone" :href="`tel:${data.pic_phone}`" class="text-blue-600 hover:text-blue-700 flex items-center">
-                                    <svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                                        <path
-                                            d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"
-                                        />
-                                    </svg>
-                                    {{ data.pic_phone }}
-                                </a>
-                                <span v-else>-</span>
-                            </div>
+                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.pic_phone || '-' }}</div>
                         </div>
                     </div>
                 </div>
@@ -136,10 +136,10 @@
                         <!-- Table Header -->
                         <div class="grid grid-cols-12 bg-gradient-to-r from-green-600 to-green-700 text-white px-6 py-4 font-semibold text-sm tracking-wide">
                             <div class="col-span-1 text-center">No.</div>
-                            <div class="col-span-5">Modul</div>
-                            <div class="col-span-2 text-center">Qty</div>
-                            <div class="col-span-2 text-center">Satuan</div>
-                            <div class="col-span-2 text-right">Total</div>
+                            <div class="col-span-5">Rincian</div>
+                            <div class="col-span-2 text-center">Jumlah</div>
+                            <div class="col-span-2 text-center">Harga Satuan</div>
+                            <div class="col-span-2 text-right">Harga Total</div>
                         </div>
 
                         <!-- Table Body -->
@@ -197,7 +197,7 @@
                     <div class="border-t border-gray-200 bg-gray-50">
                         <!-- Subtotal -->
                         <div class="flex justify-between items-center px-6 py-3 border-b border-gray-200">
-                            <span class="text-gray-700 font-medium">Subtotal</span>
+                            <span class="text-gray-700 font-medium">DPP</span>
                             <span class="text-gray-900 font-semibold text-lg">{{ formatCurrency(totalJob) }}</span>
                         </div>
 
@@ -267,6 +267,14 @@
                             </div>
                             <div class="col-span-6 text-gray-700 flex items-center">{{ term.keterangan }}</div>
                         </div>
+                    </div>
+                </div>
+
+                <!-- Syarat & Ketentuan Card - Only show if exists -->
+                <div v-if="data.syarat_ketentuan && data.syarat_ketentuan.trim()" class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                    <h2 class="text-lg font-medium text-gray-900 mb-4 pb-2 border-b border-gray-100">Syarat & Ketentuan</h2>
+                    <div class="text-gray-700 bg-gray-50 p-4 rounded-md border whitespace-pre-wrap">
+                        {{ data.syarat_ketentuan }}
                     </div>
                 </div>
 
