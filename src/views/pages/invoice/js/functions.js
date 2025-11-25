@@ -87,30 +87,22 @@ export async function calculateSubtotal(item) {
 }
 
 // Confirm penawaran selection
-export async function confirmPenawaran() {
+export async function confirmPenawaran(route) {
     if (!selectedPenawaran.value) return;
 
     try {
         const res = await axios.get(`/penawarans/${selectedPenawaran.value.id}`);
         const penawaran = res.data;
 
-        // ============================================
-        // PERBAIKAN: Alamat TIDAK otomatis diambil dari client
-        // ============================================
         let clientAddress = '';
-        // Hanya ambil jika ada di route query
-        if (route.query.client_address) {
+        if (route && route.query && route.query.client_address) {
             clientAddress = route.query.client_address;
         }
-        // JANGAN fetch client detail untuk ambil alamat!
 
         selectedPenawaranTermins.value = filterAvailableTermins(penawaran.termins);
 
         const mappedDetails = Array.isArray(penawaran.details) ? penawaran.details.map((detail) => mapPenawaranDetailToFakturKerja(detail, form)) : [];
 
-        // ============================================
-        // PERBAIKAN: Update form dengan mapping yang benar
-        // ============================================
         form.value = {
             ...form.value,
             penawaran_number: penawaran.no_surat || '',

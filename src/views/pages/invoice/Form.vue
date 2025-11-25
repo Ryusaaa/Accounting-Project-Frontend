@@ -92,7 +92,7 @@
 
                         <div class="flex justify-end gap-2 mt-4">
                             <Button label="Tutup" @click="showPenawaranModal = false" severity="secondary" size="small" />
-                            <Button label="Pilih Data" @click="confirmPenawaran" :disabled="!selectedPenawaran" size="small" />
+                            <Button label="Pilih Data" @click="() => confirmPenawaran(route)" :disabled="!selectedPenawaran" size="small" />
                         </div>
                     </div>
                 </Dialog>
@@ -320,33 +320,21 @@
 <script setup>
 // Imports
 import axios from '@/axios';
+import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useToast } from 'primevue/usetoast';
 
 // State
-import { form, jenisProdukList, showPenawaranModal, penawaranList, selectedPenawaran, penawaranSearch, penawaranRowsPerPage, penawaranPage, calendarKey, selectedPenawaranTermins, fieldErrors, errorMessage, processing } from './js/state.js';
+import { calendarKey, errorMessage, fieldErrors, form, jenisProdukList, penawaranList, penawaranPage, penawaranRowsPerPage, penawaranSearch, processing, selectedPenawaran, selectedPenawaranTermins, showPenawaranModal } from './js/state.js';
 
 // Computed
-import { currentTerminPercent, totalTerminAmount, totalFakturKerja, discountAmount, totalAfterDiscount, ppnAmount, grandTotalFakturKerja } from '@/views/pages/invoice/js/computed.js';
+import { currentTerminPercent, discountAmount, grandTotalFakturKerja, ppnAmount, totalAfterDiscount, totalFakturKerja, totalTerminAmount } from '@/views/pages/invoice/js/computed.js';
 
 // Functions
-import {
-    fetchJenisProduk,
-    handleJenisProdukChange,
-    addFakturKerja,
-    removeFakturKerja,
-    openPenawaranModal,
-    confirmPenawaran,
-    resetPenawaran,
-    handleJatuhTempoTypeChange,
-    handleSubmit,
-    loadInvoiceData,
-    loadPenawaranData
-} from '@/views/pages/invoice/js/functions.js';
+import { confirmPenawaran, fetchJenisProduk, handleJatuhTempoTypeChange, handleJenisProdukChange, handleSubmit, loadInvoiceData, loadPenawaranData, openPenawaranModal, resetPenawaran } from '@/views/pages/invoice/js/functions.js';
 
 // Helpers
-import { formatCurrency, parseDate, formatDateYMD, filterAvailableTermins } from '@/views/pages/invoice/js/helpers.js';
+import { filterAvailableTermins, formatCurrency } from '@/views/pages/invoice/js/helpers.js';
 
 // PrimeVue Components
 import Button from 'primevue/button';
