@@ -136,10 +136,10 @@
                             </div>
                         </div>
 
-                        <!-- Baris 3: Alamat Client (readonly dari penawaran) -->
+                        <!-- Baris 3: Alamat Client -->
                         <div class="flex flex-col space-y-2">
                             <label class="required font-medium text-sm">Alamat Client</label>
-                            <Textarea v-model="form.client_address" placeholder="Alamat Client" class="w-full text-sm" rows="3" readonly />
+                            <Textarea v-model="form.client_address" placeholder="Alamat Client" class="w-full text-sm" rows="3" />
                             <span v-if="fieldErrors.client_address" class="text-red-500 text-xs">{{ fieldErrors.client_address }}</span>
                         </div>
                     </div>
