@@ -302,18 +302,19 @@ const loadData = async () => {
             search: filters.value ? filters.value.trim() : null,
             status: statusFilter.value || null,
             sort: sortField.value,
-            order: sortOrder.value === 1 ? 'asc' : 'desc' // Convert numeric to string for API
+            order: sortOrder.value === 1 ? 'asc' : 'desc'
         };
 
         const response = await axios.get('/invoices', { params });
 
-        // Transform data
+        // Transform data - PERBAIKAN MAPPING PIC
         invoiceData.value = response.data.data.map((item) => ({
             id: item.id,
             tanggal: item.tanggal_terbit,
             no_invoice: item.no_invoice,
             penawaran: item.penawaran?.no_surat || '-',
             client_name: item.client_name || '-',
+            // Ambil dari client_pic yang sudah berisi perusahaan dari client
             client_pic: item.client_pic || '-',
             status: item.status || 'draft',
             is_active: item.is_active !== undefined ? item.is_active : true
@@ -321,7 +322,7 @@ const loadData = async () => {
 
         invoiceTotal.value = response.data.total;
     } catch (err) {
-        console.error('❌ Error loading invoice data:', err);
+        console.error('⚠️ Error loading invoice data:', err);
         toast.add({
             severity: 'error',
             summary: 'Error',

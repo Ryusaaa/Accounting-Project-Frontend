@@ -104,21 +104,42 @@
                     </div>
 
                     <div class="space-y-4">
+                        <!-- Baris 1: Client & PIC (dari penawaran, readonly) -->
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div class="flex flex-col space-y-2">
-                                <label class="required font-medium text-sm">PIC</label>
-                                <InputText v-model="form.pic_name" placeholder="PIC" class="w-full text-sm bg-gray-50 dark:bg-gray-700" :readonly="!!form.penawaran_number" />
-                                <span v-if="fieldErrors.pic_name" class="text-red-500 text-xs">{{ fieldErrors.pic_name }}</span>
+                                <label class="required font-medium text-sm">Client</label>
+                                <InputText v-model="form.client_name" placeholder="Nama Client" class="w-full text-sm bg-gray-50 dark:bg-gray-700" readonly />
+                                <span v-if="fieldErrors.client_name" class="text-red-500 text-xs">{{ fieldErrors.client_name }}</span>
                             </div>
+
                             <div class="flex flex-col space-y-2">
-                                <label class="required font-medium text-sm">No HP</label>
-                                <InputText v-model="form.pic_phone" placeholder="No HP" class="w-full text-sm bg-gray-50 dark:bg-gray-700" :readonly="!!form.penawaran_number" />
-                                <span v-if="fieldErrors.pic_phone" class="text-red-500 text-xs">{{ fieldErrors.pic_phone }}</span>
+                                <label class="font-medium text-sm">PIC</label>
+                                <InputText v-model="form.pic_name" placeholder="PIC (Perusahaan)" class="w-full text-sm bg-gray-50 dark:bg-gray-700" readonly />
                             </div>
                         </div>
+
+                        <!-- Baris 2: Nama Klien, Perusahaan, No HP (opsional, bisa diisi manual) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div class="flex flex-col space-y-2">
+                                <label class="font-medium text-sm">Nama Klien <small class="text-gray-500">(Opsional)</small></label>
+                                <InputText v-model="form.nama_klien" placeholder="Nama Klien" class="w-full text-sm" />
+                            </div>
+
+                            <div class="flex flex-col space-y-2">
+                                <label class="font-medium text-sm">Perusahaan <small class="text-gray-500">(Opsional)</small></label>
+                                <InputText v-model="form.perusahaan_klien" placeholder="Perusahaan" class="w-full text-sm" />
+                            </div>
+
+                            <div class="flex flex-col space-y-2">
+                                <label class="font-medium text-sm">No HP <small class="text-gray-500">(Opsional)</small></label>
+                                <InputText v-model="form.pic_phone" placeholder="No HP" class="w-full text-sm" />
+                            </div>
+                        </div>
+
+                        <!-- Baris 3: Alamat Client (readonly dari penawaran) -->
                         <div class="flex flex-col space-y-2">
                             <label class="required font-medium text-sm">Alamat Client</label>
-                            <Textarea v-model="form.client_address" placeholder="Alamat Client" class="w-full text-sm !cursor-not-allowed" :class="{ '!bg-gray-50 dark:!bg-gray-700': !!form.penawaran_number }" rows="3" readonly />
+                            <Textarea v-model="form.client_address" placeholder="Alamat Client" class="w-full text-sm" rows="3" readonly />
                             <span v-if="fieldErrors.client_address" class="text-red-500 text-xs">{{ fieldErrors.client_address }}</span>
                         </div>
                     </div>
@@ -143,16 +164,16 @@
 
                     <!-- Modul Table -->
                     <div class="flex flex-col space-y-4">
-                        <label class="font-medium text-sm">Modul</label>
+                        <label class="font-medium text-sm">Rincian</label>
                         <div class="border border-gray-300 dark:border-gray-600 rounded-lg overflow-hidden bg-white dark:bg-gray-800">
                             <!-- Table Header -->
                             <div class="grid grid-cols-12 bg-gray-50 dark:bg-gray-700 border-b border-gray-300 dark:border-gray-600">
                                 <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">No.</div>
                                 <div class="col-span-3 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Jenis Produk</div>
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Produk & Layanan</div>
-                                <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Qty.</div>
+                                <div class="col-span-1 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Jumlah</div>
                                 <div class="col-span-2 p-3 border-r border-gray-300 dark:border-gray-600 text-center font-medium text-gray-700 dark:text-gray-300">Harga Satuan</div>
-                                <div class="col-span-3 p-3 text-center font-medium text-gray-700 dark:text-gray-300">Sub Total</div>
+                                <div class="col-span-3 p-3 text-center font-medium text-gray-700 dark:text-gray-300">Harga Total</div>
                             </div>
 
                             <!-- Table Body -->

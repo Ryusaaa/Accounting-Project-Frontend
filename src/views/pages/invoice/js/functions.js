@@ -1,10 +1,8 @@
 // functions.js
 import axios from '@/axios';
 import { nextTick } from 'vue';
-import { useRouter } from 'vue-router';
-import { useToast } from 'primevue/usetoast';
-import { form, jenisProdukList, showPenawaranModal, penawaranList, selectedPenawaran, selectedPenawaranTermins, fieldErrors, errorMessage, processing, calendarKey } from './state.js';
-import { filterAvailableTermins, mapPenawaranDetailToFakturKerja, parseDate, formatDateYMD } from './helpers.js';
+import { filterAvailableTermins, formatDateYMD, mapPenawaranDetailToFakturKerja, parseDate } from './helpers.js';
+import { calendarKey, errorMessage, fieldErrors, form, jenisProdukList, penawaranList, processing, selectedPenawaran, selectedPenawaranTermins, showPenawaranModal } from './state.js';
 
 // Fetch jenis produk
 export async function fetchJenisProduk() {
@@ -81,7 +79,7 @@ export async function loadPenawaranData() {
 }
 
 export async function calculateSubtotal(item) {
-     if (!item.manualTotal) {
+    if (!item.manualTotal) {
         const qty = Number(item.qty) || 0;
         const harga = Number(item.harga_satuan) || 0;
         item.total = qty * harga;
@@ -93,54 +91,55 @@ export async function confirmPenawaran() {
     if (!selectedPenawaran.value) return;
 
     try {
-        const response = await axios.get(`/penawarans/${selectedPenawaran.value.id}`);
-        const detailPenawaran = response.data;
+        const res = await axios.get(`/penawarans/${selectedPenawaran.value.id}`);
+        const penawaran = res.data;
 
-        // Get client address
+        // ============================================
+        // PERBAIKAN: Alamat TIDAK otomatis diambil dari client
+        // ============================================
         let clientAddress = '';
-        if (detailPenawaran.client?.id) {
-            try {
-                const clientResponse = await axios.get(`/clients/${detailPenawaran.client.id}`);
-                clientAddress = clientResponse.data.domisili || '';
-            } catch (clientErr) {
-                console.error('Error fetching client details:', clientErr);
-            }
+        // Hanya ambil jika ada di route query
+        if (route.query.client_address) {
+            clientAddress = route.query.client_address;
         }
+        // JANGAN fetch client detail untuk ambil alamat!
 
-        // Update termins list
-        selectedPenawaranTermins.value = filterAvailableTermins(detailPenawaran.termins, form.value.termin);
+        selectedPenawaranTermins.value = filterAvailableTermins(penawaran.termins);
 
-        // Map details
-        const mappedDetails = Array.isArray(detailPenawaran.details) ? detailPenawaran.details.map((detail) => mapPenawaranDetailToFakturKerja(detail, form)) : [];
+        const mappedDetails = Array.isArray(penawaran.details) ? penawaran.details.map((detail) => mapPenawaranDetailToFakturKerja(detail, form)) : [];
 
-        // Update form
+        // ============================================
+        // PERBAIKAN: Update form dengan mapping yang benar
+        // ============================================
         form.value = {
             ...form.value,
-            penawaran_number: detailPenawaran.no_surat || '',
+            penawaran_number: penawaran.no_surat || '',
             termin: selectedPenawaranTermins.value?.[0]?.id || null,
-            client_name: detailPenawaran.client?.name || '',
-            client_address: clientAddress || detailPenawaran.client_address || '',
-            pic_name: detailPenawaran.pic_name || '',
-            pic_phone: detailPenawaran.pic_phone || '',
-            ppn_percent: detailPenawaran.ppn_percent || 11,
-            tipe_jatuh_tempo: detailPenawaran.tipe_jatuh_tempo || 'hari',
-            jatuh_tempo: detailPenawaran.jatuh_tempo_days || detailPenawaran.jatuh_tempo_date || null,
-            client_id: detailPenawaran.client?.id || null,
-            discount_type: detailPenawaran.discount_type || 'percentage',
-            discount_value: parseFloat(detailPenawaran.discount_value) || 0,
+            client_name: penawaran.client?.name || '',
+            pic_name: penawaran.client?.perusahaan || '', // PIC dari PERUSAHAAN
+            client_address: clientAddress || '', // Kosong jika tidak ada di query
+            // Field opsional DIKOSONGKAN
+            nama_klien: '',
+            perusahaan_klien: '',
+            pic_phone: '', // KOSONG, tidak otomatis diisi
+            ppn_percent: penawaran.ppn_percent || 11,
+            tipe_jatuh_tempo: penawaran.tipe_jatuh_tempo || 'hari',
+            jatuh_tempo: penawaran.jatuh_tempo_days || penawaran.jatuh_tempo_date || null,
+            client_id: penawaran.client?.id || null,
+            discount_type: penawaran.discount_type || 'percentage',
+            discount_value: parseFloat(penawaran.discount_value) || 0,
             faktur_kerja: mappedDetails
         };
 
-        // Update selected penawaran
         selectedPenawaran.value = {
-            id: detailPenawaran.id,
-            number: detailPenawaran.no_surat,
-            client_id: detailPenawaran.client?.id,
-            client_name: detailPenawaran.client?.name || '',
-            pic_name: detailPenawaran.pic_name || '',
-            pic_phone: detailPenawaran.pic_phone || '',
-            termin: detailPenawaran.termins?.[0]?.nama_termin || '',
-            termin_id: detailPenawaran.termins?.[0]?.id || null
+            id: penawaran.id,
+            number: penawaran.no_surat,
+            client_id: penawaran.client?.id,
+            client_name: penawaran.client?.name || '',
+            pic_name: penawaran.client?.perusahaan || '', // PIC dari PERUSAHAAN
+            pic_phone: '', // KOSONG
+            termin: penawaran.termins?.[0]?.nama_termin || '',
+            termin_id: penawaran.termins?.[0]?.id || null
         };
 
         showPenawaranModal.value = false;
@@ -191,11 +190,6 @@ export function validateForm() {
     if (!form.value.pic_name) {
         errors.pic_name = 'PIC harus diisi';
         validationMessages.push('PIC harus diisi');
-    }
-
-    if (!form.value.pic_phone) {
-        errors.pic_phone = 'No HP harus diisi';
-        validationMessages.push('No HP harus diisi');
     }
 
     if (!form.value.client_address) {
@@ -301,7 +295,7 @@ export async function loadInvoiceData(id) {
             }
         }
 
-        // Update form
+        // Update form dengan field opsional
         form.value = {
             ...form.value,
             tanggal_terbit: parseDate(invoice.tanggal_terbit),
@@ -310,6 +304,9 @@ export async function loadInvoiceData(id) {
             client_name: invoice.client_name || invoice.client?.name || '',
             client_address: invoice.client_address || invoice.client?.address || '',
             pic_name: invoice.client_pic || invoice.pic_name || '',
+            // Field opsional
+            nama_klien: invoice.nama_klien || '',
+            perusahaan_klien: invoice.perusahaan_klien || '',
             pic_phone: invoice.client_phone || invoice.pic_phone || '',
             invoice_number: invoice.no_invoice || '',
             faktur_pajak: invoice.faktur_pajak || '',
@@ -397,7 +394,9 @@ export async function handleSubmit(router, toast, id) {
             client_id: clientId,
             client_name: form.value.client_name,
             client_pic: form.value.pic_name,
-            client_phone: form.value.pic_phone,
+            nama_klien: form.value.nama_klien || null,
+            perusahaan_klien: form.value.perusahaan_klien || null,
+            client_phone: form.value.pic_phone || null,
             client_address: form.value.client_address,
             faktur_pajak: form.value.faktur_pajak,
             ppn_percent: form.value.ppn_percent,

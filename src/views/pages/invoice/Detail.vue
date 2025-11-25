@@ -67,26 +67,42 @@
                 <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                     <h2 class="text-lg font-medium text-gray-900 mb-6 pb-2 border-b border-gray-100">Informasi Client</h2>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+                        <!-- Nama Client (dari penawaran) -->
                         <div class="space-y-2">
                             <label class="text-sm font-medium text-gray-600">Nama Client</label>
                             <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.client_name || '-' }}</div>
                         </div>
 
+                        <!-- PIC (Perusahaan dari client) -->
                         <div class="space-y-2">
                             <label class="text-sm font-medium text-gray-600">PIC</label>
                             <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.client_pic || '-' }}</div>
                         </div>
 
+                        <!-- Nama Klien (opsional) -->
+                        <div class="space-y-2">
+                            <label class="text-sm font-medium text-gray-600">Nama Klien</label>
+                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.nama_klien || '-' }}</div>
+                        </div>
+
+                        <!-- Perusahaan (opsional) -->
+                        <div class="space-y-2">
+                            <label class="text-sm font-medium text-gray-600">Perusahaan</label>
+                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.perusahaan_klien || '-' }}</div>
+                        </div>
+
+                        <!-- No HP (opsional) -->
                         <div class="space-y-2">
                             <label class="text-sm font-medium text-gray-600">No HP</label>
                             <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.client_phone || '-' }}</div>
                         </div>
+                    </div>
 
-                        <div class="space-y-2">
-                            <label class="text-sm font-medium text-gray-600">Alamat</label>
-                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.client_address || '-' }}</div>
-                        </div>
+                    <!-- Alamat Client (full width) -->
+                    <div class="mt-6 space-y-2">
+                        <label class="text-sm font-medium text-gray-600">Alamat Client</label>
+                        <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.client_address || '-' }}</div>
                     </div>
                 </div>
 
@@ -222,24 +238,9 @@
                         <!-- Right side - Back button -->
                         <div class="flex flex-col sm:flex-row gap-3">
                             <!-- Export PDF - untuk draft tampil "Export PDF Draft", untuk released tampil "Preview PDF" -->
-                            <Button 
-                                v-if="data.status === 'draft'"
-                                type="button" 
-                                icon="pi pi-file-pdf" 
-                                label="Export PDF Draft" 
-                                severity="danger" 
-                                @click="exportPDF(data.id)" 
-                                :loading="exportLoading" 
-                            />
+                            <Button v-if="data.status === 'draft'" type="button" icon="pi pi-file-pdf" label="Export PDF Draft" severity="danger" @click="exportPDF(data.id)" :loading="exportLoading" />
 
-                            <Button 
-                                v-else
-                                type="button" 
-                                icon="pi pi-eye" 
-                                label="Preview PDF Bertanda Tangan" 
-                                severity="warning" 
-                                @click="previewSignedPdf" 
-                            />
+                            <Button v-else type="button" icon="pi pi-eye" label="Preview PDF Bertanda Tangan" severity="warning" @click="previewSignedPdf" />
 
                             <Button v-if="canEdit" type="button" icon="pi pi-pencil" label="Edit" severity="success" @click="router.push({ name: 'invoice_edit', params: { id: data.id } })" />
                         </div>
@@ -306,7 +307,6 @@ const getStatusSeverity = (status) => {
     }
 };
 
-
 const canEdit = computed(() => {
     if (!data.value) return false;
     // Hanya bisa edit jika status draft
@@ -324,7 +324,7 @@ const previewSignedPdf = async () => {
         // Create blob URL and open in new window
         const blob = new Blob([response.data], { type: 'application/pdf' });
         const url = window.URL.createObjectURL(blob);
-        
+
         // Open in new window for preview
         window.open(url, '_blank');
 
@@ -458,7 +458,7 @@ const exportPDF = async (id) => {
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
-            
+
             toast.add({
                 severity: 'success',
                 summary: 'Berhasil',
@@ -468,7 +468,7 @@ const exportPDF = async (id) => {
         } else {
             // Preview untuk released (buka di tab baru)
             window.open(fileURL, '_blank');
-            
+
             toast.add({
                 severity: 'success',
                 summary: 'Berhasil',
@@ -481,7 +481,6 @@ const exportPDF = async (id) => {
         setTimeout(() => {
             window.URL.revokeObjectURL(fileURL);
         }, 100);
-
     } catch (error) {
         console.error('Error exporting PDF:', error);
         toast.add({
