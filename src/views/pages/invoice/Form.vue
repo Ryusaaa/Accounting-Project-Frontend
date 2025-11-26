@@ -104,7 +104,7 @@
                     </div>
 
                     <div class="space-y-4">
-                        <!-- Baris 1: Client & PIC (dari penawaran, readonly) -->
+                        <!-- Baris 1: Client & PIC -->
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div class="flex flex-col space-y-2">
                                 <label class="required font-medium text-sm">Client</label>
@@ -118,25 +118,7 @@
                             </div>
                         </div>
 
-                        <!-- Baris 2: Nama Klien, Perusahaan, No HP (opsional, bisa diisi manual) -->
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                            <div class="flex flex-col space-y-2">
-                                <label class="font-medium text-sm">Nama Klien <small class="text-gray-500">(Opsional)</small></label>
-                                <InputText v-model="form.nama_klien" placeholder="Nama Klien" class="w-full text-sm" />
-                            </div>
-
-                            <div class="flex flex-col space-y-2">
-                                <label class="font-medium text-sm">Perusahaan <small class="text-gray-500">(Opsional)</small></label>
-                                <InputText v-model="form.perusahaan_klien" placeholder="Perusahaan" class="w-full text-sm" />
-                            </div>
-
-                            <div class="flex flex-col space-y-2">
-                                <label class="font-medium text-sm">No HP <small class="text-gray-500">(Opsional)</small></label>
-                                <InputText v-model="form.pic_phone" placeholder="No HP" class="w-full text-sm" />
-                            </div>
-                        </div>
-
-                        <!-- Baris 3: Alamat Client -->
+                        <!-- Baris 2: Alamat Client -->
                         <div class="flex flex-col space-y-2">
                             <label class="required font-medium text-sm">Alamat Client</label>
                             <Textarea v-model="form.client_address" placeholder="Alamat Client" class="w-full text-sm" rows="3" />

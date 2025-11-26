@@ -494,19 +494,21 @@ const removeSyaratItem = (idx) => {
 
 // Convert array ke string dengan format "- item1\n- item2"
 const formatSyaratKetentuan = () => {
-    const filtered = syaratItems.value.filter(item => item && item.trim());
+    const filtered = syaratItems.value.filter((item) => item && item.trim());
     if (filtered.length === 0) return '';
-    return filtered.map(item => `- ${item.trim()}`).join('\n');
+    return filtered.map((item) => `- ${item.trim()}`).join('\n');
 };
 
 // Parse string kembali ke array saat load data
 const parseSyaratKetentuan = (str) => {
     if (!str || !str.trim()) return [''];
     const lines = str.split('\n');
-    const items = lines.map(line => {
-        // Hapus prefix "- " atau "-"
-        return line.replace(/^-\s*/, '').trim();
-    }).filter(item => item);
+    const items = lines
+        .map((line) => {
+            // Hapus prefix "- " atau "-"
+            return line.replace(/^-\s*/, '').trim();
+        })
+        .filter((item) => item);
     return items.length > 0 ? items : [''];
 };
 
@@ -1256,7 +1258,7 @@ onMounted(async () => {
                 <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
                     <h3 class="text-lg font-medium text-gray-800 dark:text-gray-200 mb-4">Informasi Client</h3>
 
-                    <div class="grid gap-4 lg:grid-cols-3">
+                    <div class="grid gap-4 lg:grid-cols-2">
                         <!-- Client (Nama) -->
                         <div class="flex flex-col">
                             <label class="required mb-2 font-medium text-sm">Client</label>
@@ -1270,24 +1272,6 @@ onMounted(async () => {
                         <div class="flex flex-col">
                             <label class="mb-2 font-medium text-sm">PIC</label>
                             <InputText v-model="form.pic_name" placeholder="PIC (dari Perusahaan Client)" class="w-full bg-gray-50" readonly />
-                        </div>
-
-                        <!-- Nama Klien - BARU (Opsional) -->
-                        <div class="flex flex-col">
-                            <label class="mb-2 font-medium text-sm">Nama Klien <small class="text-gray-500">(Opsional)</small></label>
-                            <InputText v-model="form.nama_klien" placeholder="Nama Klien" class="w-full" />
-                        </div>
-
-                        <!-- Perusahaan - BARU (Opsional) -->
-                        <div class="flex flex-col">
-                            <label class="mb-2 font-medium text-sm">Perusahaan <small class="text-gray-500">(Opsional)</small></label>
-                            <InputText v-model="form.perusahaan_klien" placeholder="Perusahaan" class="w-full" />
-                        </div>
-
-                        <!-- No HP (Opsional) -->
-                        <div class="flex flex-col">
-                            <label class="mb-2 font-medium text-sm">No HP <small class="text-gray-500">(Opsional)</small></label>
-                            <InputText v-model="form.pic_phone" placeholder="No HP" class="w-full" />
                         </div>
                     </div>
                 </div>

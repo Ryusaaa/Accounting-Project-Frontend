@@ -91,47 +91,42 @@ export async function confirmPenawaran(route) {
     if (!selectedPenawaran.value) return;
 
     try {
-        const res = await axios.get(`/penawarans/${selectedPenawaran.value.id}`);
-        const penawaran = res.data;
+        const response = await axios.get(`/penawarans/${selectedPenawaran.value.id}`);
+        const detailPenawaran = response.data;
 
         let clientAddress = '';
         if (route && route.query && route.query.client_address) {
             clientAddress = route.query.client_address;
         }
 
-        selectedPenawaranTermins.value = filterAvailableTermins(penawaran.termins);
+        selectedPenawaranTermins.value = filterAvailableTermins(detailPenawaran.termins, form.value.termin);
+        const mappedDetails = Array.isArray(detailPenawaran.details) ? detailPenawaran.details.map((detail) => mapPenawaranDetailToFakturKerja(detail, form)) : [];
 
-        const mappedDetails = Array.isArray(penawaran.details) ? penawaran.details.map((detail) => mapPenawaranDetailToFakturKerja(detail, form)) : [];
-
+        // Hanya client_name, pic_name, dan client_address
         form.value = {
             ...form.value,
-            penawaran_number: penawaran.no_surat || '',
+            penawaran_number: detailPenawaran.no_surat || '',
             termin: selectedPenawaranTermins.value?.[0]?.id || null,
-            client_name: penawaran.client?.name || '',
-            pic_name: penawaran.client?.perusahaan || '', // PIC dari PERUSAHAAN
-            client_address: clientAddress || '', // Kosong jika tidak ada di query
-            // Field opsional DIKOSONGKAN
-            nama_klien: '',
-            perusahaan_klien: '',
-            pic_phone: '', // KOSONG, tidak otomatis diisi
-            ppn_percent: penawaran.ppn_percent || 11,
-            tipe_jatuh_tempo: penawaran.tipe_jatuh_tempo || 'hari',
-            jatuh_tempo: penawaran.jatuh_tempo_days || penawaran.jatuh_tempo_date || null,
-            client_id: penawaran.client?.id || null,
-            discount_type: penawaran.discount_type || 'percentage',
-            discount_value: parseFloat(penawaran.discount_value) || 0,
+            client_name: detailPenawaran.client?.name || '',
+            pic_name: detailPenawaran.client?.perusahaan || '',
+            client_id: detailPenawaran.client?.id || null,
+            client_address: clientAddress || '',
+            ppn_percent: detailPenawaran.ppn_percent || 11,
+            tipe_jatuh_tempo: detailPenawaran.tipe_jatuh_tempo || 'hari',
+            jatuh_tempo: detailPenawaran.jatuh_tempo_days || detailPenawaran.jatuh_tempo_date || null,
+            discount_type: detailPenawaran.discount_type || 'percentage',
+            discount_value: parseFloat(detailPenawaran.discount_value) || 0,
             faktur_kerja: mappedDetails
         };
 
         selectedPenawaran.value = {
-            id: penawaran.id,
-            number: penawaran.no_surat,
-            client_id: penawaran.client?.id,
-            client_name: penawaran.client?.name || '',
-            pic_name: penawaran.client?.perusahaan || '', // PIC dari PERUSAHAAN
-            pic_phone: '', // KOSONG
-            termin: penawaran.termins?.[0]?.nama_termin || '',
-            termin_id: penawaran.termins?.[0]?.id || null
+            id: detailPenawaran.id,
+            number: detailPenawaran.no_surat,
+            client_id: detailPenawaran.client?.id,
+            client_name: detailPenawaran.client?.name || '',
+            pic_name: detailPenawaran.client?.perusahaan || '',
+            termin: detailPenawaran.termins?.[0]?.nama_termin || '',
+            termin_id: detailPenawaran.termins?.[0]?.id || null
         };
 
         showPenawaranModal.value = false;
@@ -293,19 +288,15 @@ export async function loadInvoiceData(id) {
             tanggal_terbit: parseDate(invoice.tanggal_terbit),
             penawaran_number: invoice.penawaran?.no_surat || '',
             termin: invoice.termin?.id || '',
-            client_name: invoice.client_name || invoice.client?.name || '',
-            client_address: invoice.client_address || invoice.client?.address || '',
-            pic_name: invoice.client_pic || invoice.pic_name || '',
-            // Field opsional
-            nama_klien: invoice.nama_klien || '',
-            perusahaan_klien: invoice.perusahaan_klien || '',
-            pic_phone: invoice.client_phone || invoice.pic_phone || '',
+            client_name: invoice.client_name || '',
+            client_address: invoice.client_address || '',
+            pic_name: invoice.client_pic || '',
             invoice_number: invoice.no_invoice || '',
             faktur_pajak: invoice.faktur_pajak || '',
             faktur_kerja: fakturKerjaArr,
             ppn_percent: invoice.ppn_percent || 11,
             tipe_jatuh_tempo: invoice.tipe_jatuh_tempo || 'hari',
-            client_id: invoice.client_id || invoice.client?.id,
+            client_id: invoice.client_id,
             jatuh_tempo: jatuhTempoValue,
             discount_type: invoice.discount_type || 'percentage',
             discount_value: parseFloat(invoice.discount_value) || 0

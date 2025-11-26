@@ -65,30 +65,17 @@
                 <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                     <h2 class="text-lg font-medium text-gray-900 mb-6 pb-2 border-b border-gray-100">Informasi Client</h2>
 
-                    <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Nama Client -->
                         <div class="space-y-2">
                             <label class="text-sm font-medium text-gray-600">Nama</label>
                             <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.client_name || '-' }}</div>
                         </div>
 
+                        <!-- PIC -->
                         <div class="space-y-2">
                             <label class="text-sm font-medium text-gray-600">PIC</label>
                             <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.pic_name || '-' }}</div>
-                        </div>
-
-                        <div class="space-y-2">
-                            <label class="text-sm font-medium text-gray-600">Nama Klien</label>
-                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.nama_klien || '-' }}</div>
-                        </div>
-
-                        <div class="space-y-2">
-                            <label class="text-sm font-medium text-gray-600">Perusahaan</label>
-                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.perusahaan_klien || '-' }}</div>
-                        </div>
-
-                        <div class="space-y-2">
-                            <label class="text-sm font-medium text-gray-600">No HP</label>
-                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.pic_phone || '-' }}</div>
                         </div>
                     </div>
                 </div>
