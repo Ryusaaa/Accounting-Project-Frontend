@@ -275,7 +275,7 @@ export async function loadInvoiceData(id) {
                     client_id: invoice.client_id,
                     client_name: invoice.client_name,
                     client_domisili: invoice.clientDomisili || '',
-                    pic_name: invoice.client_pic,
+                    pic_name: detailPenawaran.client?.perusahaan || '',
                     pic_phone: invoice.client_phone,
                     termin: invoice.termin?.nama_termin || '',
                     termin_id: invoice.penawaran_termin_id

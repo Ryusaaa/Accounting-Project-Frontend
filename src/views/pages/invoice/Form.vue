@@ -79,10 +79,13 @@
                                 </template>
                             </Column>
                             <Column field="no_surat" header="No. Penawaran" style="min-width: 12rem" />
-                            <Column field="client_name" header="Client" style="min-width: 14rem">
-                                <template #body="slotProps">{{ slotProps.data.client?.name }}</template>
+                            <Column field="client_name" header="Nama Client" style="min-width: 14rem">
+                                <template #body="slotProps">{{ slotProps.data.client?.name }}</template> </Column
+                            ><Column field="pic_name" header="Perusahaan" style="min-width: 10rem">
+                                <template #body="slotProps">
+                                    {{ slotProps.data.client?.perusahaan || '-' }}
+                                </template>
                             </Column>
-                            <Column field="pic_name" header="Perusahaan" style="min-width: 10rem" />
                             <Column field="client_domisili" header="Domisili" style="min-width: 10rem">
                                 <template #body="slotProps">
                                     {{ slotProps.data.client?.domisili || '-' }}
