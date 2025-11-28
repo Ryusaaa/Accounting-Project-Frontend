@@ -64,9 +64,9 @@
 
                 <Column field="perihal" header="Perihal" sortable style="min-width: 12rem; white-space: nowrap" />
 
-                <Column field="client" header="Client" sortable style="min-width: 10rem; white-space: nowrap" />
+                <Column field="client" header="Nama Client" sortable style="min-width: 10rem; white-space: nowrap" />
 
-                <Column field="pic" header="PIC" sortable style="min-width: 8rem; white-space: nowrap" />
+                <Column field="pic" header="Perusahaan" sortable style="min-width: 8rem; white-space: nowrap" />
 
                 <Column field="status" header="Status" sortable style="min-width: 7rem; white-space: nowrap">
                     <template #body="slotProps">

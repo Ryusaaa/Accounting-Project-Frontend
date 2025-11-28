@@ -1,6 +1,6 @@
 <template>
     <div class="min-h-screen bg-gray-50 dark:bg-gray-900 p-4 md:p-6">
-        <div class="max-w-6xl mx-auto">
+        <div class="w-full max-w-[95%] mx-auto">
             <!-- Header -->
             <div class="bg-white dark:bg-gray-800 dark:text-gray-100 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6 mb-6">
                 <div class="flex items-center justify-between">
@@ -60,7 +60,7 @@
 
                     <div class="overflow-x-auto">
                         <!-- Desktop Header -->
-                        <div class="hidden lg:grid lg:grid-cols-12 bg-gradient-to-r from-green-600 to-green-700 text-white px-6 py-4 font-semibold text-sm tracking-wide dark:from-green-700 dark:to-green-800">
+                        <div class="hidden lg:grid lg:grid-cols-12 gap-4 min-w-[1150px] bg-gradient-to-r from-green-600 to-green-700 text-white px-6 py-4 font-semibold text-sm tracking-wide dark:from-green-700 dark:to-green-800 items-center">
                             <div class="col-span-1 text-center">No.</div>
                             <div class="col-span-2">Kategori</div>
                             <div class="col-span-2">Jenis & Deskripsi</div>
@@ -73,36 +73,42 @@
                         </div>
 
                         <div class="divide-y divide-gray-100 dark:divide-gray-700">
-                            <div v-for="(item, idx) in data.details" :key="idx" class="transition-all duration-200 hover:bg-green-50 dark:hover:bg-gray-700 group">
-                                <!-- Desktop Layout -->
-                                <div class="hidden lg:grid lg:grid-cols-12 px-6 py-4 items-center">
+                            <div v-for="(item, idx) in data.details" :key="idx" class="transition-all duration-200 hover:bg-green-50 dark:hover:bg-gray-700 group border-b border-gray-100 dark:border-gray-700">
+                                <div class="hidden lg:grid lg:grid-cols-12 gap-4 min-w-[1150px] px-6 py-4 items-center">
                                     <div class="col-span-1 text-center font-medium text-gray-700 dark:text-gray-300">{{ idx + 1 }}</div>
+
                                     <div class="col-span-2">
-                                        <span class="font-medium text-gray-900 dark:text-gray-100">{{ item.kategori || '-' }}</span>
+                                        <span class="font-medium text-gray-900 dark:text-gray-100 block truncate" :title="item.kategori">{{ item.kategori || '-' }}</span>
                                     </div>
+
                                     <div class="col-span-2">
                                         <div class="space-y-1">
                                             <div class="font-semibold text-gray-900 dark:text-gray-100">{{ item.jenis || item.nama_biaya || '-' }}</div>
-                                            <div class="text-sm text-gray-500 dark:text-gray-400 leading-tight">{{ item.deskripsi || '-' }}</div>
+                                            <div class="text-sm text-gray-500 dark:text-gray-400 leading-relaxed line-clamp-2" :title="item.deskripsi">{{ item.deskripsi || '-' }}</div>
                                         </div>
                                     </div>
+
                                     <div class="col-span-1 text-center">
                                         <span class="font-medium text-gray-900 dark:text-gray-100">{{ formatCurrency(item.raw?.harga || 0) }}</span>
                                     </div>
+
                                     <div class="col-span-1 text-center">
-                                        <span class="font-medium text-blue-600 dark:text-blue-400">{{ item.jumlah || '-' }}</span>
+                                        <span class="font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-2 py-1 rounded-md"> {{ item.jumlah || '-' }} </span>
                                     </div>
+
                                     <div class="col-span-1 text-center">
-                                        <span class="text-gray-600 dark:text-gray-400">{{ item.satuan || '-' }}</span>
+                                        <span class="font-medium text-gray-900 dark:text-gray-100">{{ item.satuan || '-' }}</span>
                                     </div>
+
                                     <div class="col-span-1 text-right">
-                                        <span class="font-bold text-green-600 dark:text-green-400">{{ formatCurrency(item.total_biaya) }}</span>
+                                        <span class="font-bold text-green-600 dark:text-green-400 whitespace-nowrap">{{ formatCurrency(item.total_biaya) }}</span>
                                     </div>
+
                                     <div class="col-span-1 text-center">
-                                        <Tag :value="getItemStatusLabel(item)" :severity="getItemStatusSeverity(item)" class="text-xs" />
+                                        <Tag :value="getItemStatusLabel(item)" :severity="getItemStatusSeverity(item)" class="text-xs whitespace-nowrap" />
                                     </div>
+
                                     <div class="col-span-2 text-center">
-                                        <!-- Tombol Validasi Per Item -->
                                         <div v-if="canProcessItem(item)" class="flex gap-1 justify-center flex-wrap">
                                             <Button icon="pi pi-check" size="small" severity="success" :loading="processingItemAction[idx] === 'approve'" @click="confirmItemAction(idx, item, 'approve')" title="Setujui" class="p-button-sm" />
                                             <Button icon="pi pi-times" size="small" severity="danger" :loading="processingItemAction[idx] === 'reject'" @click="confirmItemAction(idx, item, 'reject')" title="Tolak" class="p-button-sm" />
@@ -116,88 +122,21 @@
                                                 class="p-button-sm btn-postpone-small"
                                             />
                                         </div>
-                                        <!-- Tombol Transfer (hanya jika sudah DISETUJUI dan BELUM ditransfer) -->
                                         <div v-else-if="canTransferItem(item) && !isTransferred(item)" class="flex gap-1 justify-center">
                                             <Button icon="pi pi-send" size="small" severity="info" :loading="processingItemAction[idx] === 'transfer'" @click="confirmItemAction(idx, item, 'transfer')" title="Transfer" class="p-button-sm" />
                                         </div>
-                                        <!-- Status Sudah Ditransfer dengan tombol lihat bukti -->
-                                        <div v-else-if="isTransferred(item)" class="space-y-2">
-                                            <div class="flex items-center justify-center gap-2">
+                                        <div v-else-if="isTransferred(item)" class="flex flex-col items-center gap-1">
+                                            <div class="flex items-center justify-center gap-1">
                                                 <i class="pi pi-check-circle text-green-600 dark:text-green-400"></i>
-                                                <span class="text-sm font-medium text-green-600 dark:text-green-400">Sudah Ditransfer</span>
+                                                <span class="text-xs font-medium text-green-600 dark:text-green-400">Ditransfer</span>
                                             </div>
-                                            <Button icon="pi pi-file" size="small" severity="secondary" @click="showTransferEvidenceDialog(item)" label="Lihat Bukti" class="p-button-sm w-full" />
+                                            <Button icon="pi pi-file" size="small" text severity="secondary" @click="showTransferEvidenceDialog(item)" label="Bukti" class="p-button-sm h-6 text-xs" />
                                         </div>
-                                        <span v-else class="text-xs text-gray-500 dark:text-gray-400"> Sudah divalidasi </span>
+                                        <span v-else class="text-xs text-gray-500 dark:text-gray-400"> Validated </span>
                                     </div>
                                 </div>
 
-                                <!-- Mobile Layout -->
-                                <div class="lg:hidden p-4 space-y-3">
-                                    <div class="flex justify-between items-start">
-                                        <span class="bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200 px-3 py-1 rounded-full text-sm font-medium">#{{ idx + 1 }}</span>
-                                        <span class="font-bold text-green-600 dark:text-green-400">{{ formatCurrency(item.total_biaya) }}</span>
-                                    </div>
-
-                                    <div class="space-y-2">
-                                        <div>
-                                            <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Kategori</span>
-                                            <div class="font-medium text-gray-900 dark:text-gray-100">{{ item.kategori || '-' }}</div>
-                                        </div>
-
-                                        <div>
-                                            <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Jenis & Deskripsi</span>
-                                            <div class="font-semibold text-gray-900 dark:text-gray-100">{{ item.jenis || item.nama_biaya || '-' }}</div>
-                                            <div class="text-sm text-gray-500 dark:text-gray-400">{{ item.deskripsi || '-' }}</div>
-                                        </div>
-
-                                        <div class="grid grid-cols-2 gap-4 pt-2">
-                                            <div>
-                                                <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Harga Satuan</span>
-                                                <div class="font-medium text-gray-900 dark:text-gray-100">{{ formatCurrency(item.raw?.harga || 0) }}</div>
-                                            </div>
-                                            <div>
-                                                <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Jumlah</span>
-                                                <div class="font-medium text-blue-600 dark:text-blue-400">{{ item.jumlah || '-' }} {{ item.satuan || '' }}</div>
-                                            </div>
-                                        </div>
-
-                                        <div class="pt-2 border-t border-gray-200 dark:border-gray-600">
-                                            <div class="flex justify-between items-center mb-2">
-                                                <span class="text-xs text-gray-500 dark:text-gray-400">Status</span>
-                                                <Tag :value="getItemStatusLabel(item)" :severity="getItemStatusSeverity(item)" class="text-xs" />
-                                            </div>
-
-                                            <!-- Tombol Validasi Mobile -->
-                                            <div v-if="canProcessItem(item)" class="grid grid-cols-2 gap-2 mt-3">
-                                                <Button label="Setujui" icon="pi pi-check" size="small" severity="success" :loading="processingItemAction[idx] === 'approve'" @click="confirmItemAction(idx, item, 'approve')" class="w-full" />
-                                                <Button label="Tolak" icon="pi pi-times" size="small" severity="danger" :loading="processingItemAction[idx] === 'reject'" @click="confirmItemAction(idx, item, 'reject')" class="w-full" />
-                                                <Button
-                                                    label="Tunda"
-                                                    icon="pi pi-clock"
-                                                    size="small"
-                                                    severity="warn"
-                                                    :loading="processingItemAction[idx] === 'postpone'"
-                                                    @click="confirmItemAction(idx, item, 'postpone')"
-                                                    class="w-full btn-postpone-small"
-                                                />
-                                            </div>
-                                            <!-- Tombol Transfer Mobile (hanya jika sudah DISETUJUI dan BELUM ditransfer) -->
-                                            <div v-else-if="canTransferItem(item) && !isTransferred(item)" class="mt-3">
-                                                <Button label="Transfer" icon="pi pi-send" size="small" severity="info" :loading="processingItemAction[idx] === 'transfer'" @click="confirmItemAction(idx, item, 'transfer')" class="w-full" />
-                                            </div>
-                                            <!-- Status Sudah Ditransfer dengan tombol lihat bukti Mobile -->
-                                            <div v-else-if="isTransferred(item)" class="mt-3 space-y-2">
-                                                <div class="flex items-center justify-center gap-2 mb-2">
-                                                    <i class="pi pi-check-circle text-green-600 dark:text-green-400"></i>
-                                                    <span class="text-sm font-medium text-green-600 dark:text-green-400">Sudah Ditransfer</span>
-                                                </div>
-                                                <Button label="Lihat Bukti" icon="pi pi-file" size="small" severity="secondary" @click="showTransferEvidenceDialog(item)" class="w-full" />
-                                            </div>
-                                            <div v-else class="text-center text-sm text-gray-500 dark:text-gray-400 mt-2">Item sudah divalidasi</div>
-                                        </div>
-                                    </div>
-                                </div>
+                                <div class="lg:hidden p-4 space-y-3"></div>
                             </div>
                         </div>
 
@@ -319,6 +258,44 @@
             <template #footer>
                 <Button label="Batal" icon="pi pi-times" text @click="closeTransferDialog" severity="secondary" />
                 <Button label="Ya, Transfer" icon="pi pi-send" severity="info" :loading="processingTransfer" @click="submitTransfer" autofocus />
+            </template>
+        </Dialog>
+
+        <Dialog v-model:visible="showItemConfirmDialog" :style="{ width: '450px' }" header="Konfirmasi Validasi Item" :modal="true" :closable="true" :draggable="false">
+            <div class="space-y-4">
+                <div class="flex items-center gap-4">
+                    <i :class="getDialogIconClass(itemActionToConfirm)" />
+                    <div class="flex-1">
+                        <p class="mb-2">
+                            Apakah Anda yakin ingin
+                            <strong class="text-primary">{{ getActionLabel(itemActionToConfirm) }}</strong>
+                            item berikut:
+                        </p>
+                        <p class="font-bold text-lg mb-2">
+                            {{ selectedItem?.jenis || selectedItem?.nama_biaya || selectedItem?.jenis_deskripsi || '-' }}
+                        </p>
+                        <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">
+                            Total: <strong>{{ formatCurrency(selectedItem?.total_biaya || selectedItem?.total || 0) }}</strong>
+                        </p>
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300"> Tanggal Validasi <span class="text-red-500">*</span> </label>
+                    <Calendar v-model="validationDate" dateFormat="dd/mm/yy" showIcon :showButtonBar="true" class="w-full" placeholder="Pilih tanggal validasi" />
+                    <small class="text-gray-500 dark:text-gray-400"> Pilih tanggal untuk proses validasi item ini </small>
+                </div>
+            </div>
+            <template #footer>
+                <Button label="Batal" icon="pi pi-times" text @click="closeItemConfirmDialog" severity="secondary" />
+                <Button
+                    :label="`Ya, ${getActionLabel(itemActionToConfirm)}`"
+                    icon="pi pi-check"
+                    :severity="getActionSeverity(itemActionToConfirm)"
+                    :class="itemActionToConfirm === 'postpone' ? 'btn-confirm-postpone' : ''"
+                    @click="onConfirmItemAction"
+                    autofocus
+                />
             </template>
         </Dialog>
 
@@ -449,6 +426,7 @@ import Tag from 'primevue/tag';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import Calendar from 'primevue/calendar';
 
 const baseUrl = import.meta.env.VITE_API_BASE_URL;
 const systemAssetsUrl = import.meta.env.VITE_API_SYSTEM_ASSETS_URL;
@@ -470,8 +448,10 @@ const coaPageForTransfer = ref(0);
 const coaRowsPerPage = ref(10);
 const coaSearchQuery = ref('');
 const selectedTransferCoa = ref(null);
-
-// Dialog state untuk transfer
+const showItemConfirmDialog = ref(false);
+const itemActionToConfirm = ref('');
+const selectedItemIndex = ref(null);
+const validationDate = ref(new Date());
 const showTransferDialog = ref(false);
 const transferForm = ref({
     nominal: 0,
@@ -706,19 +686,66 @@ const getActionLabel = (action) => {
     return actionMap[action] || action;
 };
 
-// Langsung proses aksi tanpa dialog konfirmasi
 const confirmItemAction = (index, item, action) => {
     if (action === 'transfer') {
-        // Untuk transfer, simpan selectedItem dan buka dialog transfer
         selectedItem.value = item;
         showTransferDialog.value = true;
     } else {
-        // Untuk aksi lain, proses langsung tanpa dialog
-        handleItemAction(index, item, action);
+        selectedItemIndex.value = index;
+        selectedItem.value = item;
+        itemActionToConfirm.value = action;
+        validationDate.value = new Date();
+        showItemConfirmDialog.value = true;
     }
 };
 
-// ✅ PERBAIKAN: Method untuk validasi PER ITEM (bukan keseluruhan)
+const closeItemConfirmDialog = () => {
+    showItemConfirmDialog.value = false;
+    itemActionToConfirm.value = '';
+    selectedItemIndex.value = null;
+    selectedItem.value = null;
+    validationDate.value = new Date();
+};
+
+const onConfirmItemAction = () => {
+    if (!validationDate.value) {
+        toast.add({
+            severity: 'warn',
+            summary: 'Peringatan',
+            detail: 'Silakan pilih tanggal validasi',
+            life: 3000
+        });
+        return;
+    }
+
+    if (itemActionToConfirm.value && selectedItemIndex.value !== null && selectedItem.value) {
+        handleItemAction(selectedItemIndex.value, selectedItem.value, itemActionToConfirm.value);
+    }
+    closeItemConfirmDialog();
+};
+
+const getDialogIconClass = (action) => {
+    switch (action) {
+        case 'approve':
+            return 'pi pi-check-circle text-4xl text-green-500';
+        case 'reject':
+            return 'pi pi-times-circle text-4xl text-red-500';
+        case 'postpone':
+            return 'pi pi-clock text-4xl text-yellow-500';
+        default:
+            return 'pi pi-exclamation-triangle text-4xl text-orange-500';
+    }
+};
+
+const getActionSeverity = (action) => {
+    const severityMap = {
+        approve: 'success',
+        reject: 'danger',
+        postpone: 'warn'
+    };
+    return severityMap[action] || 'secondary';
+};
+
 const handleItemAction = async (index, item, action) => {
     if (!item || !item.raw || !item.raw.id) {
         toast.add({
@@ -736,12 +763,12 @@ const handleItemAction = async (index, item, action) => {
         let response;
         const payload = {
             user_id: 28,
-            detail_id: item.raw.id // ID dari detail item
+            detail_id: item.raw.id,
+            validation_date: validationDate.value ? validationDate.value.toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
         };
 
-        console.log(`Processing ${action} for item ID:`, item.raw.id);
+        console.log(`Processing ${action} for item ID:`, item.raw.id, 'with date:', payload.validation_date);
 
-        // ✅ GUNAKAN method Detail untuk validasi per item
         switch (action) {
             case 'approve':
                 response = await PengadaanService.approveDetail(data.value.id, payload);
@@ -751,9 +778,6 @@ const handleItemAction = async (index, item, action) => {
                 break;
             case 'postpone':
                 response = await PengadaanService.postponeDetail(data.value.id, payload);
-                break;
-            case 'transfer':
-                response = await PengadaanService.transferDetail(data.value.id, payload);
                 break;
             default:
                 throw new Error('Invalid action');
@@ -767,7 +791,6 @@ const handleItemAction = async (index, item, action) => {
                 life: 3000
             });
 
-            // Reload data setelah 1 detik
             setTimeout(() => loadData(), 1000);
         } else {
             throw new Error('Unexpected response');
@@ -775,7 +798,6 @@ const handleItemAction = async (index, item, action) => {
     } catch (err) {
         console.error(`${action} item error:`, err);
 
-        // Tampilkan error lebih detail
         const errorMessage = err.response?.data?.message || err.response?.data?.error || err.message || `Gagal ${getActionLabel(action)} item`;
 
         toast.add({

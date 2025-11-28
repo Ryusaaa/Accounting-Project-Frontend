@@ -333,12 +333,17 @@
                         <strong class="text-primary">{{ getActionLabel(itemActionToConfirm) }}</strong>
                         item berikut:
                     </p>
+                    
                     <p class="font-bold text-lg mb-2">
                         {{ selectedItem?.jenis || selectedItem?.nama_biaya || selectedItem?.jenis_deskripsi || '-' }}
                     </p>
                     <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">
                         Total: <strong>{{ formatCurrency(selectedItem?.total_biaya || selectedItem?.total || 0) }}</strong>
                     </p>
+                    <div class="space-y-2">
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300"> Tanggal Validasi <span class="text-red-500">*</span> </label>
+                        <Calendar v-model="validationDate" dateFormat="dd/mm/yy" showIcon :showButtonBar="true" class="w-full" placeholder="Pilih tanggal validasi" />
+                    </div>
                     <small class="text-gray-500 dark:text-gray-400">
                         <i class="pi pi-info-circle mr-1"></i>
                         Tindakan ini akan memvalidasi item dan tidak dapat dibatalkan.
@@ -358,7 +363,6 @@
             </template>
         </Dialog>
 
-        <!-- Transfer Dialog -->
         <!-- Transfer Dialog -->
         <Dialog v-model:visible="showTransferDialog" :style="{ width: '600px' }" header="Form Transfer" :modal="true" :closable="true" :draggable="false">
             <div class="space-y-4">
@@ -388,8 +392,6 @@
                     />
                     <small class="text-gray-500 dark:text-gray-400"> Maksimal: {{ formatCurrency(selectedItem?.total_biaya || selectedItem?.total || 0) }} </small>
                 </div>
-
-                <!-- ✅ TAMBAHKAN: COA Selection untuk Transfer -->
                 <div class="space-y-2">
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300"> COA Transfer (Kredit) <span class="text-red-500">*</span> </label>
                     <div class="flex gap-2">
@@ -554,6 +556,7 @@ import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
 import Dialog from 'primevue/dialog';
 import Dropdown from 'primevue/dropdown';
+import Calendar from 'primevue/calendar';
 import FileUpload from 'primevue/fileupload';
 import InputNumber from 'primevue/inputnumber';
 import InputText from 'primevue/inputtext';
@@ -570,6 +573,7 @@ const toast = useToast();
 const id = route.params?.id;
 
 const data = ref(null);
+const validationDate = ref(new Date());
 const errorMessage = ref('');
 const exportLoading = ref(false);
 const showImageDialog = ref(false);
@@ -1026,6 +1030,7 @@ const confirmItemAction = (index, item, action) => {
     selectedItemIndex.value = index;
     selectedItem.value = item;
     itemActionToConfirm.value = action;
+    validationDate.value = new Date();
     showItemConfirmDialog.value = true;
 };
 
@@ -1036,7 +1041,6 @@ const closeItemConfirmDialog = () => {
     selectedItem.value = null;
 };
 
-// ✅ TAMBAHAN: Method untuk validasi PER ITEM
 const handleItemAction = async (index, item, action) => {
     if (!item || !item.id) {
         toast.add({
@@ -1054,12 +1058,12 @@ const handleItemAction = async (index, item, action) => {
         let response;
         const payload = {
             user_id: 28,
-            detail_id: item.id // ID dari detail item
+            detail_id: item.id,
+            validation_date: validationDate.value ? validationDate.value.toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
         };
 
-        console.log(`Processing ${action} for item ID:`, item.id);
+        console.log(`Processing ${action} for item ID:`, item.id, 'with date:', payload.validation_date);
 
-        // ✅ GUNAKAN method Detail untuk validasi per item
         switch (action) {
             case 'approve':
                 response = await PenggantianService.approveDetail(data.value.id, payload);
@@ -1069,9 +1073,6 @@ const handleItemAction = async (index, item, action) => {
                 break;
             case 'postpone':
                 response = await PenggantianService.postponeDetail(data.value.id, payload);
-                break;
-            case 'transfer':
-                response = await PenggantianService.transferDetail(data.value.id, payload);
                 break;
             default:
                 throw new Error('Invalid action');
@@ -1085,7 +1086,6 @@ const handleItemAction = async (index, item, action) => {
                 life: 3000
             });
 
-            // Reload data setelah 1 detik
             setTimeout(() => loadData(), 1000);
         } else {
             throw new Error('Unexpected response');

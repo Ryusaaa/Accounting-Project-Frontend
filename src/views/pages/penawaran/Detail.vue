@@ -72,10 +72,15 @@
                             <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.client_name || '-' }}</div>
                         </div>
 
-                        <!-- PIC -->
+                        <!-- Perusahaan -->
                         <div class="space-y-2">
-                            <label class="text-sm font-medium text-gray-600">PIC</label>
+                            <label class="text-sm font-medium text-gray-600">Perusahaan</label>
                             <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.pic_name || '-' }}</div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="text-sm font-medium text-gray-600">Domisili</label>
+                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.client_domisili || '-' }}</div>
                         </div>
                     </div>
                 </div>
@@ -535,10 +540,12 @@ const loadData = async () => {
 
         // Get client address
         let clientAddress = '';
+        let clientDomisili = '';
         if (resData.client?.id) {
             try {
                 const clientResponse = await apiClient.get(`/clients/${resData.client.id}`);
                 clientAddress = clientResponse.data.domisili || clientResponse.data.address || '';
+                clientDomisili = clientResponse.data.domisili || '';
             } catch (err) {
                 console.error('Error fetching client details:', err);
             }
@@ -548,6 +555,7 @@ const loadData = async () => {
             ...resData,
             client_name: resData.client?.name || resData.client_name || '-',
             client_address: clientAddress || resData.client?.address || resData.client_address || '',
+            client_domisili: clientDomisili || resData.client_domisili || '',
             notes: resData.notes || '',
             tasks: resData.tasks || [],
             details: (resData.details || []).map((d) => ({

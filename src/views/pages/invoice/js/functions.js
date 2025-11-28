@@ -95,6 +95,7 @@ export async function confirmPenawaran(route) {
         const detailPenawaran = response.data;
 
         let clientAddress = '';
+        let clientDomisili = '';
         if (route && route.query && route.query.client_address) {
             clientAddress = route.query.client_address;
         }
@@ -109,6 +110,7 @@ export async function confirmPenawaran(route) {
             termin: selectedPenawaranTermins.value?.[0]?.id || null,
             client_name: detailPenawaran.client?.name || '',
             pic_name: detailPenawaran.client?.perusahaan || '',
+            client_domisili: detailPenawaran.client?.domisili || '',
             client_id: detailPenawaran.client?.id || null,
             client_address: clientAddress || '',
             ppn_percent: detailPenawaran.ppn_percent || 11,
@@ -272,6 +274,7 @@ export async function loadInvoiceData(id) {
                     number: invoice.penawaran.no_surat,
                     client_id: invoice.client_id,
                     client_name: invoice.client_name,
+                    client_domisili: invoice.clientDomisili || '',
                     pic_name: invoice.client_pic,
                     pic_phone: invoice.client_phone,
                     termin: invoice.termin?.nama_termin || '',

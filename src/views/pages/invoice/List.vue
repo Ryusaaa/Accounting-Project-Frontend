@@ -61,9 +61,9 @@
 
                 <Column field="penawaran" header="Penawaran" sortable style="min-width: 12rem; white-space: nowrap" />
 
-                <Column field="client_name" header="Client" sortable style="min-width: 10rem; white-space: nowrap" />
+                <Column field="client_name" header="Nama Client" sortable style="min-width: 10rem; white-space: nowrap" />
 
-                <Column field="client_pic" header="PIC" sortable style="min-width: 8rem; white-space: nowrap" />
+                <Column field="client_pic" header="Perusahaan" sortable style="min-width: 8rem; white-space: nowrap" />
 
                 <Column field="status" header="Status" sortable style="min-width: 7rem; white-space: nowrap">
                     <template #body="slotProps">
@@ -314,7 +314,6 @@ const loadData = async () => {
             no_invoice: item.no_invoice,
             penawaran: item.penawaran?.no_surat || '-',
             client_name: item.client_name || '-',
-            // Ambil dari client_pic yang sudah berisi perusahaan dari client
             client_pic: item.client_pic || '-',
             status: item.status || 'draft',
             is_active: item.is_active !== undefined ? item.is_active : true

@@ -124,6 +124,18 @@ const routes = [
                         name: 'laporan_transaksi_mingguan',
                         component: () => import('@/views/pages/laporan-transaksi-mingguan/List.vue'),
                         meta: { permission: 'laporan-transaksi-mingguan.view' }
+                    },
+                    {
+                        path: 'add',
+                        name: 'laporan_transaksi_mingguan_add',
+                        component: () => import('@/views/pages/laporan-transaksi-mingguan/Form.vue'),
+                        meta: { permission: 'laporan-transaksi-mingguan.add' }
+                    },
+                    {
+                        path: ':id/edit',
+                        name: 'laporan_transaksi_mingguan_edit',
+                        component: () => import('@/views/pages/laporan-transaksi-mingguan/Form.vue'),
+                        meta: { permission: 'laporan-transaksi-mingguan.edit' }
                     }
                 ]
             },

@@ -74,10 +74,16 @@
                             <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.client_name || '-' }}</div>
                         </div>
 
-                        <!-- PIC -->
+                        <!-- Perusahaan -->
                         <div class="space-y-2">
-                            <label class="text-sm font-medium text-gray-600">PIC</label>
+                            <label class="text-sm font-medium text-gray-600">Perusahaan</label>
                             <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.client_pic || '-' }}</div>
+                        </div>
+
+                        <!-- Domisili (BARU) -->
+                        <div class="space-y-2">
+                            <label class="text-sm font-medium text-gray-600">Domisili</label>
+                            <div class="text-gray-900 bg-gray-50 p-3 rounded-md border">{{ data.client_domisili || '-' }}</div>
                         </div>
                     </div>
 

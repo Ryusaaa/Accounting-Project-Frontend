@@ -82,7 +82,12 @@
                             <Column field="client_name" header="Client" style="min-width: 14rem">
                                 <template #body="slotProps">{{ slotProps.data.client?.name }}</template>
                             </Column>
-                            <Column field="pic_name" header="PIC" style="min-width: 10rem" />
+                            <Column field="pic_name" header="Perusahaan" style="min-width: 10rem" />
+                            <Column field="client_domisili" header="Domisili" style="min-width: 10rem">
+                                <template #body="slotProps">
+                                    {{ slotProps.data.client?.domisili || '-' }}
+                                </template>
+                            </Column>
                             <Column field="status" header="Status" style="min-width: 8rem">
                                 <template #body>
                                     <span class="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">Release</span>
@@ -104,17 +109,21 @@
                     </div>
 
                     <div class="space-y-4">
-                        <!-- Baris 1: Client & PIC -->
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div class="flex flex-col space-y-2">
-                                <label class="required font-medium text-sm">Client</label>
+                                <label class="required font-medium text-sm">Nama Client</label>
                                 <InputText v-model="form.client_name" placeholder="Nama Client" class="w-full text-sm bg-gray-50 dark:bg-gray-700" readonly />
                                 <span v-if="fieldErrors.client_name" class="text-red-500 text-xs">{{ fieldErrors.client_name }}</span>
                             </div>
 
                             <div class="flex flex-col space-y-2">
-                                <label class="font-medium text-sm">PIC</label>
-                                <InputText v-model="form.pic_name" placeholder="PIC (Perusahaan)" class="w-full text-sm bg-gray-50 dark:bg-gray-700" readonly />
+                                <label class="font-medium text-sm">Perusahaan</label>
+                                <InputText v-model="form.pic_name" placeholder="Perusahaan" class="w-full text-sm bg-gray-50 dark:bg-gray-700" readonly />
+                            </div>
+
+                            <div class="flex flex-col space-y-2">
+                                <label class="font-medium text-sm">Domisili</label>
+                                <InputText v-model="form.client_domisili" placeholder="Domisili" class="w-full text-sm bg-gray-50 dark:bg-gray-700" readonly />
                             </div>
                         </div>
 
@@ -451,6 +460,7 @@ async function confirmPenawaranFromQuery() {
             termin: defaultTermin,
             client_name: penawaran.client?.name || '',
             client_address: clientAddress,
+            client_domisili: penawaran.client?.domicile || '',
             pic_name: penawaran.pic_name || '',
             pic_phone: penawaran.pic_phone || '',
             faktur_kerja: mappedDetails,
@@ -467,6 +477,7 @@ async function confirmPenawaranFromQuery() {
             number: penawaran.no_surat,
             client_id: penawaran.client?.id,
             client_name: penawaran.client?.name || '',
+            client_domisili: penawaran.client?.domicile || '',
             pic_name: penawaran.pic_name || '',
             pic_phone: penawaran.pic_phone || '',
             termin: penawaran.termins?.[0]?.nama_termin || '',

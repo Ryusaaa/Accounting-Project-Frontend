@@ -69,6 +69,7 @@ const form = ref({
     nama_klien: '',
     perusahaan_klien: '',
     pic_phone: '',
+    client_domisili: '',
     project_name: '',
     notes: '',
     syarat_ketentuan: '',
@@ -410,6 +411,7 @@ const confirmClient = () => {
         form.value.client_id = selectedClient.value.id;
         form.value.client_name = selectedClient.value.name;
         form.value.pic_name = selectedClient.value.perusahaan || selectedClient.value.company || '';
+        form.value.client_domisili = selectedClient.value.domisili || '';
         form.value.nama_klien = '';
         form.value.perusahaan_klien = '';
         form.value.pic_phone = '';
@@ -1261,7 +1263,7 @@ onMounted(async () => {
                     <div class="grid gap-4 lg:grid-cols-2">
                         <!-- Client (Nama) -->
                         <div class="flex flex-col">
-                            <label class="required mb-2 font-medium text-sm">Client</label>
+                            <label class="required mb-2 font-medium text-sm">Nama Client</label>
                             <div class="flex gap-2 items-center">
                                 <InputText v-model="form.client_name" placeholder="Pilih Client" readonly class="flex-1 bg-gray-50" />
                                 <Button icon="pi pi-search" size="small" severity="info" @click="openClientModal" />
@@ -1270,8 +1272,13 @@ onMounted(async () => {
 
                         <!-- PIC (Perusahaan dari Client) -->
                         <div class="flex flex-col">
-                            <label class="mb-2 font-medium text-sm">PIC</label>
-                            <InputText v-model="form.pic_name" placeholder="PIC (dari Perusahaan Client)" class="w-full bg-gray-50" readonly />
+                            <label class="mb-2 font-medium text-sm">Perusahaan</label>
+                            <InputText v-model="form.pic_name" placeholder="Perusahaan" class="w-full bg-gray-50" readonly />
+                        </div>
+
+                        <div class="flex flex-col">
+                            <label class="mb-2 font-medium text-sm">Domisili</label>
+                            <InputText v-model="form.client_domisili" placeholder="Domisili" class="w-full bg-gray-50" readonly />
                         </div>
                     </div>
                 </div>
@@ -1698,23 +1705,23 @@ onMounted(async () => {
                     </template>
                 </Column>
 
-                <Column field="pic_name" header="PIC" :sortable="true" style="min-width: 120px">
+                <!-- <Column field="pic_name" header="PIC" :sortable="true" style="min-width: 120px">
                     <template #body="slotProps">
                         {{ slotProps.data.pic_name || slotProps.data.pic || '-' }}
                     </template>
-                </Column>
+                </Column> -->
 
-                <Column field="name" header="Nama" :sortable="true" style="min-width: 150px">
+                <Column field="name" header="Nama Client" :sortable="true" style="min-width: 150px">
                     <template #body="slotProps">
                         {{ slotProps.data.name || '-' }}
                     </template>
                 </Column>
 
-                <Column field="pic_phone" header="No HP" :sortable="true" style="min-width: 120px">
+                <!-- <Column field="pic_phone" header="No HP" :sortable="true" style="min-width: 120px">
                     <template #body="slotProps">
                         {{ slotProps.data.pic_phone || slotProps.data.no_hp || '-' }}
                     </template>
-                </Column>
+                </Column> -->
 
                 <Column field="perusahaan" header="Perusahaan" :sortable="true" style="min-width: 150px">
                     <template #body="slotProps">
@@ -1728,11 +1735,11 @@ onMounted(async () => {
                     </template>
                 </Column>
 
-                <Column field="category" header="Kategori" :sortable="true" style="min-width: 100px">
+                <!-- <Column field="category" header="Kategori" :sortable="true" style="min-width: 100px">
                     <template #body="slotProps">
                         {{ slotProps.data.category || slotProps.data.kategori || '-' }}
                     </template>
-                </Column>
+                </Column> -->
 
                 <Column header="NPWP/NIK" style="min-width: 140px">
                     <template #body="slotProps">

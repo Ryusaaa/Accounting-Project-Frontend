@@ -8,6 +8,7 @@ export const form = ref({
     client_name: '',
     client_address: '',
     pic_name: '',
+    client_domisili: '',
     invoice_number: '',
     faktur_pajak: '',
     faktur_kerja: [],
