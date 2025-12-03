@@ -252,6 +252,20 @@
                                 </div>
                             </div>
 
+                            <div class="flex justify-between items-center bg-blue-50 dark:bg-blue-900 border-t border-blue-200">
+                                <div class="p-3 text-center font-medium text-blue-700 dark:text-blue-200 w-full">Total Pembayaran (Tanpa PPN)</div>
+                                <div class="p-3 text-right font-medium text-blue-700 dark:text-blue-200 min-w-[204px] border-l border-blue-200">
+                                    {{ formatCurrency(totalAfterDiscount) }}
+                                </div>
+                            </div>
+
+                            <div class="flex justify-between items-center bg-orange-50 dark:bg-orange-900 border-t border-orange-200">
+                                <div class="p-3 text-center font-medium text-orange-700 dark:text-orange-200 w-full">Total PPN untuk Potongan</div>
+                                <div class="p-3 text-right font-medium text-orange-700 dark:text-orange-200 min-w-[204px] border-l border-orange-200">
+                                    {{ formatCurrency(ppnAmount) }}
+                                </div>
+                            </div>
+
                             <div
                                 v-if="form.termin && currentTerminPercent !== null"
                                 class="flex justify-between items-center bg-gradient-to-r from-blue-100 to-blue-200 dark:from-blue-900 dark:to-blue-800 border-t border-blue-200 dark:border-blue-700"

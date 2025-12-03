@@ -462,10 +462,25 @@ const basePaidAmount = computed(() => {
 // });
 
 const remainingAmount = computed(() => {
-    const total = totalInvoiceAmount.value;
+    const total = totalInvoiceAmount.value; // Grand total
     const paid = paidAmount.value;
-    return Math.max(total - paid, 0);
+    const ppnAmount = selectedInvoice.value?.ppn_amount || 0;
+    const subtotalWithoutPPN = total - ppnAmount;
+
+    // Sisa pembayaran hanya untuk subtotal tanpa PPN
+    const remaining = Math.max(subtotalWithoutPPN - paid, 0);
+
+    console.log('Remaining Amount Calculation:', {
+        total,
+        ppnAmount,
+        subtotalWithoutPPN,
+        paid,
+        remaining
+    });
+
+    return remaining;
 });
+
 
 // Add helper function for file size formatting
 const formatFileSize = (bytes) => {

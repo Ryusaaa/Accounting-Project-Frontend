@@ -506,6 +506,64 @@ const routes = [
                         meta: { permission: 'laporan-rekap-pajak.view' }
                     }
                 ]
+            },
+            {
+                path: '/pajak-potongan',
+                children: [
+                    {
+                        path: '',
+                        name: 'pajak-potongan_list',
+                        component: () => import('@/views/pages/pajak-potongan/List.vue'),
+                        meta: { permission: 'pajak-potongan.view' }
+                    },
+                    {
+                        path: 'add',
+                        name: 'pajak-potongan_add',
+                        component: () => import('@/views/pages/pajak-potongan/Form.vue'),
+                        meta: { permission: 'pajak-potongan.add' }
+                    },
+                    {
+                        path: ':id/edit',
+                        name: 'pajak-potongan_edit',
+                        component: () => import('@/views/pages/pajak-potongan/Form.vue'),
+                        meta: { permission: 'pajak-potongan.edit' }
+                    },
+                    {
+                        path: ':id/detail',
+                        name: 'pajak-potongan_detail',
+                        component: () => import('@/views/pages/pajak-potongan/Detail.vue'),
+                        meta: { permission: 'pajak-potongan.detail' }
+                    }
+                ]
+            },
+            {
+                path: '/pajak-keluaran',
+                children: [
+                    {
+                        path: '/pajak-keluaran',
+                        name: 'pajak-keluaran_list',
+                        component: () => import('@/views/pages/pajak-keluaran/List.vue'),
+                        meta: { permission: 'pajak-keluaran.view' }
+                    },
+                    {
+                        path: '/pajak-keluaran/add',
+                        name: 'pajak-keluaran_add',
+                        component: () => import('@/views/pages/pajak-keluaran/Form.vue'),
+                        meta: { permission: 'pajak-keluaran.add' }
+                    },
+                    {
+                        path: '/pajak-keluaran/:id/edit',
+                        name: 'pajak-keluaran_edit',
+                        component: () => import('@/views/pages/pajak-keluaran/Form.vue'),
+                        meta: { permission: 'pajak-keluaran.edit' }
+                    },
+                    {
+                        path: '/pajak-keluaran/:id/detail',
+                        name: 'pajak-keluaran_detail',
+                        component: () => import('@/views/pages/pajak-keluaran/Detail.vue'),
+                        meta: { permission: 'pajak-keluaran.detail' }
+                    }
+                ]
             }
         ],
         meta: { requiresAuth: true }

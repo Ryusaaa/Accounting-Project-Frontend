@@ -198,6 +198,22 @@
                             <span class="font-bold text-xl">{{ formatCurrencyDecimal(data.grand_total) }}</span>
                         </div>
 
+                        <!-- Informasi Split Pembayaran -->
+                        <div class="border-t border-gray-200 bg-blue-50 dark:bg-blue-900">
+                            <div class="flex justify-between items-center px-6 py-3">
+                                <span class="text-sm font-medium text-blue-700 dark:text-blue-200"> Pembayaran Pokok (Tanpa PPN) </span>
+                                <span class="text-blue-900 dark:text-blue-100 font-semibold">
+                                    {{ formatCurrencyDecimal(data.subtotal_after_discount) }}
+                                </span>
+                            </div>
+                            <div class="flex justify-between items-center px-6 py-3 border-t border-blue-200">
+                                <span class="text-sm font-medium text-orange-700 dark:text-orange-200"> PPN untuk Potongan Pajak </span>
+                                <span class="text-orange-900 dark:text-orange-100 font-semibold">
+                                    {{ formatCurrencyDecimal(data.ppn_amount) }}
+                                </span>
+                            </div>
+                        </div>
+
                         <!-- Total per Termin - hanya tampil jika ada termin -->
                         <div v-if="data.termin && data.termin.persentase" class="flex justify-between items-center px-6 py-3 bg-blue-50 text-blue-900 border-t border-blue-100">
                             <span class="font-medium">Total per Termin ({{ data.termin.persentase }}%)</span>
