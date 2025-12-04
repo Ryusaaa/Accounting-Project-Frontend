@@ -167,7 +167,7 @@
                     <div class="border-t border-gray-200 bg-gray-50">
                         <!-- Subtotal -->
                         <div class="flex justify-between items-center px-6 py-3 border-b border-gray-200">
-                            <span class="text-gray-700 font-medium">Total</span>
+                            <span class="text-gray-700 font-medium">DPP</span>
                             <span class="text-gray-900 font-semibold text-lg">{{ formatCurrencyDecimal(data.subtotal) }}</span>
                         </div>
 
@@ -182,7 +182,7 @@
 
                         <!-- Subtotal After Discount -->
                         <div v-if="data.discount_amount && data.discount_amount > 0" class="flex justify-between items-center px-6 py-3 border-b border-gray-200">
-                            <span class="text-gray-700 font-medium">Total Setelah Diskon</span>
+                            <span class="text-gray-700 font-medium">DPP Setelah Diskon</span>
                             <span class="text-gray-900 font-semibold text-lg">{{ formatCurrencyDecimal(data.subtotal_after_discount) }}</span>
                         </div>
 
@@ -200,18 +200,18 @@
 
                         <!-- Informasi Split Pembayaran -->
                         <div class="border-t border-gray-200 bg-blue-50 dark:bg-blue-900">
-                            <div class="flex justify-between items-center px-6 py-3">
+                            <!-- <div class="flex justify-between items-center px-6 py-3">
                                 <span class="text-sm font-medium text-blue-700 dark:text-blue-200"> Pembayaran Pokok (Tanpa PPN) </span>
                                 <span class="text-blue-900 dark:text-blue-100 font-semibold">
                                     {{ formatCurrencyDecimal(data.subtotal_after_discount) }}
                                 </span>
-                            </div>
-                            <div class="flex justify-between items-center px-6 py-3 border-t border-blue-200">
+                            </div> -->
+                            <!-- <div class="flex justify-between items-center px-6 py-3 border-t border-blue-200">
                                 <span class="text-sm font-medium text-orange-700 dark:text-orange-200"> PPN untuk Potongan Pajak </span>
                                 <span class="text-orange-900 dark:text-orange-100 font-semibold">
                                     {{ formatCurrencyDecimal(data.ppn_amount) }}
                                 </span>
-                            </div>
+                            </div> -->
                         </div>
 
                         <!-- Total per Termin - hanya tampil jika ada termin -->
@@ -229,6 +229,87 @@
                                 {{ formatCurrencyDecimal(data.grand_total) }}
                             </span>
                         </div> -->
+                    </div>
+
+                    <!-- Info Pembayaran Card -->
+                    <div v-if="data.status !== 'draft'" class="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
+                        <!-- Card Header -->
+                        <div class="px-6 py-4 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-white">
+                            <h2 class="text-xl font-semibold text-gray-800">Status Pembayaran Invoice</h2>
+                        </div>
+
+                        <!-- Info Content -->
+                        <div class="p-6">
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <!-- Total Invoice -->
+                                <div class="text-center p-4 bg-gray-50 rounded-lg border border-gray-200">
+                                    <div class="text-sm font-medium text-gray-600 mb-2">Total Invoice</div>
+                                    <div class="text-2xl font-bold text-gray-900">
+                                        {{ formatCurrencyDecimal(data.grand_total) }}
+                                    </div>
+                                </div>
+
+                                <!-- Sudah Dibayar -->
+                                <div class="text-center p-4 bg-green-50 rounded-lg border border-green-200">
+                                    <div class="text-sm font-medium text-green-700 mb-2">Sudah Dibayar</div>
+                                    <div class="text-2xl font-bold text-green-600">
+                                        {{ formatCurrencyDecimal(totalPaidAmount) }}
+                                    </div>
+                                    <div class="text-xs text-gray-500 mt-1">(Pembayaran + Potongan)</div>
+                                </div>
+
+                                <!-- Sisa Pembayaran -->
+                                <div class="text-center p-4 rounded-lg border" :class="remainingPaymentAmount > 0 ? 'bg-red-50 border-red-200' : 'bg-gray-50 border-gray-200'">
+                                    <div class="text-sm font-medium mb-2" :class="remainingPaymentAmount > 0 ? 'text-red-700' : 'text-gray-600'">Sisa Pembayaran</div>
+                                    <div class="text-2xl font-bold" :class="remainingPaymentAmount > 0 ? 'text-red-600' : 'text-gray-900'">
+                                        {{ formatCurrencyDecimal(remainingPaymentAmount) }}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Detail Breakdown -->
+                            <div class="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                                <div class="text-sm font-medium text-blue-800 mb-3">Detail Pembayaran:</div>
+                                <div class="space-y-2">
+                                    <!-- Pembayaran Validated -->
+                                    <div class="flex justify-between text-sm">
+                                        <span class="text-gray-700">Pembayaran Validated:</span>
+                                        <span class="font-semibold text-gray-900">
+                                            {{ formatCurrencyDecimal((data.pembayaran || []).filter((p) => p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_pembayaran) || 0), 0)) }}
+                                        </span>
+                                    </div>
+
+                                    <!-- Pajak Potongan Validated -->
+                                    <div class="flex justify-between text-sm">
+                                        <span class="text-gray-700">Pajak Potongan Validated:</span>
+                                        <span class="font-semibold text-gray-900">
+                                            {{ formatCurrencyDecimal((data.pajak_potongan || []).filter((p) => p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_potongan) || 0), 0)) }}
+                                        </span>
+                                    </div>
+
+                                    <!-- Divider -->
+                                    <div class="border-t border-blue-300 my-2"></div>
+
+                                    <!-- Total -->
+                                    <div class="flex justify-between text-sm font-bold">
+                                        <span class="text-blue-800">Total Terbayar:</span>
+                                        <span class="text-blue-900">
+                                            {{ formatCurrencyDecimal(totalPaidAmount) }}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Status Badge -->
+                            <div class="mt-4 flex items-center justify-center">
+                                <Tag
+                                    :value="data.status.toUpperCase()"
+                                    :severity="getStatusSeverity(data.status)"
+                                    :style="data.status === 'unpaid' ? 'background-color: #fff1a1; color: #c2b151; border-color: #eab308;' : ''"
+                                    class="text-lg px-6 py-2"
+                                />
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -377,14 +458,23 @@ const calculateUnitPrice = (item) => {
 const loadData = async () => {
     if (!id) return;
     try {
-        const response = await axios.get(`/invoices/${id}`);
+        // ✅ PERUBAHAN: Load invoice dengan pembayaran DAN pajakPotongan
+        const response = await axios.get(`/invoices/${id}`, {
+            params: {
+                with: ['pembayaran', 'pajakPotongan']
+            }
+        });
         data.value = response.data;
 
         // Debug log untuk memastikan data terload
         console.log('Invoice data loaded:', {
             id: data.value.id,
             status: data.value.status,
-            signed_pdf_path: data.value.signed_pdf_path
+            grand_total: data.value.grand_total,
+            pembayaran_count: data.value.pembayaran?.length || 0,
+            potongan_count: data.value.pajak_potongan?.length || 0,
+            total_paid_computed: totalPaidAmount.value,
+            remaining_computed: remainingPaymentAmount.value
         });
     } catch (error) {
         console.error('Error loading invoice:', error);
@@ -439,6 +529,26 @@ const downloadSignedPdf = async () => {
         });
     }
 };
+
+const totalPaidAmount = computed(() => {
+    if (!data.value) return 0;
+
+    // Hitung pembayaran validated
+    const payments = data.value.pembayaran || [];
+    const totalPayments = payments.filter((p) => p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_pembayaran) || 0), 0);
+
+    // Hitung potongan validated
+    const potongans = data.value.pajak_potongan || [];
+    const totalPotongans = potongans.filter((p) => p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_potongan) || 0), 0);
+
+    return totalPayments + totalPotongans;
+});
+
+const remainingPaymentAmount = computed(() => {
+    if (!data.value) return 0;
+    const grandTotal = Number(data.value.grand_total) || 0;
+    return Math.max(grandTotal - totalPaidAmount.value, 0);
+});
 
 const exportPDF = async (id) => {
     try {

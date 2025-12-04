@@ -79,11 +79,38 @@
                         <div class="text-lg font-bold text-blue-600">
                             {{ formatCurrency(paidAmount) }}
                         </div>
+                        <small class="text-xs text-gray-500 dark:text-gray-400"> (Pembayaran + Potongan Validated) </small>
                     </div>
                     <div class="text-center">
                         <span class="font-medium text-gray-600 dark:text-gray-400">Sisa Pembayaran:</span>
                         <div class="text-lg font-bold text-red-600">
                             {{ formatCurrency(remainingAmount) }}
+                        </div>
+                        <small class="text-xs text-orange-500 dark:text-orange-400"> * Sisa yang perlu dipotong </small>
+                    </div>
+                </div>
+
+                <!-- Info Box -->
+                <div v-if="selectedInvoice" class="bg-blue-50 dark:bg-blue-900 border border-blue-200 dark:border-blue-700 rounded-lg p-4 mx-4">
+                    <div class="flex items-start gap-3">
+                        <i class="pi pi-info-circle text-blue-600 dark:text-blue-400 text-xl mt-0.5"></i>
+                        <div class="text-sm text-blue-800 dark:text-blue-200">
+                            <p class="font-semibold mb-2">Informasi Pembayaran Invoice:</p>
+                            <ul class="space-y-1 list-disc list-inside">
+                                <li>
+                                    Total Invoice: <strong>{{ formatCurrency(totalInvoiceAmount) }}</strong>
+                                </li>
+                                <li>
+                                    Pembayaran Validated: <strong>{{ formatCurrency(paidAmount) }}</strong>
+                                </li>
+                                <li>
+                                    Sisa yang perlu dipotong: <strong class="text-red-600">{{ formatCurrency(remainingAmount) }}</strong>
+                                </li>
+                            </ul>
+                            <p class="mt-2 text-xs text-blue-700 dark:text-blue-300">
+                                <i class="pi pi-exclamation-triangle mr-1"></i>
+                                Pajak Potongan digunakan untuk melunasi sisa pembayaran invoice.
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -370,9 +397,11 @@ const totalInvoiceAmount = computed(() => {
 const paidAmount = computed(() => {
     if (!selectedInvoice.value) return 0;
 
+    // Hitung pembayaran validated
     const payments = selectedInvoice.value.pembayaran || [];
     const totalPayments = payments.filter((p) => p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_pembayaran) || 0), 0);
 
+    // ✅ TAMBAHAN: Hitung potongan yang sudah validated
     const potongans = selectedInvoice.value.pajak_potongan || [];
     const totalPotongans = potongans.filter((p) => p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_potongan) || 0), 0);
 
@@ -389,21 +418,19 @@ const paidAmount = computed(() => {
 const remainingAmount = computed(() => {
     if (!selectedInvoice.value) return 0;
 
-    const ppnAmount = Number(selectedInvoice.value.ppn_amount) || 0;
+    const total = Number(selectedInvoice.value.grand_total) || 0;
+    const paid = paidAmount.value;
 
-    const potongans = selectedInvoice.value.pajak_potongan || [];
-    const totalPotongans = potongans.filter((p) => p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_potongan) || 0), 0);
+    // ✅ PERUBAHAN: Sisa dari grand_total - (pembayaran + potongan validated)
+    const remaining = Math.max(total - paid, 0);
 
-    // Sisa potongan adalah sisa dari PPN amount
-    const sisaPotongan = Math.max(ppnAmount - totalPotongans, 0);
-
-    console.log('Sisa Potongan PPN Calculation:', {
-        ppnAmount,
-        totalPotongans,
-        sisaPotongan
+    console.log('Remaining Amount Calculation:', {
+        grand_total: total,
+        paid,
+        remaining
     });
 
-    return sisaPotongan;
+    return remaining;
 });
 
 const formatFileSize = (bytes) => {
@@ -516,29 +543,67 @@ const calculateRemainingAmount = (invoice) => {
 const fetchInvoiceList = async (page = 0, search = '') => {
     invoiceLoading.value = true;
     try {
+        const endpoint = '/invoices/selection/for-potongan';
         const params = {
             search: search,
             page: page + 1,
             per_page: invoiceRowsPerPage.value,
             sort: sortField.value,
-            order: sortOrder.value === 1 ? 'asc' : 'desc',
-            status: 'unpaid',
-            with: ['pembayaran', 'pajakPotongan']
+            order: sortOrder.value === 1 ? 'asc' : 'desc'
         };
 
-        const response = await apiClient.get('/invoices', { params });
+        console.log('Fetching invoices for potongan with params:', params);
 
-        if (response.data && response.data.data) {
-            invoiceList.value = response.data.data;
-            invoiceTotal.value = response.data.meta?.total || response.data.total || invoiceList.value.length;
+        const response = await apiClient.get(endpoint, { params });
+
+        console.log('Raw response:', response.data); // Debug log
+
+        // ✅ PERBAIKAN: Handle berbagai struktur response
+        if (response.data) {
+            // Cek apakah ada data array
+            if (response.data.data && Array.isArray(response.data.data)) {
+                invoiceList.value = response.data.data;
+                invoiceTotal.value = response.data.meta?.total || response.data.total || invoiceList.value.length;
+            }
+            // Fallback: jika response.data langsung array
+            else if (Array.isArray(response.data)) {
+                invoiceList.value = response.data;
+                invoiceTotal.value = response.data.length;
+            }
+            // Fallback: empty state
+            else {
+                console.warn('Unexpected response structure:', response.data);
+                invoiceList.value = [];
+                invoiceTotal.value = 0;
+            }
+
+            console.log('✅ Invoices available for potongan:', {
+                count: invoiceList.value.length,
+                total: invoiceTotal.value,
+                invoices: invoiceList.value.map((inv) => ({
+                    no: inv.no_invoice,
+                    total_paid: calculatePaidAmount(inv),
+                    remaining: calculateRemainingAmount(inv),
+                    has_payments: inv.pembayaran?.length || 0
+                }))
+            });
         } else {
             invoiceList.value = [];
             invoiceTotal.value = 0;
         }
     } catch (error) {
+        console.error('Error fetching invoices:', error);
+        console.error('Error response:', error.response?.data); // Debug log
+
         invoiceList.value = [];
         invoiceTotal.value = 0;
-        toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal memuat daftar invoice', life: 3000 });
+
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: error.response?.data?.message || 'Gagal memuat daftar invoice',
+            life: 3000
+        });
     } finally {
         invoiceLoading.value = false;
     }
@@ -591,8 +656,25 @@ const confirmInvoice = async () => {
         const clientName = selectedInvoiceModal.value.client_name || 'Unknown Client';
         const grandTotal = Number(selectedInvoiceModal.value.grand_total) || 0;
 
-        // Hitung yang sudah dibayar (pembayaran + potongan)
-        const remaining = calculateRemainingAmount(selectedInvoiceModal.value);
+        // Pastikan pembayaran dan potongan array ada
+        const pembayaranList = selectedInvoiceModal.value.pembayaran || [];
+        const potonganList = selectedInvoiceModal.value.pajak_potongan || [];
+
+        // Hitung yang SUDAH validated
+        const totalPayments = pembayaranList.filter((p) => p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_pembayaran) || 0), 0);
+
+        const totalPotongans = potonganList.filter((p) => p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_potongan) || 0), 0);
+
+        // ✅ PERUBAHAN: Sisa dari grand_total - pembayaran - potongan
+        const remaining = Math.max(grandTotal - totalPayments - totalPotongans, 0);
+
+        console.log('Invoice Selected:', {
+            invoice_id: selectedInvoiceModal.value.id,
+            grand_total: grandTotal,
+            total_payments: totalPayments,
+            total_potongans: totalPotongans,
+            remaining
+        });
 
         // Set sisa sebagai default jumlah potongan
         formData.value.jumlah_potongan = remaining;
@@ -602,7 +684,7 @@ const confirmInvoice = async () => {
         showInvoiceModal.value = false;
         selectedInvoiceModal.value = null;
 
-        // Load detail lengkap
+        // Load detail invoice dengan pembayaran DAN pajak_potongan
         await onInvoiceChange();
     }
 };
@@ -612,31 +694,31 @@ const onInvoiceChange = async () => {
         selectedInvoice.value = null;
         return;
     }
+
     try {
-        // Fetch invoice dengan pembayaran dan pajak_potongan
+        // ✅ PERUBAHAN: Fetch invoice dengan pembayaran DAN pajakPotongan
         const invoiceResponse = await apiClient.get(`/invoices/${formData.value.invoice_id}`, {
             params: { with: ['pembayaran', 'pajakPotongan'] }
         });
+
         const invoice = invoiceResponse.data.data || invoiceResponse.data;
 
-        // Load pembayaran jika belum ada
+        // Pastikan pembayaran ter-load
         if (!invoice.pembayaran) {
             const pembayaranResponse = await apiClient.get('/pembayaran', {
                 params: {
                     invoice_id: formData.value.invoice_id,
-                    status: 'validated',
                     per_page: 100
                 }
             });
             invoice.pembayaran = pembayaranResponse.data.data || [];
         }
 
-        // Load pajak potongan jika belum ada
+        // ✅ TAMBAHAN: Pastikan pajak_potongan ter-load
         if (!invoice.pajak_potongan) {
             const potonganResponse = await apiClient.get('/pajak-potongan', {
                 params: {
                     invoice_id: formData.value.invoice_id,
-                    status: 'validated',
                     per_page: 100
                 }
             });
@@ -645,15 +727,23 @@ const onInvoiceChange = async () => {
 
         selectedInvoice.value = invoice;
 
-        console.log('Invoice loaded with complete data:', {
+        // Log untuk debugging
+        console.log('Invoice loaded:', {
             id: invoice.id,
             grand_total: invoice.grand_total,
             pembayaran_count: invoice.pembayaran?.length || 0,
-            potongan_count: invoice.pajak_potongan?.length || 0
+            potongan_count: invoice.pajak_potongan?.length || 0,
+            pembayaran: invoice.pembayaran,
+            pajak_potongan: invoice.pajak_potongan
         });
     } catch (error) {
-        console.error('Error loading invoice:', error);
-        toast.add({ severity: 'error', summary: 'Error', detail: 'Gagal memuat detail invoice', life: 3000 });
+        console.error('Error fetching invoice details:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Gagal memuat detail invoice',
+            life: 3000
+        });
     }
 };
 
@@ -749,12 +839,13 @@ const submitForm = async () => {
         return;
     }
 
-    const subtotalWithoutPPN = totalInvoiceAmount.value - (selectedInvoice.value?.ppn_amount || 0);
-    if (paidAmount.value < subtotalWithoutPPN) {
+    // ✅ TAMBAHAN: Validasi jumlah potongan tidak melebihi sisa
+    const sisaPembayaran = remainingAmount.value;
+    if (formData.value.jumlah_potongan > sisaPembayaran) {
         toast.add({
             severity: 'error',
             summary: 'Error',
-            detail: 'Pembayaran pokok invoice harus lunas terlebih dahulu sebelum melakukan potongan PPN',
+            detail: `Jumlah potongan tidak boleh melebihi sisa pembayaran (${formatCurrency(sisaPembayaran)})`,
             life: 5000
         });
         return;
@@ -773,7 +864,7 @@ const submitForm = async () => {
             payload.append('keterangan', formData.value.keterangan);
         }
 
-        // PERBAIKAN: Hanya append file jika ada file baru yang diupload
+        // Hanya append file jika ada file baru yang diupload
         if (uploadedFile.value instanceof File) {
             payload.append('bukti_potongan', uploadedFile.value);
         }
@@ -805,7 +896,6 @@ const submitForm = async () => {
         submitting.value = false;
     }
 };
-
 const loadDataForEdit = async () => {
     loading.value = true;
     try {

@@ -406,14 +406,18 @@ const totalTerminAmount = computed(() => {
 });
 
 const paidAmount = computed(() => {
-    if (!selectedInvoice.value || !selectedInvoice.value.pembayaran) return 0;
+    if (!selectedInvoice.value) return 0;
 
-    // Hitung HANYA pembayaran yang validated
-    const validatedPayments = selectedInvoice.value.pembayaran.filter((p) => p.invoice_id === selectedInvoice.value.id && p.status === 'validated');
+    // ✅ PERUBAHAN: Hitung HANYA pembayaran validated
+    // TIDAK termasuk potongan karena ini form pembayaran
+    const payments = selectedInvoice.value.pembayaran || [];
+    const totalPayments = payments.filter((p) => p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_pembayaran) || 0), 0);
 
-    return validatedPayments.reduce((sum, p) => {
-        return sum + (Number(p.jumlah_pembayaran) || 0);
-    }, 0);
+    console.log('Paid Amount (Payments Only):', {
+        totalPayments
+    });
+
+    return totalPayments;
 });
 
 const sisaTerminAmount = computed(() => {
@@ -462,25 +466,23 @@ const basePaidAmount = computed(() => {
 // });
 
 const remainingAmount = computed(() => {
-    const total = totalInvoiceAmount.value; // Grand total
-    const paid = paidAmount.value;
-    const ppnAmount = selectedInvoice.value?.ppn_amount || 0;
-    const subtotalWithoutPPN = total - ppnAmount;
+    if (!selectedInvoice.value) return 0;
 
-    // Sisa pembayaran hanya untuk subtotal tanpa PPN
-    const remaining = Math.max(subtotalWithoutPPN - paid, 0);
+    const total = Number(selectedInvoice.value.grand_total) || 0;
+    const paid = paidAmount.value;
+
+    // ✅ PERUBAHAN: Sisa dari grand_total - pembayaran validated
+    // Belum dikurangi potongan karena potongan nanti setelah pembayaran
+    const remaining = Math.max(total - paid, 0);
 
     console.log('Remaining Amount Calculation:', {
-        total,
-        ppnAmount,
-        subtotalWithoutPPN,
-        paid,
+        grand_total: total,
+        paid_payments: paid,
         remaining
     });
 
     return remaining;
 });
-
 
 // Add helper function for file size formatting
 const formatFileSize = (bytes) => {
@@ -549,26 +551,31 @@ const onInvoiceRowsPerPageChange = () => {
 const fetchInvoiceList = async (page = 0, search = '') => {
     invoiceLoading.value = true;
     try {
-        const endpoint = '/invoices';
+        const endpoint = '/invoices/selection/for-payment';
         const params = {
             search: search,
             page: page + 1,
             per_page: invoiceRowsPerPage.value,
             sort: sortField.value,
             order: sortOrder.value === 1 ? 'asc' : 'desc',
-            with: ['pembayaran']
-            // status: 'unpaid'
+            with: ['pembayaran', 'pajakPotongan']
         };
 
-        console.log('Fetching invoices with params:', params);
+        console.log('Fetching invoices for payment with params:', params);
 
         const response = await apiClient.get(endpoint, { params });
 
-        // Pastikan response memiliki struktur yang benar
         if (response.data && response.data.data) {
             invoiceList.value = response.data.data;
-            // Gunakan total dari meta response untuk pagination
             invoiceTotal.value = response.data.meta?.total || response.data.total || invoiceList.value.length;
+            
+            console.log('✅ Invoices available for payment:', {
+                count: invoiceList.value.length,
+                invoices: invoiceList.value.map(inv => ({
+                    no: inv.no_invoice,
+                    remaining: inv.remaining_payment
+                }))
+            });
         } else {
             console.error('Unexpected response structure:', response);
             invoiceList.value = [];
@@ -654,10 +661,18 @@ const confirmInvoice = async () => {
         // Pastikan pembayaran array ada
         const pembayaranList = selectedInvoiceModal.value.pembayaran || [];
 
-        // Hitung yang SUDAH validated
+        // ✅ PERUBAHAN: Hitung yang SUDAH validated (pembayaran saja)
         const paidSoFar = pembayaranList.filter((p) => p.invoice_id === selectedInvoiceModal.value.id && p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_pembayaran) || 0), 0);
 
+        // Sisa dari grand_total - pembayaran
         const remaining = Math.max(grandTotal - paidSoFar, 0);
+
+        console.log('Invoice Selected (Pembayaran Form):', {
+            invoice_id: selectedInvoiceModal.value.id,
+            grand_total: grandTotal,
+            paid_so_far: paidSoFar,
+            remaining
+        });
 
         // Set sisa sebagai default jumlah pembayaran
         formData.value.jumlah_pembayaran = remaining;
@@ -850,10 +865,11 @@ const submitForm = async () => {
             errors.push('Jumlah pembayaran harus lebih dari 0');
         }
 
-        // Validasi tanggal pembayaran
+        // ✅ PERUBAHAN: Validasi terhadap sisa pembayaran (grand_total - pembayaran validated)
         if (selectedInvoice.value) {
             const grandTotal = Number(selectedInvoice.value.grand_total) || 0;
             const paidSoFar = (selectedInvoice.value.pembayaran || []).filter((p) => p.invoice_id === selectedInvoice.value.id && p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_pembayaran) || 0), 0);
+
             const remaining = Math.max(grandTotal - paidSoFar, 0);
 
             if (formData.value.jumlah_pembayaran > remaining) {
@@ -868,6 +884,7 @@ const submitForm = async () => {
             }
         }
 
+        // ... lanjutkan submit form ...
         const formPayload = new FormData();
         formPayload.append('invoice_id', formData.value.invoice_id);
         formPayload.append('account_id', formData.value.coa_id);
@@ -880,7 +897,6 @@ const submitForm = async () => {
             formPayload.append('tanggal_pembayaran', `${year}-${month}-${day}`);
         }
 
-        // ✅ Kirim sebagai numeric dengan 2 desimal
         const jumlahPembayaran = formData.value.jumlah_pembayaran ? parseFloat(formData.value.jumlah_pembayaran).toFixed(2) : '0.00';
         formPayload.append('jumlah_pembayaran', jumlahPembayaran);
 

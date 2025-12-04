@@ -534,9 +534,9 @@ const loadData = async () => {
         // Load related invoice data if invoice_id exists
         if (data.value.invoice_id) {
             try {
-                // Load invoice dengan pembayaran
+                // ✅ PERUBAHAN: Load invoice dengan pembayaran DAN pajakPotongan
                 const invoiceResponse = await axios.get(`/invoices/${data.value.invoice_id}`, {
-                    params: { with: ['pembayaran'] }
+                    params: { with: ['pembayaran', 'pajakPotongan'] }
                 });
                 invoiceData.value = invoiceResponse.data.data || invoiceResponse.data;
 
@@ -551,6 +551,24 @@ const loadData = async () => {
                     });
                     invoiceData.value.pembayaran = pembayaranResponse.data.data || [];
                 }
+
+                // ✅ TAMBAHAN: Jika tidak ada field pajak_potongan, fetch manual
+                if (!invoiceData.value.pajak_potongan) {
+                    const potonganResponse = await axios.get('/pajak-potongan', {
+                        params: {
+                            invoice_id: data.value.invoice_id,
+                            status: 'validated',
+                            per_page: 100
+                        }
+                    });
+                    invoiceData.value.pajak_potongan = potonganResponse.data.data || [];
+                }
+
+                console.log('Invoice data loaded:', {
+                    invoice_id: invoiceData.value.id,
+                    pembayaran_count: invoiceData.value.pembayaran?.length || 0,
+                    potongan_count: invoiceData.value.pajak_potongan?.length || 0
+                });
             } catch (invoiceError) {
                 console.warn('Could not load invoice data:', invoiceError);
             }
@@ -567,12 +585,18 @@ const validatedPaidAmount = computed(() => {
     return invoiceData.value.pembayaran.filter((p) => p.invoice_id === invoiceData.value.id && p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_pembayaran) || 0), 0);
 });
 
+const validatedPotonganAmount = computed(() => {
+    if (!invoiceData.value || !invoiceData.value.pajak_potongan) return 0;
+
+    return invoiceData.value.pajak_potongan.filter((p) => p.invoice_id === invoiceData.value.id && p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_potongan) || 0), 0);
+});
+
 const actualRemaining = computed(() => {
     if (!invoiceData.value) return 0;
     const total = Number(invoiceData.value.grand_total) || 0;
-    return Math.max(total - validatedPaidAmount.value, 0);
+    const totalPaid = validatedPaidAmount.value + validatedPotonganAmount.value;
+    return Math.max(total - totalPaid, 0);
 });
-
 onMounted(() => {
     loadData();
 });
