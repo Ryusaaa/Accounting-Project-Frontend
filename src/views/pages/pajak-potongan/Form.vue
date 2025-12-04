@@ -224,7 +224,7 @@
 
                 <Column field="client_name" header="Client" :sortable="true" style="white-space: nowrap">
                     <template #body="slotProps">
-                        {{ slotProps.data.client_name || '-' }}
+                        {{ slotProps.data.client_name || slotProps.data.client?.name || '-' }}
                     </template>
                 </Column>
 
@@ -523,12 +523,10 @@ const removePreview = () => {
 };
 
 const calculatePaidAmount = (invoice) => {
-    // Hitung pembayaran validated
     const payments = invoice.pembayaran || [];
     const totalPayments = payments.filter((p) => p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_pembayaran) || 0), 0);
 
-    // Hitung potongan validated
-    const potongans = invoice.pajak_potongan || [];
+    const potongans = invoice.pajak_potongan || invoice.pajakPotongan || [];
     const totalPotongans = potongans.filter((p) => p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_potongan) || 0), 0);
 
     return totalPayments + totalPotongans;
@@ -552,48 +550,49 @@ const fetchInvoiceList = async (page = 0, search = '') => {
             order: sortOrder.value === 1 ? 'asc' : 'desc'
         };
 
-        console.log('Fetching invoices for potongan with params:', params);
+        console.log('📤 Fetching invoices for potongan:', params);
 
         const response = await apiClient.get(endpoint, { params });
 
-        console.log('Raw response:', response.data); // Debug log
+        console.log('📥 Raw response:', response.data);
 
-        // ✅ PERBAIKAN: Handle berbagai struktur response
-        if (response.data) {
-            // Cek apakah ada data array
-            if (response.data.data && Array.isArray(response.data.data)) {
-                invoiceList.value = response.data.data;
-                invoiceTotal.value = response.data.meta?.total || response.data.total || invoiceList.value.length;
-            }
-            // Fallback: jika response.data langsung array
-            else if (Array.isArray(response.data)) {
-                invoiceList.value = response.data;
-                invoiceTotal.value = response.data.length;
-            }
-            // Fallback: empty state
-            else {
-                console.warn('Unexpected response structure:', response.data);
-                invoiceList.value = [];
-                invoiceTotal.value = 0;
-            }
+        // Handle response structure
+        let responseData = response.data;
 
-            console.log('✅ Invoices available for potongan:', {
+        // Check if it's a paginated response
+        if (responseData.data && Array.isArray(responseData.data)) {
+            invoiceList.value = responseData.data;
+            invoiceTotal.value = responseData.total || responseData.data.length;
+
+            console.log('✅ Paginated response:', {
                 count: invoiceList.value.length,
                 total: invoiceTotal.value,
-                invoices: invoiceList.value.map((inv) => ({
-                    no: inv.no_invoice,
-                    total_paid: calculatePaidAmount(inv),
-                    remaining: calculateRemainingAmount(inv),
-                    has_payments: inv.pembayaran?.length || 0
-                }))
+                current_page: responseData.current_page,
+                per_page: responseData.per_page
             });
-        } else {
+        }
+        // Check if it's a direct array
+        else if (Array.isArray(responseData)) {
+            invoiceList.value = responseData;
+            invoiceTotal.value = responseData.length;
+
+            console.log('✅ Direct array response:', {
+                count: invoiceList.value.length
+            });
+        }
+        // Fallback: empty state
+        else {
+            console.warn('⚠️ Unexpected response structure:', responseData);
             invoiceList.value = [];
             invoiceTotal.value = 0;
         }
     } catch (error) {
-        console.error('Error fetching invoices:', error);
-        console.error('Error response:', error.response?.data); // Debug log
+        console.error('❌ Error fetching invoices:', error);
+        console.error('Error details:', {
+            message: error.message,
+            response: error.response?.data,
+            status: error.response?.status
+        });
 
         invoiceList.value = [];
         invoiceTotal.value = 0;

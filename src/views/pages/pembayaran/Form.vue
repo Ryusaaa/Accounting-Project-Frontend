@@ -186,11 +186,10 @@
                 :rowClass="getInvoiceRowClass"
                 @rowSelect="onInvoiceRowSelect"
                 tableStyle="min-width: 900px;"
-                headerStyle="white-space: nowrap;"
             >
                 <Column field="no" header="No." style="width: 60px; white-space: nowrap">
                     <template #body="slotProps">
-                        {{ slotProps.index + 1 + invoicePage * 5 }}
+                        {{ slotProps.index + 1 + invoicePage * invoiceRowsPerPage }}
                     </template>
                 </Column>
 
@@ -202,13 +201,13 @@
 
                 <Column field="client_name" header="Client" :sortable="true" style="white-space: nowrap">
                     <template #body="slotProps">
-                        {{ slotProps.data.client_name || '-' }}
+                        {{ slotProps.data.client_name || slotProps.data.client?.name || '-' }}
                     </template>
                 </Column>
 
-                <Column field="tanggal_invoice" header="Tanggal" :sortable="true" style="width: 120px; white-space: nowrap">
+                <Column field="tanggal_terbit" header="Tanggal" :sortable="true" style="width: 120px; white-space: nowrap">
                     <template #body="slotProps">
-                        {{ formatDate(slotProps.data.tanggal_invoice || slotProps.data.tanggal_terbit) }}
+                        {{ formatDate(slotProps.data.tanggal_terbit) }}
                     </template>
                 </Column>
 
@@ -218,45 +217,21 @@
                     </template>
                 </Column>
 
-                <!-- <Column field="termin" header="Termin" :sortable="true" style="width: 100px; white-space: nowrap">
-                    <template #body="slotProps">
-                        {{ typeof slotProps.data.termin === 'string' ? JSON.parse(slotProps.data.termin).nama_termin : slotProps.data.termin?.nama_termin || '-' }}
-                    </template>
-                </Column> -->
-
                 <Column field="total_paid" header="Sudah Dibayar" style="width: 120px; white-space: nowrap">
                     <template #body="slotProps">
-                        <div>
-                            {{
-                                formatCurrency(
-                                    slotProps.data.total_paid || (slotProps.data.pembayaran || []).filter((p) => p.invoice_id === slotProps.data.id && p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_pembayaran) || 0), 0)
-                                )
-                            }}
-                        </div>
+                        {{ formatCurrency(slotProps.data.total_paid || 0) }}
                     </template>
                 </Column>
 
                 <Column field="remaining_payment" header="Sisa Pembayaran" style="width: 120px; white-space: nowrap">
                     <template #body="slotProps">
-                        <div>
-                            {{
-                                formatCurrency(
-                                    slotProps.data.remaining_payment ||
-                                        (slotProps.data.grand_total || 0) -
-                                            (slotProps.data.pembayaran || []).filter((p) => p.invoice_id === slotProps.data.id && p.status === 'validated').reduce((sum, p) => sum + (Number(p.jumlah_pembayaran) || 0), 0)
-                                )
-                            }}
-                        </div>
+                        {{ formatCurrency(slotProps.data.remaining_payment || 0) }}
                     </template>
                 </Column>
 
                 <Column field="status" header="Status" style="width: 100px; white-space: nowrap">
                     <template #body="slotProps">
-                        <Tag
-                            :value="getStatusLabel(slotProps.data.status)"
-                            :severity="getStatusSeverity(slotProps.data.status)"
-                            :style="slotProps.data.status === 'unpaid' ? 'background-color: #fff1a1 ; color: #c2b151; border-color: #eab308;' : ''"
-                        />
+                        <Tag :value="getStatusLabel(slotProps.data.status)" :severity="getStatusSeverity(slotProps.data.status)" />
                     </template>
                 </Column>
             </DataTable>
@@ -542,7 +517,6 @@ const removePreview = () => {
     formData.value.bukti_pembayaran = null;
 };
 
-// === Modal Invoice Functions ===
 const onInvoiceRowsPerPageChange = () => {
     invoicePage.value = 0; // Reset to first page
     fetchInvoiceList(0, invoiceSearch.value);
@@ -557,38 +531,60 @@ const fetchInvoiceList = async (page = 0, search = '') => {
             page: page + 1,
             per_page: invoiceRowsPerPage.value,
             sort: sortField.value,
-            order: sortOrder.value === 1 ? 'asc' : 'desc',
-            with: ['pembayaran', 'pajakPotongan']
+            order: sortOrder.value === 1 ? 'asc' : 'desc'
         };
 
-        console.log('Fetching invoices for payment with params:', params);
+        console.log('📤 Fetching invoices for payment:', params);
 
         const response = await apiClient.get(endpoint, { params });
 
-        if (response.data && response.data.data) {
-            invoiceList.value = response.data.data;
-            invoiceTotal.value = response.data.meta?.total || response.data.total || invoiceList.value.length;
-            
-            console.log('✅ Invoices available for payment:', {
+        console.log('📥 Raw response:', response.data);
+
+        // Handle response structure
+        let responseData = response.data;
+
+        // Check if it's a paginated response
+        if (responseData.data && Array.isArray(responseData.data)) {
+            invoiceList.value = responseData.data;
+            invoiceTotal.value = responseData.total || responseData.data.length;
+
+            console.log('✅ Paginated response:', {
                 count: invoiceList.value.length,
-                invoices: invoiceList.value.map(inv => ({
-                    no: inv.no_invoice,
-                    remaining: inv.remaining_payment
-                }))
+                total: invoiceTotal.value,
+                current_page: responseData.current_page,
+                per_page: responseData.per_page
             });
-        } else {
-            console.error('Unexpected response structure:', response);
+        }
+        // Check if it's a direct array
+        else if (Array.isArray(responseData)) {
+            invoiceList.value = responseData;
+            invoiceTotal.value = responseData.length;
+
+            console.log('✅ Direct array response:', {
+                count: invoiceList.value.length
+            });
+        }
+        // Fallback: empty state
+        else {
+            console.warn('⚠️ Unexpected response structure:', responseData);
             invoiceList.value = [];
             invoiceTotal.value = 0;
         }
     } catch (error) {
-        console.error('Error fetching invoices:', error);
+        console.error('❌ Error fetching invoices:', error);
+        console.error('Error details:', {
+            message: error.message,
+            response: error.response?.data,
+            status: error.response?.status
+        });
+
         invoiceList.value = [];
         invoiceTotal.value = 0;
+
         toast.add({
             severity: 'error',
             summary: 'Error',
-            detail: 'Gagal memuat daftar invoice',
+            detail: error.response?.data?.message || 'Gagal memuat daftar invoice',
             life: 3000
         });
     } finally {
