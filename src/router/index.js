@@ -564,6 +564,50 @@ const routes = [
                         meta: { permission: 'pajak-keluaran.detail' }
                     }
                 ]
+            },
+
+            {
+                path: '/jenis-arsip',
+                name: 'jenis-arsip_list',
+                component: () => import('@/views/pages/jenis-arsip/List.vue'),
+                meta: { requiresAuth: true }
+            },
+            {
+                path: '/jenis-arsip/create',
+                name: 'jenis-arsip_add',
+                component: () => import('@/views/pages/jenis-arsip/Form.vue'),
+                meta: { requiresAuth: true }
+            },
+            {
+                path: '/jenis-arsip/:id/edit',
+                name: 'jenis-arsip_edit',
+                component: () => import('@/views/pages/jenis-arsip/Form.vue'),
+                meta: { requiresAuth: true }
+            },
+
+            {
+                path: '/manajemen-dokumen',
+                name: 'manajemen-dokumen_list',
+                component: () => import('@/views/pages/manajemen-dokumen/List.vue'),
+                meta: { requiresAuth: true }
+            },
+            {
+                path: '/manajemen-dokumen/create',
+                name: 'manajemen-dokumen_add',
+                component: () => import('@/views/pages/manajemen-dokumen/Form.vue'),
+                meta: { requiresAuth: true }
+            },
+            {
+                path: '/manajemen-dokumen/:id/edit',
+                name: 'manajemen-dokumen_edit',
+                component: () => import('@/views/pages/manajemen-dokumen/Form.vue'),
+                meta: { requiresAuth: true }
+            },
+            {
+                path: '/manajemen-dokumen/:id',
+                name: 'manajemen-dokumen_detail',
+                component: () => import('@/views/pages/manajemen-dokumen/Detail.vue'),
+                meta: { requiresAuth: true }
             }
         ],
         meta: { requiresAuth: true }

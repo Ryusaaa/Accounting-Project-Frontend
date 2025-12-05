@@ -57,6 +57,13 @@
                                 {{ data.tujuan_pengadaan || data.keterangan_tujuan || data.tujuan || '-' }}
                             </div>
                         </div>
+
+                        <div class="space-y-2">
+                            <label class="text-sm font-medium text-gray-600 dark:text-gray-300">Tanggal Proses Pembayaran</label>
+                            <div class="text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-800 p-3 rounded-md border border-gray-200 dark:border-gray-700">
+                                {{ formatDate(data.validation_date || data.tanggal_validasi) }}
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -81,7 +88,7 @@
                                     <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 80px">Bukti</th>
                                     <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 120px">Total Biaya</th>
                                     <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 120px">Status</th>
-                                    <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 200px">Aksi Validasi</th>
+                                    <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 200px">Aksi Pembayaran</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
@@ -333,7 +340,7 @@
                         <strong class="text-primary">{{ getActionLabel(itemActionToConfirm) }}</strong>
                         item berikut:
                     </p>
-                    
+
                     <p class="font-bold text-lg mb-2">
                         {{ selectedItem?.jenis || selectedItem?.nama_biaya || selectedItem?.jenis_deskripsi || '-' }}
                     </p>
@@ -341,12 +348,12 @@
                         Total: <strong>{{ formatCurrency(selectedItem?.total_biaya || selectedItem?.total || 0) }}</strong>
                     </p>
                     <div class="space-y-2">
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300"> Tanggal Validasi <span class="text-red-500">*</span> </label>
-                        <Calendar v-model="validationDate" dateFormat="dd/mm/yy" showIcon :showButtonBar="true" class="w-full" placeholder="Pilih tanggal validasi" />
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300"> Tanggal Proses Pembayaran <span class="text-red-500">*</span> </label>
+                        <Calendar v-model="validationDate" dateFormat="dd/mm/yy" showIcon :showButtonBar="true" class="w-full" placeholder="Pilih tanggal proses pembayaran" />
                     </div>
                     <small class="text-gray-500 dark:text-gray-400">
                         <i class="pi pi-info-circle mr-1"></i>
-                        Tindakan ini akan memvalidasi item dan tidak dapat dibatalkan.
+                        Tindakan ini akan memproses pembayaran item dan tidak dapat dibatalkan.
                     </small>
                 </div>
             </div>
@@ -966,6 +973,7 @@ const submitTransfer = async () => {
     }
 
     processingTransfer.value = true;
+
     try {
         // Step 1: Transfer di system-diantara
         const formData = new FormData();
@@ -976,6 +984,7 @@ const submitTransfer = async () => {
         });
 
         const transferResponse = await PenggantianService.transferDetailWithFile(data.value.id, formData);
+
         console.log('Transfer response:', transferResponse);
 
         if (transferResponse?.data?.status !== 200 && transferResponse?.status !== 200) {
@@ -990,6 +999,8 @@ const submitTransfer = async () => {
             transfer_nominal: transferForm.value.nominal,
             transfer_coa_id: transferForm.value.transfer_coa_id // ✅ TAMBAHKAN
         };
+
+        const baseUrl = import.meta.env.VITE_API_BASE_URL;
 
         const journalResponse = await axios.post(`${baseUrl}/penggantian-journal/transfer`, journalPayload, {
             headers: {

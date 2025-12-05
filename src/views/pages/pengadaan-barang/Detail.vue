@@ -49,6 +49,12 @@
                                 {{ data.keterangan_tujuan || '-' }} <br /><small class="text-gray-500 dark:text-gray-400">Sifat: {{ data.sifat_pengadaan || '-' }}</small>
                             </div>
                         </div>
+                        <div class="space-y-2">
+                            <label class="text-sm font-medium text-gray-600 dark:text-gray-300">Tanggal Proses Pembayaran</label>
+                            <div class="text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-800 p-3 rounded-md border border-gray-200 dark:border-gray-700">
+                                {{ formatDate(data.validation_date || data.tanggal_validasi) }}
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -69,7 +75,7 @@
                             <div class="col-span-1 text-center">Satuan</div>
                             <div class="col-span-1 text-right">Total Biaya</div>
                             <div class="col-span-1 text-center">Status</div>
-                            <div class="col-span-2 text-center">Aksi Validasi</div>
+                            <div class="col-span-2 text-center">Aksi Pembayaran</div>
                         </div>
 
                         <div class="divide-y divide-gray-100 dark:divide-gray-700">
@@ -280,11 +286,9 @@
                     </div>
                 </div>
 
-                <div class="space-y-2">
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300"> Tanggal Validasi <span class="text-red-500">*</span> </label>
-                    <Calendar v-model="validationDate" dateFormat="dd/mm/yy" showIcon :showButtonBar="true" class="w-full" placeholder="Pilih tanggal validasi" />
-                    <small class="text-gray-500 dark:text-gray-400"> Pilih tanggal untuk proses validasi item ini </small>
-                </div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300"> Tanggal Proses Pembayaran <span class="text-red-500">*</span> </label>
+                <Calendar v-model="validationDate" dateFormat="dd/mm/yy" showIcon :showButtonBar="true" class="w-full" placeholder="Pilih tanggal proses pembayaran" />
+                <small class="text-gray-500 dark:text-gray-400"> Pilih tanggal untuk proses pembayaran item ini </small>
             </div>
             <template #footer>
                 <Button label="Batal" icon="pi pi-times" text @click="closeItemConfirmDialog" severity="secondary" />
@@ -878,9 +882,9 @@ const submitTransfer = async () => {
     processingTransfer.value = true;
 
     try {
-        // Step 1: Transfer di system-diantara (localhost:8001)
+        // Step 1: Transfer di system-diantara
         const formData = new FormData();
-        formData.append('detail_id', selectedItem.value.raw.id);
+        formData.append('detail_id', selectedItem.value.raw?.id || selectedItem.value.id);
         formData.append('nominal_transfer', transferForm.value.nominal);
 
         transferForm.value.bukti_transfer.forEach((file, index) => {
@@ -888,20 +892,23 @@ const submitTransfer = async () => {
         });
 
         const transferResponse = await PengadaanService.transferDetailWithFile(data.value.id, formData);
+        // Atau: const transferResponse = await PenggantianService.transferDetailWithFile(data.value.id, formData);
 
         if (transferResponse?.data?.status !== 200 && transferResponse?.status !== 200) {
             throw new Error('Transfer gagal');
         }
 
-        // Step 2: Generate transfer journal di accounting-diantara-back (localhost:8000)
-        // ✅ UPDATED: Sertakan transfer_coa_id
+        // Step 2: Generate journal - ✅ URL sudah menggunakan env variable di service
         const journalPayload = {
-            pengadaan_id: data.value.id,
-            detail_id: selectedItem.value.raw.id,
+            detail_id: selectedItem.value.raw?.id || selectedItem.value.id,
             transfer_nominal: transferForm.value.nominal,
-            transfer_coa_id: transferForm.value.transfer_coa_id // ✅ User-selected COA
+            transfer_coa_id: transferForm.value.transfer_coa_id
         };
 
+        // ✅ Gunakan baseUrl dari environment variable
+        const baseUrl = import.meta.env.VITE_API_BASE_URL;
+
+        // Untuk Pengadaan Barang:
         const journalResponse = await axios.post(`${baseUrl}/pengadaan-barang/${data.value.id}/detail/generate-transfer-journal`, journalPayload, {
             headers: {
                 'Content-Type': 'application/json',
@@ -922,14 +929,12 @@ const submitTransfer = async () => {
         } else {
             throw new Error('Gagal membuat journal transfer');
         }
-    } catch (err) {
-        console.error('Transfer error:', err);
-        const errorMessage = err.response?.data?.message || err.response?.data?.error || err.message || 'Gagal mentransfer item';
-
+    } catch (error) {
+        console.error('Transfer error:', error);
         toast.add({
             severity: 'error',
             summary: 'Error',
-            detail: errorMessage,
+            detail: error.response?.data?.message || error.message || 'Terjadi kesalahan saat transfer',
             life: 5000
         });
     } finally {

@@ -152,7 +152,8 @@ export const PenggantianService = {
 
         try {
             const plain = axios.create();
-            const url = `http://localhost:8001/admin/public/api/v1/penggantian/${penggantianId}/detail/transfer-with-file`;
+            // ✅ FIX: Gunakan environment variable
+            const url = `${PREFIX}/penggantian/${penggantianId}/detail/transfer-with-file`;
             return await plain.post(url, formData, {
                 headers,
                 withCredentials: true
@@ -160,7 +161,8 @@ export const PenggantianService = {
         } catch (error) {
             if (error.response?.status === 419) {
                 const plain = axios.create();
-                const url = `http://localhost:8001/admin/public/api/v1/penggantian/${penggantianId}/detail/transfer-with-file`;
+                // ✅ FIX: Gunakan environment variable
+                const url = `${PREFIX}/penggantian/${penggantianId}/detail/transfer-with-file`;
                 return await plain.post(url, formData, {
                     headers: { Accept: 'application/json' },
                     withCredentials: true
@@ -173,7 +175,6 @@ export const PenggantianService = {
     async generateTransferJournal(penggantianId, payload = {}) {
         console.log('Generating transfer journal:', { penggantianId, payload });
 
-        // ✅ Send payload dengan format yang sesuai
         const journalPayload = {
             penggantian_id: penggantianId,
             detail_id: payload.detail_id,
@@ -181,7 +182,9 @@ export const PenggantianService = {
             transfer_coa_id: payload.transfer_coa_id
         };
 
-        return await axios.post(`${import.meta.env.VITE_API_URL}/penggantian-journal/transfer`, journalPayload, {
+        // ✅ FIX: Gunakan environment variable untuk accounting API
+        const accountingUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
+        return await axios.post(`${accountingUrl}/penggantian-journal/transfer`, journalPayload, {
             headers: {
                 'Content-Type': 'application/json',
                 Accept: 'application/json'

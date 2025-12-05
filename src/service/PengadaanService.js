@@ -278,8 +278,8 @@ export const PengadaanService = {
 
         try {
             const plain = axios.create();
-            // Gunakan localhost:8001/admin/public/api/v1 untuk endpoint transfer
-            const url = `http://localhost:8001/admin/public/api/v1/pengadaan-barang/${pengadaanId}/detail/transfer-with-file`;
+            // ✅ FIX: Gunakan environment variable
+            const url = `${PREFIX}/pengadaan-barang/${pengadaanId}/detail/transfer-with-file`;
             return await plain.post(url, formData, {
                 headers,
                 withCredentials: true
@@ -287,7 +287,8 @@ export const PengadaanService = {
         } catch (error) {
             if (error.response?.status === 419) {
                 const plain = axios.create();
-                const url = `http://localhost:8001/admin/public/api/v1/pengadaan-barang/${pengadaanId}/detail/transfer-with-file`;
+                // ✅ FIX: Gunakan environment variable
+                const url = `${PREFIX}/pengadaan-barang/${pengadaanId}/detail/transfer-with-file`;
                 return await plain.post(url, formData, {
                     headers,
                     withCredentials: true
@@ -300,7 +301,6 @@ export const PengadaanService = {
     async generateTransferJournal(pengadaanId, payload = {}) {
         console.log('Generating transfer journal:', { pengadaanId, payload });
 
-        // ✅ NEW FORMAT: Send directly to PengadaanBarangJournalController
         const journalPayload = {
             pengadaan_id: pengadaanId,
             detail_id: payload.detail_id,
@@ -310,7 +310,9 @@ export const PengadaanService = {
 
         console.log('Transfer journal payload:', journalPayload);
 
-        return await axios.post(`${import.meta.env.VITE_API_URL}/pengadaan-barang-journal/transfer`, journalPayload, {
+        // ✅ FIX: Gunakan environment variable untuk accounting API
+        const accountingUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
+        return await axios.post(`${accountingUrl}/pengadaan-barang/${pengadaanId}/detail/generate-transfer-journal`, journalPayload, {
             headers: {
                 'Content-Type': 'application/json',
                 Accept: 'application/json'
