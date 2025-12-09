@@ -3,83 +3,83 @@ import apiClient from '@/axios';
 import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
 import { useToast } from 'primevue/usetoast';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import MonthRangePicker from './MonthRangePicker.vue';
 
 const dateRange = ref(null);
 const cashInData = ref([]);
 const cashOutData = ref([]);
+const totalCashInAllWeeks = ref(0);
+const totalCashOutAllWeeks = ref(0);
 const breakdownData = ref([]);
 const loading = ref(false);
 const toast = useToast();
 const searchVisible = ref(false);
 const monthFilter = ref(null);
 const saldoBankData = ref([]);
-const showBankConfigDialog = ref(false);
-const isBankConfigured = ref(false);
-const bankConfigAccounts = ref([
-    { account_id: null, order: 1 },
-    { account_id: null, order: 2 },
-    { account_id: null, order: 3 },
-    { account_id: null, order: 4 },
-    { account_id: null, order: 5 }
-]);
 const savingConfig = ref(false);
+const showCoaModalForBank = ref(false);
+const selectedBankIndex = ref(null);
+const selectedCoaModal = ref(null);
 const coaList = ref([]);
+const coaTotal = ref(0);
+const coaLoading = ref(false);
+const coaSearch = ref('');
+const coaPage = ref(0);
+const coaRowsPerPage = ref(5);
+
 const weekLockStatus = ref({});
+const isBankConfigured = ref(false);
+const showBankConfigDialog = ref(false);
+const bankConfigAccounts = ref([{ account_id: null }, { account_id: null }, { account_id: null }, { account_id: null }, { account_id: null }]);
 
 const loadCOAList = async () => {
-    try {
-        const response = await apiClient.get('/config-jurnal-moduls/accounts/list');
-        if (response.data.success) {
-            coaList.value = response.data.data.filter((coa) => coa.code.startsWith('1-1') || coa.code.startsWith('11') || coa.code.startsWith('1.1'));
-        }
-    } catch (error) {
-        console.error('Error loading COA list:', error);
-        toast.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: 'Gagal memuat data COA',
-            life: 3000
-        });
-    }
+    await fetchCoaListForBank();
 };
 
 const checkBankConfig = async () => {
     try {
         const response = await apiClient.get('/laporan/mingguan/saldo-bank/config');
-        isBankConfigured.value = response.data.is_configured;
+
+        console.log('🔍 Bank config check:', response.data);
+
+        if (response?.data?.success && response.data.data && response.data.data.length === 5) {
+            isBankConfigured.value = true;
+            bankConfigAccounts.value = response.data.data.map((acc, index) => ({
+                account_id: acc.account_id,
+                account_code: acc.account?.code || acc.account_code,
+                account_name: acc.account?.name || acc.account_name,
+                order: index + 1
+            }));
+        } else {
+            isBankConfigured.value = false;
+            // ✅ Reset ke 5 slot kosong
+            bankConfigAccounts.value = [{ account_id: null }, { account_id: null }, { account_id: null }, { account_id: null }, { account_id: null }];
+        }
     } catch (error) {
-        console.error('Error checking bank config:', error);
+        console.error('❌ Error checking bank config:', error);
+        isBankConfigured.value = false;
+        bankConfigAccounts.value = [{ account_id: null }, { account_id: null }, { account_id: null }, { account_id: null }, { account_id: null }];
     }
 };
 
-const getCoaDisplay = (id) => {
-    const coa = coaList.value.find((c) => c.id === id);
-    return coa ? `${coa.code} - ${coa.name}` : '';
-};
-
 const saveBankConfig = async () => {
-    // Validate all accounts selected
-    const hasEmpty = bankConfigAccounts.value.some((acc) => !acc.account_id);
-    if (hasEmpty) {
+    if (!dateRange.value || dateRange.value.length !== 2) {
         toast.add({
             severity: 'warn',
             summary: 'Validasi',
-            detail: 'Semua 5 akun bank harus dipilih',
+            detail: 'Silakan pilih periode terlebih dahulu',
             life: 3000
         });
         return;
     }
 
-    // Check duplicates
-    const accountIds = bankConfigAccounts.value.map((acc) => acc.account_id);
-    const hasDuplicate = accountIds.length !== new Set(accountIds).size;
-    if (hasDuplicate) {
+    const accountsWithoutId = bankConfigAccounts.value.some((acc) => !acc.account_id);
+    if (accountsWithoutId) {
         toast.add({
             severity: 'warn',
             summary: 'Validasi',
-            detail: 'Tidak boleh ada akun bank yang sama',
+            detail: 'Semua akun bank harus dipilih',
             life: 3000
         });
         return;
@@ -88,9 +88,18 @@ const saveBankConfig = async () => {
     savingConfig.value = true;
 
     try {
-        await apiClient.post('/laporan/mingguan/saldo-bank/config', {
-            accounts: bankConfigAccounts.value
-        });
+        // ✅ Kirim hanya account_id, order akan auto-generate di backend
+        const payload = {
+            accounts: bankConfigAccounts.value.map((acc) => ({
+                account_id: acc.account_id
+            }))
+        };
+
+        console.log('📤 Sending payload:', payload);
+
+        const response = await apiClient.post('/laporan/mingguan/saldo-bank/config', payload);
+
+        console.log('✅ Response:', response.data);
 
         toast.add({
             severity: 'success',
@@ -101,13 +110,17 @@ const saveBankConfig = async () => {
 
         showBankConfigDialog.value = false;
         isBankConfigured.value = true;
-        getData(); // Reload data
+
+        // ✅ Reload data untuk mendapatkan konfigurasi terbaru
+        await getData();
     } catch (error) {
-        console.error('Error saving bank config:', error);
+        console.error('❌ Error saving bank config:', error);
+        console.error('Response:', error.response?.data);
+
         toast.add({
             severity: 'error',
             summary: 'Error',
-            detail: error.response?.data?.message || 'Gagal menyimpan konfigurasi',
+            detail: error.response?.data?.message || 'Gagal menyimpan konfigurasi akun bank',
             life: 3000
         });
     } finally {
@@ -115,13 +128,88 @@ const saveBankConfig = async () => {
     }
 };
 
+const onCoaPage = (event) => {
+    coaPage.value = event.page;
+    fetchCoaListForBank(coaPage.value, coaSearch.value);
+};
+
+const onCoaRowsPerPageChange = () => {
+    coaPage.value = 0;
+    fetchCoaListForBank(coaPage.value, coaSearch.value);
+};
+
+const onCoaRowSelect = (event) => {
+    selectedCoaModal.value = event.data;
+};
+
+const openCoaModalForBank = (index) => {
+    selectedBankIndex.value = index;
+    selectedCoaModal.value = null;
+    showCoaModalForBank.value = true;
+    fetchCoaListForBank();
+};
+
+const fetchCoaListForBank = async (page = 0, search = '') => {
+    coaLoading.value = true;
+    try {
+        const params = {
+            search,
+            page: page + 1,
+            rows: coaRowsPerPage.value,
+            active: true,
+            // ✅ Filter hanya akun kas/bank
+            code_prefix: '1-1' // atau sesuai chart of account Anda
+        };
+
+        const response = await apiClient.get('/accounts', { params });
+        coaList.value = response.data.data || [];
+        coaTotal.value = response.data.total || 0;
+    } catch (error) {
+        console.error('Error fetching COA:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Gagal memuat daftar COA',
+            life: 3000
+        });
+    } finally {
+        coaLoading.value = false;
+    }
+};
+
+const confirmCoaForBank = () => {
+    if (selectedCoaModal.value && selectedBankIndex.value !== null) {
+        bankConfigAccounts.value[selectedBankIndex.value].account_id = selectedCoaModal.value.id;
+        closeCoaModalForBank();
+    }
+};
+
+const closeCoaModalForBank = () => {
+    showCoaModalForBank.value = false;
+    selectedCoaModal.value = null;
+    selectedBankIndex.value = null;
+};
+
+const getBankAccountName = (accountId) => {
+    const coa = coaList.value.find((c) => c.id === accountId);
+    return coa ? `${coa.code} - ${coa.name}` : '';
+};
+
+// Watch search
+watch(coaSearch, (val) => {
+    coaPage.value = 0;
+    fetchCoaListForBank(coaPage.value, val);
+});
+
 const onCellEditComplete = async (event) => {
     const { data, newValue, field } = event;
 
-    if (data.isTotal) return; // Cannot edit total row
+    if (data.isTotal) return;
 
-    // Validate
-    if (newValue < 0) {
+    // ✅ Convert to number and validate
+    const numericValue = typeof newValue === 'number' ? newValue : parseInt(newValue) || 0;
+
+    if (numericValue < 0) {
         toast.add({
             severity: 'warn',
             summary: 'Validasi',
@@ -131,35 +219,53 @@ const onCellEditComplete = async (event) => {
         return;
     }
 
-    // Extract week number from field (week1, week2, etc.)
     const weekNumber = parseInt(field.replace('week', ''));
-
-    // Update local data
-    data[field] = newValue;
-
-    // Recalculate total
+    data[field] = numericValue;
     recalculateSaldoBankTotal();
 
-    await saveSaldoBank(data.account_id, weekNumber, newValue);
+    // ✅ Ambil ID yang sesuai dengan week
+    const rekapSaldoBankId = data[`week${weekNumber}_id`];
+
+    if (!rekapSaldoBankId) {
+        console.error('❌ Rekap Saldo Bank ID not found for week:', weekNumber);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'ID saldo bank tidak ditemukan. Silakan refresh halaman.',
+            life: 3000
+        });
+        return;
+    }
+
+    await saveSaldoBank(rekapSaldoBankId, weekNumber, numericValue);
 };
 
-const saveSaldoBank = async (accountId, weekNumber, saldo) => {
-    if (!dateRange.value || dateRange.value.length !== 2) return;
+const saveSaldoBank = async (rekapSaldoBankId, weekNumber, saldo) => {
+    if (!dateRange.value || dateRange.value.length !== 2) {
+        console.error('❌ No date range selected');
+        return;
+    }
 
     const startDate = new Date(dateRange.value[0]);
 
+    const payload = {
+        year: startDate.getFullYear(),
+        month: startDate.getMonth() + 1,
+        week: weekNumber,
+        accounts: [
+            {
+                id: rekapSaldoBankId, // ✅ Langsung pakai rekap_saldo_bank.id
+                saldo: saldo
+            }
+        ]
+    };
+
+    console.log('💾 Saving saldo:', payload);
+
     try {
-        await apiClient.post('/laporan/mingguan/saldo-bank/input', {
-            year: startDate.getFullYear(),
-            month: startDate.getMonth() + 1,
-            week: weekNumber,
-            accounts: [
-                {
-                    id: accountId,
-                    saldo: saldo
-                }
-            ]
-        });
+        const response = await apiClient.post('/laporan/mingguan/saldo-bank/input', payload);
+
+        console.log('✅ Save response:', response.data);
 
         toast.add({
             severity: 'success',
@@ -168,7 +274,9 @@ const saveSaldoBank = async (accountId, weekNumber, saldo) => {
             life: 2000
         });
     } catch (error) {
-        console.error('Error saving saldo:', error);
+        console.error('❌ Error saving saldo:', error);
+        console.error('Error response:', error.response?.data);
+
         toast.add({
             severity: 'error',
             summary: 'Error',
@@ -184,7 +292,13 @@ const recalculateSaldoBankTotal = () => {
 
     for (let i = 1; i <= 5; i++) {
         const weekField = `week${i}`;
-        totalRow[weekField] = saldoBankData.value.filter((row) => !row.isTotal).reduce((sum, row) => sum + (row[weekField] || 0), 0);
+        totalRow[weekField] = saldoBankData.value
+            .filter((row) => !row.isTotal)
+            .reduce((sum, row) => {
+                const value = row[weekField];
+                const numValue = typeof value === 'number' ? value : parseInt(value) || 0;
+                return sum + numValue;
+            }, 0);
     }
 };
 
@@ -209,7 +323,7 @@ const lockWeek = async (weekNumber) => {
             life: 3000
         });
 
-        getData(); // Reload data
+        getData();
     } catch (error) {
         console.error('Error locking week:', error);
         toast.add({
@@ -228,7 +342,6 @@ const canEditWeek = (weekNumber) => {
 
 const canLockWeek = (weekNumber) => {
     if (weekNumber === 1) return true;
-
     return weekLockStatus.value[weekNumber - 1] === true;
 };
 
@@ -236,7 +349,6 @@ const isWeekLocked = (weekNumber) => {
     return weekLockStatus.value[weekNumber] === true;
 };
 
-// Columns for weeks (1-5)
 const weekColumns = computed(() => {
     const weeks = [];
 
@@ -281,7 +393,6 @@ const weekColumns = computed(() => {
         weekNumber++;
     }
 
-    // Fill remaining weeks if less than 5
     while (weekNumber <= maxWeeks) {
         weeks.push({
             field: `week${weekNumber}`,
@@ -326,50 +437,72 @@ const getData = async () => {
         const params = buildApiParams();
         const response = await apiClient.get('/laporan/mingguan', { params });
 
+        console.log('📊 API Response:', response.data);
+
         if (response?.data?.data) {
             cashInData.value = response.data.data.cash_in || [];
             cashOutData.value = response.data.data.cash_out || [];
             breakdownData.value = response.data.data.breakdown || [];
+            totalCashInAllWeeks.value = response.data.data.total_cash_in_all_weeks || 0;
+            totalCashOutAllWeeks.value = response.data.data.total_cash_out_all_weeks || 0;
+
+            console.log('✅ Transformed Data:', {
+                cashIn: cashInData.value.length,
+                cashOut: cashOutData.value.length,
+                breakdown: breakdownData.value.length
+            });
 
             // Process saldo bank data
             const weeklyReports = response.data.data.weekly_reports || [];
             const saldoBankRows = [];
 
-            // Get unique accounts from all weeks
-            const allAccounts = new Set();
+            const allAccounts = new Map();
             weeklyReports.forEach((report) => {
                 if (report.saldo_bank?.accounts) {
                     report.saldo_bank.accounts.forEach((acc) => {
-                        allAccounts.add(acc.account_code + '|' + acc.account_name);
+                        const key = acc.account_id;
+                        if (!allAccounts.has(key)) {
+                            allAccounts.set(key, {
+                                account_id: acc.account_id,
+                                account_code: acc.account_code,
+                                account_name: acc.account_name
+                            });
+                        }
                     });
                 }
             });
 
-            // Create row for each account
-            allAccounts.forEach((accountKey) => {
-                const [code, name] = accountKey.split('|');
+            // ✅ Buat row untuk setiap akun dengan menyimpan ID untuk setiap week
+            allAccounts.forEach((accountInfo) => {
                 const row = {
-                    description: `${code} - ${name}`,
-                    account_code: code,
+                    description: `${accountInfo.account_code} - ${accountInfo.account_name}`,
+                    account_code: accountInfo.account_code,
+                    account_id: accountInfo.account_id,
                     week1: 0,
                     week2: 0,
                     week3: 0,
                     week4: 0,
-                    week5: 0
+                    week5: 0,
+                    // ✅ Simpan rekap_saldo_bank.id untuk setiap week
+                    week1_id: null,
+                    week2_id: null,
+                    week3_id: null,
+                    week4_id: null,
+                    week5_id: null
                 };
 
                 weeklyReports.forEach((report, index) => {
-                    const account = report.saldo_bank?.accounts?.find((a) => a.account_code === code);
+                    const account = report.saldo_bank?.accounts?.find((a) => a.account_id === accountInfo.account_id);
                     if (account) {
                         row[`week${index + 1}`] = account.saldo || 0;
-                        row.account_id = account.account_id; // Store for editing
+                        row[`week${index + 1}_id`] = account.id; // ✅ Simpan rekap_saldo_bank.id
                     }
                 });
 
                 saldoBankRows.push(row);
             });
 
-            // Add total row
+            // Total row tetap sama
             saldoBankRows.push({
                 description: 'TOTAL SALDO BANK',
                 week1: weeklyReports[0]?.saldo_bank?.total || 0,
@@ -381,8 +514,6 @@ const getData = async () => {
             });
 
             saldoBankData.value = saldoBankRows;
-
-            // Update week lock status
             weeklyReports.forEach((report, index) => {
                 if (report.saldo_bank?.accounts && report.saldo_bank.accounts.length > 0) {
                     const isLocked = report.saldo_bank.accounts[0].is_locked;
@@ -390,7 +521,6 @@ const getData = async () => {
                 }
             });
 
-            // Update week columns with Friday dates
             weekColumns.value.forEach((week, index) => {
                 if (weeklyReports[index]?.saldo_bank?.tanggal_jumat) {
                     week.tanggalJumat = weeklyReports[index].saldo_bank.tanggal_jumat;
@@ -399,7 +529,7 @@ const getData = async () => {
             });
         }
     } catch (error) {
-        console.error('API Error:', error);
+        console.error('❌ API Error:', error);
         toast.add({
             severity: 'error',
             summary: 'Error',
@@ -442,7 +572,6 @@ const handleReset = () => {
     getData();
 };
 
-// Calculate totals
 const cashInTotal = computed(() => {
     const totals = { week1: 0, week2: 0, week3: 0, week4: 0, week5: 0 };
     cashInData.value.forEach((item) => {
@@ -544,11 +673,11 @@ onMounted(() => {
                 </DataTable>
 
                 <!-- Total Cash In -->
-                <div class="total-row bg-green-50 dark:bg-green-900 px-4 py-3 flex rounded-b-lg border-t-2 border-green-600">
-                    <div class="font-bold text-green-700 dark:text-green-300" style="min-width: 20rem">TOTAL ESTIMASI UANG MASUK</div>
-                    <div class="flex-1 flex">
-                        <div v-for="week in weekColumns" :key="week.field" class="font-bold text-green-700 dark:text-green-300 text-right" style="min-width: 10rem; padding-right: 1rem">
-                            {{ formatCurrency(cashInTotal[week.field]) }}
+                <div class="total-row bg-green-50 px-4 py-3 flex rounded-b-lg border-t-2 border-green-600">
+                    <div class="font-bold text-green-700" style="min-width: 20rem">TOTAL ESTIMASI UANG MASUK (SEMUA WEEK)</div>
+                    <div class="flex-1 flex justify-end">
+                        <div class="font-bold text-green-700 text-right text-xl">
+                            {{ formatCurrency(totalCashInAllWeeks) }}
                         </div>
                     </div>
                 </div>
@@ -594,11 +723,11 @@ onMounted(() => {
                 </DataTable>
 
                 <!-- Total Cash Out -->
-                <div class="total-row bg-red-50 dark:bg-red-900 px-4 py-3 flex rounded-b-lg border-t-2 border-red-600">
-                    <div class="font-bold text-red-700 dark:text-red-300" style="min-width: 20rem">TOTAL ESTIMASI UANG KELUAR</div>
-                    <div class="flex-1 flex">
-                        <div v-for="week in weekColumns" :key="week.field" class="font-bold text-red-700 dark:text-red-300 text-right" style="min-width: 10rem; padding-right: 1rem">
-                            {{ formatCurrency(cashOutTotal[week.field]) }}
+                <div class="total-row bg-red-50 px-4 py-3 flex rounded-b-lg border-t-2 border-red-600">
+                    <div class="font-bold text-red-700" style="min-width: 20rem">TOTAL ESTIMASI UANG KELUAR (SEMUA WEEK)</div>
+                    <div class="flex-1 flex justify-end">
+                        <div class="font-bold text-red-700 text-right text-xl">
+                            {{ formatCurrency(totalCashOutAllWeeks) }}
                         </div>
                     </div>
                 </div>
@@ -708,30 +837,21 @@ onMounted(() => {
             </div>
 
             <!-- Bank Config Dialog -->
-            <Dialog v-model:visible="showBankConfigDialog" modal header="Konfigurasi 5 Akun Bank" :style="{ width: '50rem' }">
-                <div class="mb-4 p-4 bg-yellow-50 dark:bg-yellow-900 rounded-lg">
-                    <p class="text-sm text-yellow-800 dark:text-yellow-200">
+            <Dialog v-model:visible="showBankConfigDialog" modal header="Konfigurasi 5 Akun Bank" :style="{ width: '80rem' }">
+                <div class="mb-4 p-4 bg-yellow-50 rounded-lg">
+                    <p class="text-sm text-yellow-800">
                         <i class="pi pi-exclamation-triangle mr-2"></i>
-                        <strong>Perhatian:</strong> Konfigurasi ini hanya dapat dilakukan SEKALI dan tidak dapat diubah lagi. Pastikan Anda memilih 5 akun bank yang benar.
+                        <strong>Perhatian:</strong> Konfigurasi ini hanya dapat dilakukan SEKALI.
                     </p>
                 </div>
 
                 <div class="space-y-4">
                     <div v-for="(account, index) in bankConfigAccounts" :key="index" class="field">
                         <label class="block mb-2 font-medium"> Akun Bank {{ index + 1 }} <span class="text-red-500">*</span> </label>
-                        <Dropdown v-model="account.account_id" :options="coaList" optionLabel="name" optionValue="id" placeholder="Pilih Akun Bank" filter class="w-full">
-                            <template #value="slotProps">
-                                <span v-if="slotProps.value">
-                                    {{ getCoaDisplay(slotProps.value) }}
-                                </span>
-                            </template>
-                            <template #option="slotProps">
-                                <div>
-                                    <div class="font-semibold">{{ slotProps.option.code }}</div>
-                                    <div class="text-sm text-gray-600">{{ slotProps.option.name }}</div>
-                                </div>
-                            </template>
-                        </Dropdown>
+                        <div class="flex gap-2">
+                            <InputText :value="getBankAccountName(account.account_id)" placeholder="Pilih Akun Bank" readonly class="flex-1 bg-gray-50" />
+                            <Button icon="pi pi-search" size="small" severity="success" @click="openCoaModalForBank(index)" />
+                        </div>
                     </div>
                 </div>
 
@@ -739,6 +859,41 @@ onMounted(() => {
                     <Button label="Batal" icon="pi pi-times" @click="showBankConfigDialog = false" text />
                     <Button label="Simpan Konfigurasi" icon="pi pi-check" @click="saveBankConfig" severity="success" :loading="savingConfig" />
                 </template>
+            </Dialog>
+
+            <!-- ✅ MODAL COA SELECTION (copy dari Form.vue pembayaran) -->
+            <Dialog v-model:visible="showCoaModalForBank" :style="{ width: '800px' }" header="Pilih COA Bank" :modal="true">
+                <div>
+                    <div class="flex justify-between items-center mb-4">
+                        <div class="flex items-center gap-2">
+                            <span>Show</span>
+                            <Dropdown v-model="coaRowsPerPage" :options="[5, 10, 25]" class="w-24" @change="onCoaRowsPerPageChange" />
+                            <span>entries</span>
+                        </div>
+                        <InputText v-model="coaSearch" placeholder="Search..." class="w-60" />
+                    </div>
+
+                    <DataTable
+                        :value="coaList"
+                        :paginator="true"
+                        :rows="coaRowsPerPage"
+                        :totalRecords="coaTotal"
+                        :loading="coaLoading"
+                        @page="onCoaPage"
+                        :lazy="true"
+                        selectionMode="single"
+                        v-model:selection="selectedCoaModal"
+                        @rowSelect="onCoaRowSelect"
+                    >
+                        <Column field="code" header="Kode" :sortable="true" />
+                        <Column field="name" header="Nama" :sortable="true" />
+                    </DataTable>
+
+                    <div class="flex justify-end gap-2 mt-4">
+                        <Button label="Tutup" @click="closeCoaModalForBank" severity="secondary" />
+                        <Button label="Pilih COA" @click="confirmCoaForBank" :disabled="!selectedCoaModal" />
+                    </div>
+                </div>
             </Dialog>
 
             <!-- Summary Info -->
