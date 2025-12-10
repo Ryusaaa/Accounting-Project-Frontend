@@ -58,12 +58,12 @@
                             </div>
                         </div>
 
-                        <div class="space-y-2">
+                        <!-- <div class="space-y-2">
                             <label class="text-sm font-medium text-gray-600 dark:text-gray-300">Tanggal Proses Pembayaran</label>
                             <div class="text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-800 p-3 rounded-md border border-gray-200 dark:border-gray-700">
                                 {{ formatDate(data.validation_date || data.tanggal_validasi) }}
                             </div>
-                        </div>
+                        </div> -->
                     </div>
                 </div>
 
@@ -87,6 +87,7 @@
                                     <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 120px">Tanggal Bon</th>
                                     <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 80px">Bukti</th>
                                     <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 120px">Total Biaya</th>
+                                    <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 120px">Tgl Proses Pembayaran</th>
                                     <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 120px">Status</th>
                                     <th class="px-4 py-4 text-center font-semibold text-sm tracking-wide whitespace-nowrap" style="min-width: 200px">Aksi Pembayaran</th>
                                 </tr>
@@ -127,6 +128,12 @@
                                     </td>
                                     <td class="px-4 py-4 text-center">
                                         <span class="font-bold text-green-600 dark:text-green-400">{{ formatCurrency(item.total_biaya || item.total || (item.harga_satuan || item.harga || 0) * (item.jumlah || 0)) }}</span>
+                                    </td>
+                                    <td class="px-4 py-4 text-center">
+                                        <span v-if="item.validation_date || item.raw?.validation_date" class="text-sm text-gray-700 dark:text-gray-300">
+                                            {{ formatDate(item.validation_date || item.raw?.validation_date) }}
+                                        </span>
+                                        <span v-else class="text-sm text-gray-400">-</span>
                                     </td>
                                     <td class="px-4 py-4 text-center">
                                         <Tag :value="getItemStatusLabel(item)" :severity="getItemStatusSeverity(item)" class="text-xs" />

@@ -27,6 +27,7 @@ const coaLoading = ref(false);
 const coaSearch = ref('');
 const coaPage = ref(0);
 const coaRowsPerPage = ref(5);
+const selectedBankCoaInfo = ref({});
 
 const weekLockStatus = ref({});
 const isBankConfigured = ref(false);
@@ -51,9 +52,17 @@ const checkBankConfig = async () => {
                 account_name: acc.account?.name || acc.account_name,
                 order: index + 1
             }));
+
+            response.data.data.forEach((acc) => {
+                if (acc.account_id && acc.account) {
+                    selectedBankCoaInfo.value[acc.account_id] = {
+                        code: acc.account.code,
+                        name: acc.account.name
+                    };
+                }
+            });
         } else {
             isBankConfigured.value = false;
-            // ✅ Reset ke 5 slot kosong
             bankConfigAccounts.value = [{ account_id: null }, { account_id: null }, { account_id: null }, { account_id: null }, { account_id: null }];
         }
     } catch (error) {
@@ -129,8 +138,9 @@ const saveBankConfig = async () => {
 };
 
 const onCoaPage = (event) => {
+    console.log('📄 Page changed:', event.page);
     coaPage.value = event.page;
-    fetchCoaListForBank(coaPage.value, coaSearch.value);
+    fetchCoaListForBank(event.page, coaSearch.value);
 };
 
 const onCoaRowsPerPageChange = () => {
@@ -146,6 +156,9 @@ const openCoaModalForBank = (index) => {
     selectedBankIndex.value = index;
     selectedCoaModal.value = null;
     showCoaModalForBank.value = true;
+    coaPage.value = 0;
+    coaSearch.value = '';
+
     fetchCoaListForBank();
 };
 
@@ -153,25 +166,34 @@ const fetchCoaListForBank = async (page = 0, search = '') => {
     coaLoading.value = true;
     try {
         const params = {
-            search,
-            page: page + 1,
+            search: search || coaSearch.value,
+            page: (page || coaPage.value) + 1,
             rows: coaRowsPerPage.value,
-            active: true,
-            // ✅ Filter hanya akun kas/bank
-            code_prefix: '1-1' // atau sesuai chart of account Anda
+            active: 1 // ✅ Ubah dari true ke 1
         };
 
+        console.log('🔍 Fetching COA with params:', params);
+
         const response = await apiClient.get('/accounts', { params });
+
         coaList.value = response.data.data || [];
         coaTotal.value = response.data.total || 0;
+
+        console.log('✅ COA fetched:', {
+            count: coaList.value.length,
+            total: coaTotal.value,
+            page: params.page
+        });
     } catch (error) {
-        console.error('Error fetching COA:', error);
+        console.error('❌ Error fetching COA:', error);
         toast.add({
             severity: 'error',
             summary: 'Error',
             detail: 'Gagal memuat daftar COA',
             life: 3000
         });
+        coaList.value = [];
+        coaTotal.value = 0;
     } finally {
         coaLoading.value = false;
     }
@@ -188,17 +210,38 @@ const closeCoaModalForBank = () => {
     showCoaModalForBank.value = false;
     selectedCoaModal.value = null;
     selectedBankIndex.value = null;
+
+    coaSearch.value = '';
+    coaPage.value = 0;
 };
 
 const getBankAccountName = (accountId) => {
+    if (selectedBankCoaInfo.value[accountId]) {
+        const info = selectedBankCoaInfo.value[accountId];
+        return `${info.code} - ${info.name}`;
+    }
+
     const coa = coaList.value.find((c) => c.id === accountId);
-    return coa ? `${coa.code} - ${coa.name}` : '';
+    if (coa) {
+        selectedBankCoaInfo.value[accountId] = {
+            code: coa.code,
+            name: coa.name
+        };
+        return `${coa.code} - ${coa.name}`;
+    }
+
+    return '';
 };
 
-// Watch search
+let searchTimeout = null;
 watch(coaSearch, (val) => {
-    coaPage.value = 0;
-    fetchCoaListForBank(coaPage.value, val);
+    if (searchTimeout) clearTimeout(searchTimeout);
+
+    searchTimeout = setTimeout(() => {
+        console.log('🔍 Search changed:', val);
+        coaPage.value = 0;
+        fetchCoaListForBank(0, val);
+    }, 300); // Debounce 300ms
 });
 
 const onCellEditComplete = async (event) => {
@@ -838,8 +881,8 @@ onMounted(() => {
 
             <!-- Bank Config Dialog -->
             <Dialog v-model:visible="showBankConfigDialog" modal header="Konfigurasi 5 Akun Bank" :style="{ width: '80rem' }">
-                <div class="mb-4 p-4 bg-yellow-50 rounded-lg">
-                    <p class="text-sm text-yellow-800">
+                <div class="mb-4 p-4 bg-yellow-50 dark:bg-yellow-900 rounded-lg">
+                    <p class="text-sm text-yellow-800 dark:text-yellow-200">
                         <i class="pi pi-exclamation-triangle mr-2"></i>
                         <strong>Perhatian:</strong> Konfigurasi ini hanya dapat dilakukan SEKALI.
                     </p>
@@ -849,9 +892,12 @@ onMounted(() => {
                     <div v-for="(account, index) in bankConfigAccounts" :key="index" class="field">
                         <label class="block mb-2 font-medium"> Akun Bank {{ index + 1 }} <span class="text-red-500">*</span> </label>
                         <div class="flex gap-2">
-                            <InputText :value="getBankAccountName(account.account_id)" placeholder="Pilih Akun Bank" readonly class="flex-1 bg-gray-50" />
+                            <!-- ✅ PERBAIKAN: Tampilkan nama akun yang sudah dipilih -->
+                            <InputText :value="getBankAccountName(account.account_id)" placeholder="Pilih Akun Bank" readonly class="flex-1 bg-gray-50 dark:bg-gray-700" />
                             <Button icon="pi pi-search" size="small" severity="success" @click="openCoaModalForBank(index)" />
                         </div>
+                        <!-- ✅ TAMBAHKAN: Info akun yang dipilih -->
+                        <small v-if="account.account_id" class="text-gray-500 dark:text-gray-400"> ID: {{ account.account_id }} </small>
                     </div>
                 </div>
 
@@ -861,19 +907,31 @@ onMounted(() => {
                 </template>
             </Dialog>
 
-            <!-- ✅ MODAL COA SELECTION (copy dari Form.vue pembayaran) -->
-            <Dialog v-model:visible="showCoaModalForBank" :style="{ width: '800px' }" header="Pilih COA Bank" :modal="true">
+            <Dialog v-model:visible="showCoaModalForBank" :style="{ width: '900px' }" header="Pilih COA Bank" :modal="true" @hide="closeCoaModalForBank">
                 <div>
-                    <div class="flex justify-between items-center mb-4">
+                    <div class="flex justify-between items-center mb-4 gap-4">
                         <div class="flex items-center gap-2">
-                            <span>Show</span>
-                            <Dropdown v-model="coaRowsPerPage" :options="[5, 10, 25]" class="w-24" @change="onCoaRowsPerPageChange" />
-                            <span>entries</span>
+                            <span class="text-sm">Show</span>
+                            <Dropdown v-model="coaRowsPerPage" :options="[5, 10, 25, 50]" class="w-24" @change="onCoaRowsPerPageChange" />
+                            <span class="text-sm">entries</span>
                         </div>
-                        <InputText v-model="coaSearch" placeholder="Search..." class="w-60" />
+                        <div class="flex-1 max-w-md">
+                            <InputText v-model="coaSearch" placeholder="Cari kode atau nama akun..." class="w-full" :disabled="coaLoading">
+                                <template #prefix>
+                                    <i class="pi pi-search mr-2"></i>
+                                </template>
+                            </InputText>
+                        </div>
+                    </div>
+
+                    <!-- ✅ TAMBAHKAN: Info loading dan hasil pencarian -->
+                    <div v-if="coaLoading" class="text-center py-4">
+                        <i class="pi pi-spin pi-spinner text-2xl text-primary"></i>
+                        <p class="text-sm text-gray-500 mt-2">Memuat data...</p>
                     </div>
 
                     <DataTable
+                        v-else
                         :value="coaList"
                         :paginator="true"
                         :rows="coaRowsPerPage"
@@ -884,14 +942,44 @@ onMounted(() => {
                         selectionMode="single"
                         v-model:selection="selectedCoaModal"
                         @rowSelect="onCoaRowSelect"
+                        class="text-sm"
                     >
-                        <Column field="code" header="Kode" :sortable="true" />
-                        <Column field="name" header="Nama" :sortable="true" />
+                        <template #empty>
+                            <div class="text-center py-6">
+                                <i class="pi pi-inbox text-4xl text-gray-400 mb-3"></i>
+                                <p class="text-gray-500">
+                                    {{ coaSearch ? 'Tidak ada data yang cocok dengan pencarian' : 'Tidak ada data COA' }}
+                                </p>
+                            </div>
+                        </template>
+
+                        <Column field="code" header="Kode" :sortable="false" style="width: 30%">
+                            <template #body="slotProps">
+                                <span class="font-mono font-semibold">{{ slotProps.data.code }}</span>
+                            </template>
+                        </Column>
+
+                        <Column field="name" header="Nama Akun" :sortable="false" style="width: 70%">
+                            <template #body="slotProps">
+                                <span>{{ slotProps.data.name }}</span>
+                            </template>
+                        </Column>
                     </DataTable>
 
-                    <div class="flex justify-end gap-2 mt-4">
-                        <Button label="Tutup" @click="closeCoaModalForBank" severity="secondary" />
-                        <Button label="Pilih COA" @click="confirmCoaForBank" :disabled="!selectedCoaModal" />
+                    <!-- ✅ TAMBAHKAN: Info akun yang dipilih -->
+                    <div v-if="selectedCoaModal" class="mt-4 p-3 bg-green-50 dark:bg-green-900 rounded-lg border border-green-200 dark:border-green-700">
+                        <p class="text-sm text-green-800 dark:text-green-200">
+                            <i class="pi pi-check-circle mr-2"></i>
+                            <strong>Dipilih:</strong> {{ selectedCoaModal.code }} - {{ selectedCoaModal.name }}
+                        </p>
+                    </div>
+
+                    <div class="flex justify-between items-center gap-2 mt-4">
+                        <p class="text-sm text-gray-500">Total: {{ coaTotal }} akun</p>
+                        <div class="flex gap-2">
+                            <Button label="Tutup" @click="closeCoaModalForBank" severity="secondary" outlined />
+                            <Button label="Pilih COA" @click="confirmCoaForBank" :disabled="!selectedCoaModal" severity="success" />
+                        </div>
                     </div>
                 </div>
             </Dialog>

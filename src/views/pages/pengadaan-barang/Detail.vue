@@ -49,12 +49,12 @@
                                 {{ data.keterangan_tujuan || '-' }} <br /><small class="text-gray-500 dark:text-gray-400">Sifat: {{ data.sifat_pengadaan || '-' }}</small>
                             </div>
                         </div>
-                        <div class="space-y-2">
+                        <!-- <div class="space-y-2">
                             <label class="text-sm font-medium text-gray-600 dark:text-gray-300">Tanggal Proses Pembayaran</label>
                             <div class="text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-800 p-3 rounded-md border border-gray-200 dark:border-gray-700">
                                 {{ formatDate(data.validation_date || data.tanggal_validasi) }}
                             </div>
-                        </div>
+                        </div> -->
                     </div>
                 </div>
 
@@ -65,8 +65,8 @@
                     </div>
 
                     <div class="overflow-x-auto">
-                        <!-- Desktop Header -->
-                        <div class="hidden lg:grid lg:grid-cols-12 gap-4 min-w-[1150px] bg-gradient-to-r from-green-600 to-green-700 text-white px-6 py-4 font-semibold text-sm tracking-wide dark:from-green-700 dark:to-green-800 items-center">
+                        <!-- Header dengan urutan yang benar -->
+                        <div class="hidden lg:grid lg:grid-cols-12 gap-4 min-w-[1300px] px-6 py-4 items-center font-semibold text-sm text-gray-700 dark:text-gray-200">
                             <div class="col-span-1 text-center">No.</div>
                             <div class="col-span-2">Kategori</div>
                             <div class="col-span-2">Jenis & Deskripsi</div>
@@ -74,50 +74,85 @@
                             <div class="col-span-1 text-center">Jumlah</div>
                             <div class="col-span-1 text-center">Satuan</div>
                             <div class="col-span-1 text-right">Total Biaya</div>
+                            <div class="col-span-1 text-center">Tgl Proses Pembayaran</div>
                             <div class="col-span-1 text-center">Status</div>
-                            <div class="col-span-2 text-center">Aksi Pembayaran</div>
+                            <div class="col-span-1 text-center">Aksi Pembayaran</div>
                         </div>
 
                         <div class="divide-y divide-gray-100 dark:divide-gray-700">
                             <div v-for="(item, idx) in data.details" :key="idx" class="transition-all duration-200 hover:bg-green-50 dark:hover:bg-gray-700 group border-b border-gray-100 dark:border-gray-700">
-                                <div class="hidden lg:grid lg:grid-cols-12 gap-4 min-w-[1150px] px-6 py-4 items-center">
-                                    <div class="col-span-1 text-center font-medium text-gray-700 dark:text-gray-300">{{ idx + 1 }}</div>
-
-                                    <div class="col-span-2">
-                                        <span class="font-medium text-gray-900 dark:text-gray-100 block truncate" :title="item.kategori">{{ item.kategori || '-' }}</span>
+                                <!-- Body dengan urutan yang sesuai header -->
+                                <div class="hidden lg:grid lg:grid-cols-12 gap-4 min-w-[1300px] px-6 py-4 items-center text-sm">
+                                    <!-- 1. No. -->
+                                    <div class="col-span-1 text-center font-medium text-gray-700 dark:text-gray-300">
+                                        {{ idx + 1 }}
                                     </div>
 
+                                    <!-- 2. Kategori -->
+                                    <div class="col-span-2">
+                                        <span class="font-medium text-gray-900 dark:text-gray-100 block truncate" :title="item.kategori">
+                                            {{ item.kategori || '-' }}
+                                        </span>
+                                    </div>
+
+                                    <!-- 3. Jenis & Deskripsi -->
                                     <div class="col-span-2">
                                         <div class="space-y-1">
-                                            <div class="font-semibold text-gray-900 dark:text-gray-100">{{ item.jenis || item.nama_biaya || '-' }}</div>
-                                            <div class="text-sm text-gray-500 dark:text-gray-400 leading-relaxed line-clamp-2" :title="item.deskripsi">{{ item.deskripsi || '-' }}</div>
+                                            <div class="font-semibold text-gray-900 dark:text-gray-100">
+                                                {{ item.jenis || item.nama_biaya || '-' }}
+                                            </div>
+                                            <div class="text-xs text-gray-500 dark:text-gray-400 leading-relaxed line-clamp-2" :title="item.deskripsi">
+                                                {{ item.deskripsi || '-' }}
+                                            </div>
                                         </div>
                                     </div>
 
+                                    <!-- 4. Harga Satuan -->
                                     <div class="col-span-1 text-center">
-                                        <span class="font-medium text-gray-900 dark:text-gray-100">{{ formatCurrency(item.raw?.harga || 0) }}</span>
+                                        <span class="font-medium text-gray-900 dark:text-gray-100">
+                                            {{ formatCurrency(item.raw?.harga || 0) }}
+                                        </span>
                                     </div>
 
+                                    <!-- 5. Jumlah -->
                                     <div class="col-span-1 text-center">
-                                        <span class="font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-2 py-1 rounded-md"> {{ item.jumlah || '-' }} </span>
+                                        <span class="font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-2 py-1 rounded-md">
+                                            {{ item.jumlah || '-' }}
+                                        </span>
                                     </div>
 
+                                    <!-- 6. Satuan -->
                                     <div class="col-span-1 text-center">
-                                        <span class="font-medium text-gray-900 dark:text-gray-100">{{ item.satuan || '-' }}</span>
+                                        <span class="font-medium text-gray-900 dark:text-gray-100">
+                                            {{ item.satuan || '-' }}
+                                        </span>
                                     </div>
 
+                                    <!-- 7. Total Biaya -->
                                     <div class="col-span-1 text-right">
-                                        <span class="font-bold text-green-600 dark:text-green-400 whitespace-nowrap">{{ formatCurrency(item.total_biaya) }}</span>
+                                        <span class="font-bold text-green-600 dark:text-green-400 whitespace-nowrap">
+                                            {{ formatCurrency(item.total_biaya) }}
+                                        </span>
                                     </div>
 
+                                    <!-- 8. Tgl Proses Pembayaran -->
                                     <div class="col-span-1 text-center">
-                                        <Tag :value="getItemStatusLabel(item)" :severity="getItemStatusSeverity(item)" class="text-xs whitespace-nowrap" />
+                                        <span v-if="item.raw?.validation_date" class="text-gray-700 dark:text-gray-300 font-medium text-xs">
+                                            {{ formatDate(item.raw.validation_date) }}
+                                        </span>
+                                        <span v-else class="text-gray-400 text-xs">-</span>
                                     </div>
 
-                                    <div class="col-span-2 text-center">
+                                    <!-- 9. Status -->
+                                    <div class="col-span-1 text-center">
+                                        <Tag :value="getItemStatusLabel(item)" :severity="getItemStatusSeverity(item)" class="text-[10px] px-2 py-1 whitespace-nowrap" />
+                                    </div>
+
+                                    <!-- 10. Aksi Pembayaran -->
+                                    <div class="col-span-1 text-center">
                                         <div v-if="canProcessItem(item)" class="flex gap-1 justify-center flex-wrap">
-                                            <Button icon="pi pi-check" size="small" severity="success" :loading="processingItemAction[idx] === 'approve'" @click="confirmItemAction(idx, item, 'approve')" title="Setujui" class="p-button-sm" />
-                                            <Button icon="pi pi-times" size="small" severity="danger" :loading="processingItemAction[idx] === 'reject'" @click="confirmItemAction(idx, item, 'reject')" title="Tolak" class="p-button-sm" />
+                                            <Button icon="pi pi-check" size="small" severity="success" :loading="processingItemAction[idx] === 'approve'" @click="confirmItemAction(idx, item, 'approve')" title="Setujui" class="p-button-sm w-8 h-8" />
+                                            <Button icon="pi pi-times" size="small" severity="danger" :loading="processingItemAction[idx] === 'reject'" @click="confirmItemAction(idx, item, 'reject')" title="Tolak" class="p-button-sm w-8 h-8" />
                                             <Button
                                                 icon="pi pi-clock"
                                                 size="small"
@@ -125,11 +160,11 @@
                                                 :loading="processingItemAction[idx] === 'postpone'"
                                                 @click="confirmItemAction(idx, item, 'postpone')"
                                                 title="Tunda"
-                                                class="p-button-sm btn-postpone-small"
+                                                class="p-button-sm btn-postpone-small w-8 h-8"
                                             />
                                         </div>
                                         <div v-else-if="canTransferItem(item) && !isTransferred(item)" class="flex gap-1 justify-center">
-                                            <Button icon="pi pi-send" size="small" severity="info" :loading="processingItemAction[idx] === 'transfer'" @click="confirmItemAction(idx, item, 'transfer')" title="Transfer" class="p-button-sm" />
+                                            <Button icon="pi pi-send" size="small" severity="info" :loading="processingItemAction[idx] === 'transfer'" @click="confirmItemAction(idx, item, 'transfer')" title="Transfer" class="p-button-sm w-8 h-8" />
                                         </div>
                                         <div v-else-if="isTransferred(item)" class="flex flex-col items-center gap-1">
                                             <div class="flex items-center justify-center gap-1">
@@ -138,11 +173,18 @@
                                             </div>
                                             <Button icon="pi pi-file" size="small" text severity="secondary" @click="showTransferEvidenceDialog(item)" label="Bukti" class="p-button-sm h-6 text-xs" />
                                         </div>
-                                        <span v-else class="text-xs text-gray-500 dark:text-gray-400"> Validated </span>
+                                        <span v-else class="text-xs text-gray-500 dark:text-gray-400">Validated</span>
                                     </div>
                                 </div>
 
-                                <div class="lg:hidden p-4 space-y-3"></div>
+                                <!-- Mobile View -->
+                                <div class="lg:hidden p-4 space-y-3">
+                                    <div class="flex justify-between">
+                                        <span class="font-bold">{{ item.jenis }}</span>
+                                        <span class="font-bold text-green-600">{{ formatCurrency(item.total_biaya) }}</span>
+                                    </div>
+                                    <div class="text-sm text-gray-500">{{ item.kategori }}</div>
+                                </div>
                             </div>
                         </div>
 
@@ -159,14 +201,6 @@
                                 </svg>
                             </div>
                             <p class="text-gray-500 dark:text-gray-300 font-medium">Belum ada detail pengeluaran</p>
-                        </div>
-                    </div>
-
-                    <!-- Summary -->
-                    <div class="border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
-                        <div class="flex justify-between items-center px-6 py-3 border-b border-gray-200 dark:border-gray-700">
-                            <span class="text-gray-700 dark:text-gray-300 font-medium">Total Keseluruhan</span>
-                            <span class="text-gray-900 dark:text-gray-100 font-semibold text-lg">{{ formatCurrency(data.total || computeTotal()) }}</span>
                         </div>
                     </div>
                 </div>
