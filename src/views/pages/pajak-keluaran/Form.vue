@@ -121,7 +121,7 @@
     </div>
 
     <!-- Modal Invoice -->
-    <Dialog v-model:visible="showInvoiceModal" :style="{ width: '1000px' }" header="Daftar Invoice (Status: PAID)" :modal="true">
+    <Dialog v-model:visible="showInvoiceModal" :style="{ width: '1000px' }" header="Daftar Invoice (Status: UNPAID & PAID)" :modal="true">
         <div>
             <div class="flex justify-between items-center mb-4">
                 <div class="flex items-center gap-2">
@@ -154,7 +154,7 @@
             >
                 <template #empty>
                     <div class="text-center py-4">
-                        <p>Tidak ada invoice dengan status PAID.</p>
+                        <p>Tidak ada invoice dengan status UNPAID atau PAID yang tersedia.</p>
                     </div>
                 </template>
 
@@ -187,6 +187,12 @@
                         {{ formatCurrency(slotProps.data.grand_total) }}
                     </template>
                 </Column>
+
+                <Column field="status" header="Status" style="width: 100px; white-space: nowrap">
+                    <template #body="slotProps">
+                        <Tag :value="slotProps.data.status.toUpperCase()" :severity="getStatusSeverity(slotProps.data.status)" />
+                    </template>
+                </Column>
             </DataTable>
 
             <div class="flex justify-end gap-2 mt-4">
@@ -209,6 +215,7 @@ import InputNumber from 'primevue/inputnumber';
 import InputText from 'primevue/inputtext';
 import Column from 'primevue/column';
 import Toast from 'primevue/toast';
+import Tag from 'primevue/tag';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -310,16 +317,16 @@ const confirmInvoice = () => {
         pajakKeluaran.value.invoiceId = selectedInvoice.value.id;
         pajakKeluaran.value.invoiceName = selectedInvoice.value.no_invoice;
         pajakKeluaran.value.namaKlien = selectedInvoice.value.client_name || '';
-        
+
         // Calculate DPP (subtotal after discount)
         pajakKeluaran.value.dpp = selectedInvoice.value.subtotal_after_discount || 0;
-        
+
         // Get PPN amount
         pajakKeluaran.value.ppn = selectedInvoice.value.ppn_amount || 0;
-        
+
         // Calculate total
         pajakKeluaran.value.total = pajakKeluaran.value.dpp + pajakKeluaran.value.ppn;
-        
+
         showInvoiceModal.value = false;
         selectedInvoice.value = null;
     }
@@ -389,6 +396,23 @@ const onFileSelect = async (event) => {
     }
 };
 
+const getStatusSeverity = (status) => {
+    switch (status) {
+        case 'paid':
+            return 'success';
+        case 'unpaid':
+            return 'danger';
+        case 'partial':
+            return 'warning';
+        case 'draft':
+            return 'info';
+        case 'void':
+            return 'secondary';
+        default:
+            return 'info';
+    }
+};
+
 const downloadFile = () => {
     if (previewUrl.value) {
         const a = document.createElement('a');
@@ -437,7 +461,7 @@ const savePajakKeluaran = async () => {
 
         const formData = new FormData();
         formData.append('invoice_id', pajakKeluaran.value.invoiceId);
-        
+
         // Format tanggal ke YYYY-MM-DD
         if (pajakKeluaran.value.tanggal) {
             const tgl = new Date(pajakKeluaran.value.tanggal);
@@ -446,7 +470,7 @@ const savePajakKeluaran = async () => {
             const day = String(tgl.getDate()).padStart(2, '0');
             formData.append('tanggal', `${year}-${month}-${day}`);
         }
-        
+
         formData.append('no_faktur_pajak', pajakKeluaran.value.noFakturPajak);
         formData.append('nama_klien', pajakKeluaran.value.namaKlien);
         formData.append('npwp_klien', pajakKeluaran.value.npwpKlien || '');
