@@ -566,11 +566,11 @@ import apiClient from '@/axios';
 import { PenggantianService } from '@/service/PenggantianService';
 import axios from 'axios';
 import Button from 'primevue/button';
+import Calendar from 'primevue/calendar';
 import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
 import Dialog from 'primevue/dialog';
 import Dropdown from 'primevue/dropdown';
-import Calendar from 'primevue/calendar';
 import FileUpload from 'primevue/fileupload';
 import InputNumber from 'primevue/inputnumber';
 import InputText from 'primevue/inputtext';
@@ -1009,7 +1009,7 @@ const submitTransfer = async () => {
 
         const baseUrl = import.meta.env.VITE_API_BASE_URL;
 
-        const journalResponse = await axios.post(`${baseUrl}/penggantian-journal/transfer`, journalPayload, {
+        const journalResponse = await axios.post(`${baseUrl}/penggantian-journal/${data.value.id}/transfer`, journalPayload, {
             headers: {
                 'Content-Type': 'application/json',
                 Accept: 'application/json'
