@@ -608,6 +608,13 @@ const routes = [
                 name: 'manajemen-dokumen_detail',
                 component: () => import('@/views/pages/manajemen-dokumen/Detail.vue'),
                 meta: { requiresAuth: true }
+            },
+
+            {
+                path: '/neraca-lajur',
+                name: 'neraca-lajur',
+                component: () => import('@/views/pages/neraca-lajur/List.vue'),
+                meta: { requiresAuth: true }
             }
         ],
         meta: { requiresAuth: true }
