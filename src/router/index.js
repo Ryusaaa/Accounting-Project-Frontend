@@ -615,6 +615,20 @@ const routes = [
                 name: 'neraca-lajur',
                 component: () => import('@/views/pages/neraca-lajur/List.vue'),
                 meta: { requiresAuth: true }
+            },
+
+            {
+                path: '/laba-rugi',
+                name: 'laba-rugi',
+                component: () => import('@/views/pages/laba-rugi/List.vue'),
+                meta: { requiresAuth: true }
+            },
+
+            {
+                path: '/cash-flow',
+                name: 'cash-flow',
+                component: () => import('@/views/pages/cash-flow/List.vue'),
+                meta: { requiresAuth: true }
             }
         ],
         meta: { requiresAuth: true }
