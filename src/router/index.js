@@ -619,16 +619,37 @@ const routes = [
 
             {
                 path: '/laba-rugi',
-                name: 'laba-rugi',
-                component: () => import('@/views/pages/laba-rugi/List.vue'),
-                meta: { requiresAuth: true }
+                children: [
+                    {
+                        path: '/laba-rugi',
+                        name: 'laba-rugi_list',
+                        component: () => import('@/views/pages/laba-rugi/List.vue'),
+                        meta: { permission: 'laba-rugi.view' }
+                    },
+                    {
+                        path: '/laba-rugi/:id/detail',
+                        name: 'laba-rugi_detail',
+                        component: () => import('@/views/pages/laba-rugi/Detail.vue'),
+                        meta: { permission: 'laba-rugi.detail' }
+                    }
+                ]
             },
 
             {
                 path: '/cash-flow',
-                name: 'cash-flow',
-                component: () => import('@/views/pages/cash-flow/List.vue'),
-                meta: { requiresAuth: true }
+                children: [{
+                    path: '/cash-flow',
+                    name: 'cash-flow_list',
+                    component: () => import('@/views/pages/cash-flow/List.vue'),
+                    meta: { permission: 'cash-flow.view' }
+                },
+                {
+                    path: '/cash-flow/:id/detail',
+                    name: 'cash-flow_detail',
+                    component: () => import('@/views/pages/cash-flow/Detail.vue'),
+                    meta: { permission: 'cash-flow.detail'}
+                }
+            ]
             }
         ],
         meta: { requiresAuth: true }
