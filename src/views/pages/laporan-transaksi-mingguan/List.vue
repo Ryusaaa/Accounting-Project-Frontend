@@ -38,6 +38,40 @@ const loadCOAList = async () => {
     await fetchCoaListForBank();
 };
 
+const updateBreakdownDate = async (item) => {
+    try {
+        const payload = {
+            id: item.id,
+            source: item.source,
+            tanggal: formatDateForAPI(item.tanggal)
+        };
+
+        // Tambahkan detail_id untuk penggantian dan pengadaan
+        if (item.source === 'penggantian' || item.source === 'pengadaan') {
+            payload.detail_id = item.detail_id;
+        }
+
+        await apiClient.post('/laporan/mingguan/breakdown/update-date', payload);
+
+        toast.add({
+            severity: 'success',
+            summary: 'Berhasil',
+            detail: 'Tanggal berhasil diperbarui',
+            life: 3000
+        });
+
+        getData();
+    } catch (error) {
+        console.error('Error updating breakdown date:', error);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: error.response?.data?.message || 'Gagal memperbarui tanggal',
+            life: 3000
+        });
+    }
+};
+
 const checkBankConfig = async () => {
     try {
         const response = await apiClient.get('/laporan/mingguan/saldo-bank/config');
@@ -740,13 +774,13 @@ onMounted(() => {
                         </template>
                     </Column>
 
-                    <Column field="tanggal" header="TANGGAL" style="min-width: 12rem">
+                    <!-- <Column field="tanggal" header="TANGGAL" style="min-width: 12rem">
                         <template #body="slotProps">
                             <div class="text-center text-sm">
                                 {{ formatDate(slotProps.data.tanggal) }}
                             </div>
                         </template>
-                    </Column>
+                    </Column> -->
 
                     <Column v-for="week in weekColumns" :key="week.field" :field="week.field" style="min-width: 10rem">
                         <template #header>
@@ -792,8 +826,9 @@ onMounted(() => {
 
                     <Column field="tanggal" header="TANGGAL" style="min-width: 12rem">
                         <template #body="slotProps">
+                            <!-- SEMUA ITEM SEKARANG BISA EDIT TANGGAL -->
                             <div class="text-center text-sm">
-                                {{ formatDate(slotProps.data.tanggal) }}
+                                <Calendar v-model="slotProps.data.tanggal" dateFormat="dd/mm/yy" showIcon @date-select="updateBreakdownDate(slotProps.data)" class="w-full" />
                             </div>
                         </template>
                     </Column>
