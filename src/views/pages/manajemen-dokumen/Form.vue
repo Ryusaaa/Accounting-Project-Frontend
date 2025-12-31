@@ -99,14 +99,14 @@
                             mode="basic"
                             :auto="true"
                             accept="application/pdf,image/png,image/jpeg,image/jpg"
-                            :maxFileSize="5000000"
+                            :maxFileSize="15728640"
                             @select="onFileSelect"
                             :class="['w-full', { 'p-invalid': submitted && !dokumen.fileDokumen && !isEdit }]"
                             chooseLabel="Pilih File"
                             class="mb-2"
                         />
                         <div v-if="dokumen.fileName" class="text-center text-lg font-medium mt-2">{{ dokumen.fileName }}</div>
-                        <small class="block text-gray-500 mt-1">Format: PDF, PNG, JPG, JPEG. Maksimal 5MB</small>
+                        <small class="block text-gray-500 mt-1">Format: PDF, PNG, JPG, JPEG. Maksimal 15MB</small>
                         <small class="p-error" v-if="submitted && !dokumen.fileDokumen && !isEdit">File Dokumen harus diupload.</small>
 
                         <!-- Preview Card -->
